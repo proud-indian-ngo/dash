@@ -107,7 +107,7 @@ test("a volunteer with no consent on file answers the notice, then changes a cho
     await page.reload();
     await expect(page.getByRole("heading", { name: "Teams" })).toBeVisible();
     await expect(question).toBeHidden();
-    expect(await fixture("consents")).toMatchObject({
+    expect(await fixture("consents", "prompt")).toMatchObject({
       analytics: answer(false),
     });
 
