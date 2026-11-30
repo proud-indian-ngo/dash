@@ -41,37 +41,33 @@ test("a volunteer with no consent on file answers the notice, then changes a cho
     await expect(
       page.getByRole("heading", { name: "How Proud Indian uses your data" })
     ).toBeVisible();
+    await page.getByRole("button", { name: "How we use your details" }).click();
     await expect(
       page.getByRole("link", { name: "privacy policy" })
     ).toHaveAttribute("href", "https://proudindian.ngo/privacy/");
-
-    // Nothing is answered for them: each optional purpose needs a choice.
-    await page.getByRole("button", { name: "Continue" }).click();
-    await expect(page.getByText("Choose yes or no")).toHaveCount(3);
     await expect(
-      page.getByText("Agree to keep using the dashboard")
+      page.getByText(/By agreeing, you confirm you're 18 or older/)
     ).toBeVisible();
 
-    await page.getByRole("switch", { name: "I'm 18 or older" }).click();
+    // Nothing is answered for them: WhatsApp groups needs a choice. Analytics
+    // and photos aren't asked here.
+    const agree = page.getByRole("button", { name: "Agree and continue" });
+    await agree.click();
+    await expect(page.getByText("Choose yes or no")).toHaveCount(1);
+    await expect(page.getByRole("combobox")).toHaveCount(1);
+
     await page
-      .getByRole("switch", { name: /I agree to Proud Indian using my details/ })
+      .getByRole("combobox", { name: "Add me to WhatsApp groups" })
       .click();
-    const choose = async (label: string, value: "Yes" | "No") => {
-      await page.getByRole("combobox", { name: label }).click();
-      await page.getByRole("option", { exact: true, name: value }).click();
-    };
-    await choose("Add me to WhatsApp groups", "Yes");
-    await choose("Help improve the dashboard", "No");
-    await choose("Use photos of me", "No");
-    await page.getByRole("button", { name: "Continue" }).click();
+    await page.getByRole("option", { exact: true, name: "Yes" }).click();
+    await agree.click();
     await expect(page).toHaveURL(/\/teams$/, { timeout: 20_000 });
 
+    // Agreeing records the account consent and the 18+ declaration.
     const agreed = await fixture("consents");
     expect(agreed).toEqual({
       account: answer(true),
       age_18_plus: answer(true),
-      analytics: answer(false),
-      photos: answer(false),
       whatsapp_groups: answer(true),
     });
 

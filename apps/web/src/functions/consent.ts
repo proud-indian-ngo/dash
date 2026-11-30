@@ -17,15 +17,13 @@ export const getMyConsents = createServerFn({ method: "GET" })
     return await loadConsentState(context.session.user.id);
   });
 
-/** The consent page: agree to the notice in force and answer every purpose. */
+/** The consent page: agree to the notice in force and answer WhatsApp groups. */
 export const agreeToNoticeFn = createServerFn({ method: "POST" })
   .middleware([authMiddleware])
   .validator(
     z.object({
       account: z.literal(true),
       age_18_plus: z.literal(true),
-      analytics: z.boolean(),
-      photos: z.boolean(),
       whatsapp_groups: z.boolean(),
     })
   )

@@ -1,5 +1,7 @@
 import z from "zod";
 
+import { MIN_VOLUNTEER_AGE } from "./volunteer-age";
+
 /**
  * Volunteer notice and consent under the DPDP Act (sections 5 and 6, Rule 3).
  * Changing what the notice says means bumping the version: everyone is asked
@@ -61,8 +63,11 @@ export const OPTIONAL_CONSENT_LABELS: Record<
   },
 };
 
-export const ACCOUNT_CONSENT_LABEL =
-  "I agree to Proud Indian using my details to run my volunteer account, as described above";
+/**
+ * Pressing the agree button gives the account consent and the 18+
+ * declaration (a clear affirmative action, s.6(1)); this line sits beside it.
+ */
+export const AGREEMENT_STATEMENT = `By agreeing, you confirm you're ${MIN_VOLUNTEER_AGE} or older and agree to Proud Indian using your details to run your volunteer account, as described above.`;
 
 /** A person's latest answer for each purpose; a missing purpose was never asked. */
 export type ConsentState = Partial<
@@ -77,11 +82,12 @@ export function needsConsent(state: ConsentState): boolean {
   );
 }
 
-/** The answers the sign-up form sends; the account consent is required. */
+/**
+ * The answers the sign-up form sends: the account consent, which is required,
+ * and WhatsApp groups. Analytics and photos are asked where they come up.
+ */
 export const signUpConsentsSchema = z.object({
   account: z.literal(true),
-  analytics: z.boolean(),
-  photos: z.boolean(),
   whatsapp_groups: z.boolean(),
 });
 

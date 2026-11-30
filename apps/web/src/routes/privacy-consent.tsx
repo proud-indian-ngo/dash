@@ -1,11 +1,9 @@
 import { Button } from "@pi-dash/design-system/components/ui/button";
 import { env } from "@pi-dash/env/web";
 import {
-  ACCOUNT_CONSENT_LABEL,
+  AGREEMENT_STATEMENT,
   OPTIONAL_CONSENT_LABELS,
-  optionalConsentPurposes,
 } from "@pi-dash/shared/consent";
-import { MIN_VOLUNTEER_AGE } from "@pi-dash/shared/volunteer-age";
 import type { Zero } from "@rocicorp/zero";
 import { ZeroContext, useZero } from "@rocicorp/zero/react";
 import { useForm } from "@tanstack/react-form";
@@ -14,7 +12,6 @@ import { useState } from "react";
 import { toast } from "sonner";
 import * as z from "zod";
 
-import { CheckboxField } from "@/components/form/checkbox-field";
 import { FormActions } from "@/components/form/form-actions";
 import { FormLayout } from "@/components/form/form-layout";
 import { SelectField, type SelectOption } from "@/components/form/select-field";
@@ -49,18 +46,8 @@ const YES_NO: SelectOption[] = [
   { label: "No", value: "no" },
 ];
 
-const answerSchema = z.enum(["yes", "no"], { error: "Choose yes or no" });
-
 const consentSchema = z.object({
-  accountConsent: z.literal(true, {
-    error: "Agree to keep using the dashboard",
-  }),
-  analytics: answerSchema,
-  isAdult: z.literal(true, {
-    error: `Volunteers must be ${MIN_VOLUNTEER_AGE} or older`,
-  }),
-  photos: answerSchema,
-  whatsapp_groups: answerSchema,
+  whatsapp_groups: z.enum(["yes", "no"], { error: "Choose yes or no" }),
 });
 
 function PrivacyConsentRoute() {
@@ -95,22 +82,16 @@ function PrivacyConsentPage() {
   const { redirect: target } = Route.useSearch();
 
   const form = useForm({
-    // No answer is chosen for anyone: each one has to be picked.
-    defaultValues: {
-      accountConsent: false as boolean,
-      analytics: "" as "" | "yes" | "no",
-      isAdult: false as boolean,
-      photos: "" as "" | "yes" | "no",
-      whatsapp_groups: "" as "" | "yes" | "no",
-    },
+    // No answer is chosen for anyone: it has to be picked.
+    defaultValues: { whatsapp_groups: "" as "" | "yes" | "no" },
     onSubmit: async ({ value }) => {
       try {
         await agreeToNoticeFn({
+          // Pressing "Agree and continue" beside the agreement statement
+          // gives the account consent and the 18+ declaration.
           data: {
             account: true,
             age_18_plus: true,
-            analytics: value.analytics === "yes",
-            photos: value.photos === "yes",
             whatsapp_groups: value.whatsapp_groups === "yes",
           },
         });
@@ -140,37 +121,25 @@ function PrivacyConsentPage() {
           </h1>
           <p className="text-muted-foreground text-sm">
             India's data protection law asks us to tell you what we keep and
-            why, and to record your choices. You can change the optional ones
-            any time in Settings.
+            why, and to record your agreement. You can change your choices any
+            time in Settings.
           </p>
         </div>
         <ConsentNotice />
         <FormLayout className="flex flex-col gap-4" form={form}>
-          <CheckboxField
+          <SelectField
+            description={OPTIONAL_CONSENT_LABELS.whatsapp_groups.description}
             isRequired
-            label={`I'm ${MIN_VOLUNTEER_AGE} or older`}
-            name="isAdult"
+            label={OPTIONAL_CONSENT_LABELS.whatsapp_groups.label}
+            name="whatsapp_groups"
+            options={YES_NO}
+            placeholder="Choose"
           />
-          <CheckboxField
-            isRequired
-            label={ACCOUNT_CONSENT_LABEL}
-            name="accountConsent"
-          />
-          {optionalConsentPurposes.map((purpose) => (
-            <SelectField
-              description={OPTIONAL_CONSENT_LABELS[purpose].description}
-              isRequired
-              key={purpose}
-              label={OPTIONAL_CONSENT_LABELS[purpose].label}
-              name={purpose}
-              options={YES_NO}
-              placeholder="Choose"
-            />
-          ))}
+          <p className="text-muted-foreground text-sm">{AGREEMENT_STATEMENT}</p>
           <FormActions
             className="w-full"
             submitClassName="w-full"
-            submitLabel="Continue"
+            submitLabel="Agree and continue"
             submittingLabel="Saving..."
           />
         </FormLayout>
