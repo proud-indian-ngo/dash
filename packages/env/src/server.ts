@@ -64,9 +64,6 @@ export const env = createEnv({
         (v) => process.env.NODE_ENV !== "production" || !!v,
         "EMAIL_FROM is required in production"
       ),
-    GRAVATAR_API_BASE_URL: z.url().default("https://api.gravatar.com/v3"),
-    GRAVATAR_API_KEY: z.string().min(1),
-    GRAVATAR_TIMEOUT_MS: z.coerce.number().int().positive().default(5000),
     IMMICH_API_KEY: z.string().min(1).optional(),
     IMMICH_INTERNAL_URL: z.url().optional(),
     /** Leegality's API host for Aadhaar eSign (https://app1.leegality.com); unset offers DSC signing only. */

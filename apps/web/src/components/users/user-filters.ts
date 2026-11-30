@@ -8,10 +8,6 @@ const ACTIVE_OPTIONS = [
   { label: "Active", value: "yes" },
   { label: "Inactive", value: "no" },
 ];
-const GENDER_OPTIONS = [
-  { label: "Male", value: "male" },
-  { label: "Female", value: "female" },
-];
 const BANNED_OPTIONS = [
   { label: "Banned", value: "yes" },
   { label: "Not Banned", value: "no" },
@@ -28,7 +24,6 @@ const EMAIL_VERIFIED_OPTIONS = [
 const LEGACY_USER_FILTER_PARAMS = [
   { param: "role", path: "role" },
   { param: "active", path: "active" },
-  { param: "gender", path: "gender" },
   { param: "banned", path: "banned" },
 ] as const;
 
@@ -45,8 +40,6 @@ export function getUserFilterValue(row: AdminUser, path: string[]): unknown {
       return row.createdAt;
     case "emailVerified":
       return row.emailVerified ? "yes" : "no";
-    case "gender":
-      return row.gender;
     case "isOnWhatsapp":
       return row.isOnWhatsapp ? "yes" : "no";
     case "registrationGroup":
@@ -67,7 +60,6 @@ export function createUserFilterFields(
   return [
     selectField("role", "Role", roleOptions),
     selectField("active", "Active", ACTIVE_OPTIONS),
-    selectField("gender", "Gender", GENDER_OPTIONS),
     selectField("isOnWhatsapp", "WhatsApp", WHATSAPP_OPTIONS),
     selectField("emailVerified", "Email Verified", EMAIL_VERIFIED_OPTIONS),
     selectField("banned", "Banned", BANNED_OPTIONS),

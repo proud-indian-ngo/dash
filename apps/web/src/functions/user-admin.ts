@@ -47,12 +47,10 @@ function toBetterAuthRole(roleId: string): BetterAuthRole {
 }
 
 const roleSchema = z.string().min(1, "Role is required");
-const genderSchema = z.enum(["male", "female"]);
 
 const createUserSchema = z.object({
   email: z.email("Invalid email address"),
   emailVerified: z.boolean().default(false),
-  gender: genderSchema.optional(),
   isActive: z.boolean().default(true),
   name: z.string().min(2, "Name must be at least 2 characters"),
   password: z.string().min(MIN_PASSWORD_LENGTH),
@@ -63,7 +61,6 @@ const createUserSchema = z.object({
 const updateUserSchema = z.object({
   email: z.email("Invalid email address"),
   emailVerified: z.boolean().optional(),
-  gender: genderSchema.optional(),
   isActive: z.boolean().optional(),
   name: z.string().min(2, "Name must be at least 2 characters"),
   phone: z.string().optional(),
@@ -196,14 +193,7 @@ export const createUserAdmin = createServerFn({ method: "POST" })
       {
         action: "user.create",
         metadata: {
-          changedFields: [
-            "emailVerified",
-            "gender",
-            "isActive",
-            "name",
-            "phone",
-            "role",
-          ],
+          changedFields: ["emailVerified", "isActive", "name", "phone", "role"],
         },
         target: { type: "user" },
       },
@@ -227,7 +217,6 @@ export const createUserAdmin = createServerFn({ method: "POST" })
             data: {
               email: normalizedEmail,
               emailVerified: data.emailVerified,
-              gender: normalizeOptionalString(data.gender),
               isActive: data.isActive,
               name: data.name,
               phone: normalizeOptionalString(data.phone),
@@ -304,7 +293,6 @@ export const updateUserAdmin = createServerFn({ method: "POST" })
               : []),
             "email",
             "emailVerified",
-            "gender",
             "isActive",
             "name",
             "phone",
@@ -342,7 +330,6 @@ export const updateUserAdmin = createServerFn({ method: "POST" })
             data: {
               email: normalizedEmail,
               emailVerified: data.emailVerified,
-              gender: normalizeOptionalString(data.gender),
               isActive: data.isActive,
               name: data.name,
               phone: normalizeOptionalString(data.phone),

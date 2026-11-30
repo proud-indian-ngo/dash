@@ -21,7 +21,6 @@ interface UserAvatarProps {
   user: {
     name: string;
     email?: null | string;
-    gender?: null | string;
     id?: string;
     image?: null | string;
   };

@@ -68,7 +68,6 @@ function subDays(date: Date, days: number): Date {
 
 interface SeedUser {
   email: string;
-  gender?: "male" | "female";
   name: string;
   password: string;
   phone?: string;
@@ -78,7 +77,6 @@ interface SeedUser {
 const USERS: SeedUser[] = [
   {
     email: "admin@pi-dash.dev",
-    gender: "male",
     name: "Dev Admin",
     password: "Admin123!",
     phone: "+919876543210",
@@ -86,7 +84,6 @@ const USERS: SeedUser[] = [
   },
   {
     email: "lead@pi-dash.dev",
-    gender: "female",
     name: "Priya Sharma",
     password: "Lead123!",
     phone: "+919876543211",
@@ -94,7 +91,6 @@ const USERS: SeedUser[] = [
   },
   {
     email: "volunteer1@pi-dash.dev",
-    gender: "male",
     name: "Rahul Verma",
     password: "Volunteer123!",
     phone: "+919876543212",
@@ -102,7 +98,6 @@ const USERS: SeedUser[] = [
   },
   {
     email: "volunteer2@pi-dash.dev",
-    gender: "female",
     name: "Ananya Patel",
     password: "Volunteer123!",
     phone: "+919876543213",
@@ -110,7 +105,6 @@ const USERS: SeedUser[] = [
   },
   {
     email: "volunteer3@pi-dash.dev",
-    gender: "male",
     name: "Vikram Singh",
     password: "Volunteer123!",
     phone: "+919876543214",
@@ -118,7 +112,6 @@ const USERS: SeedUser[] = [
   },
   {
     email: "volunteer4@pi-dash.dev",
-    gender: "female",
     name: "Meera Reddy",
     password: "Volunteer123!",
     phone: "+919876543215",
@@ -126,7 +119,6 @@ const USERS: SeedUser[] = [
   },
   {
     email: "newbie@pi-dash.dev",
-    gender: "male",
     name: "Arjun Nair",
     password: "Newbie123!",
     phone: "+919876543216",
@@ -163,7 +155,6 @@ async function seedUsers(): Promise<Map<string, string>> {
         .update(user)
         .set({
           emailVerified: true,
-          gender: u.gender,
           isActive: true,
           isOnWhatsapp: true,
           phone: u.phone,

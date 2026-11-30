@@ -14,7 +14,6 @@ export interface AdminUser {
   createdAt: number;
   email: string;
   emailVerified: boolean;
-  gender: "female" | "male" | null;
   id: string;
   image: string | null;
   isActive: boolean;
@@ -44,7 +43,6 @@ async function listAdminUsers(): Promise<AdminUser[]> {
       createdAt: user.createdAt,
       email: user.email,
       emailVerified: user.emailVerified,
-      gender: user.gender,
       id: user.id,
       image: user.image,
       isActive: user.isActive,

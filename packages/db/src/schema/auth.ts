@@ -3,7 +3,6 @@ import {
   type AnyPgColumn,
   boolean,
   index,
-  pgEnum,
   pgTable,
   primaryKey,
   text,
@@ -18,10 +17,6 @@ import { role } from "./permission";
 
 export type UserRole = string;
 
-const userGenderEnumValues = ["male", "female"] as const;
-export type UserGender = (typeof userGenderEnumValues)[number];
-export const userGenderEnum = pgEnum("user_gender", userGenderEnumValues);
-
 export const user = pgTable("user", {
   banExpires: timestamp("ban_expires"),
   banned: boolean("banned").default(false),
@@ -29,7 +24,6 @@ export const user = pgTable("user", {
   createdAt: timestamp("created_at").defaultNow().notNull(),
   email: text("email").notNull().unique(),
   emailVerified: boolean("email_verified").default(false).notNull(),
-  gender: userGenderEnum("gender"),
   id: text("id").primaryKey(),
   image: text("image"),
   isActive: boolean("is_active").default(true).notNull(),

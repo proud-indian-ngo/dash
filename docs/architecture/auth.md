@@ -36,7 +36,7 @@ Focusing the login form warms the intended destination’s matched route chunks,
 
 ### Age
 
-Self-registration is 18+, and the dashboard doesn't collect dates of birth (India's DPDP Act: collect only what's needed). The form's required "I'm 18 or older" switch sends `isAdult: true`, and a Better Auth `before` hook in `packages/auth/src/auth.ts` refuses `/sign-up/email` without it. Better Auth stores only the user fields it knows, so the declaration is never persisted. Admin-created accounts are exempt.
+Self-registration is 18+, and the dashboard doesn't collect dates of birth or gender (India's DPDP Act: collect only what's needed). The form's required "I'm 18 or older" switch sends `isAdult: true`, and a Better Auth `before` hook in `packages/auth/src/auth.ts` refuses `/sign-up/email` without it. Better Auth stores only the user fields it knows, so the declaration is never persisted. Admin-created accounts are exempt.
 
 ### Link parameters
 
@@ -86,7 +86,7 @@ Unauthenticated sign-up stays outside the audit ledger. Never put group text in 
 
 `/users` and its private server-read list need `users.manage`. The list refreshes after mutations, on focus, and while visible because private fields no longer receive Zero updates. `users.view` widens the public directory and permits contact hover details; people can also read their own details. Each user-admin write checks its own permission and is audited.
 
-Private picker reads use their operation's permission: `messages.schedule` for WhatsApp recipients, `finance.manage` for programme leads, and the existing edition-scoped roster authority for Kalakriti registration groups. Roster metadata refreshes as membership changes, on focus and every 30 seconds while visible; background failures leave the loaded roster usable with a retry notice. Avatar fallbacks resolve the email on the server and proxy Gravatar image bytes for authenticated callers, since a redirect would expose the email hash; without a Gravatar they render a DiceBear Cameo avatar in-process. `UserAvatar` also falls back to this route when an uploaded photo fails to load. Only approved image hosts and raster content types are accepted, without following redirects. None of these fields enter the shared Zero user projection ([data layer](data-layer.md#schema)).
+Private picker reads use their operation's permission: `messages.schedule` for WhatsApp recipients, `finance.manage` for programme leads, and the existing edition-scoped roster authority for Kalakriti registration groups. Roster metadata refreshes as membership changes, on focus and every 30 seconds while visible; background failures leave the loaded roster usable with a retry notice. Avatar fallbacks resolve the email on the server and render a DiceBear Cameo avatar in-process for authenticated callers, so no third party sees the email or its hash (the dashboard no longer looks up Gravatar). `UserAvatar` also falls back to this route when an uploaded photo fails to load. None of these fields enter the shared Zero user projection ([data layer](data-layer.md#schema)).
 
 - A role change revokes the user's sessions and invalidates both roles' permission caches.
 - Users with the technical `external_user` role are refused by every action, and no action can assign that role.

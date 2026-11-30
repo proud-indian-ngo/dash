@@ -97,7 +97,6 @@ const PRIVATE_USER_COLUMNS = [
   "createdAt",
   "email",
   "emailVerified",
-  "gender",
   "isActive",
   "isOnWhatsapp",
   "partyId",

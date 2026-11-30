@@ -16,20 +16,13 @@ import { FormActions } from "@/components/form/form-actions";
 import { FormLayout } from "@/components/form/form-layout";
 import { InputField } from "@/components/form/input-field";
 import { PhoneField } from "@/components/form/phone-field-lazy";
-import { SelectField, type SelectOption } from "@/components/form/select-field";
 import { useTurnstile } from "@/hooks/use-turnstile";
 import { authClient } from "@/lib/auth-client";
 import { registerLinkEventRedirect } from "@/lib/auth-route-policy";
 
-const genderOptions: SelectOption[] = [
-  { label: "Male", value: "male" },
-  { label: "Female", value: "female" },
-];
-
 const registerFields = {
   confirmPassword: z.string().min(8, "Password must be at least 8 characters"),
   email: z.email("Invalid email address"),
-  gender: z.enum(["male", "female"], { error: "Please select a gender" }),
   // A declaration, sent so the server can refuse sign-ups without it; never
   // stored.
   isAdult: z.literal(true, { error: MIN_VOLUNTEER_AGE_MESSAGE }),
@@ -64,7 +57,6 @@ export function RegisterForm() {
     defaultValues: {
       confirmPassword: "",
       email: "",
-      gender: "" as "" | "male" | "female",
       isAdult: false as boolean,
       name: "",
       password: "",
@@ -74,7 +66,6 @@ export function RegisterForm() {
       const { error } = await authClient.signUp.email(
         {
           email: value.email,
-          gender: value.gender as "male" | "female",
           name: value.name,
           password: value.password,
           phone: value.phone,
@@ -173,13 +164,6 @@ export function RegisterForm() {
           label="Phone"
           name="phone"
           placeholder="Your phone number"
-        />
-        <SelectField
-          isRequired
-          label="Gender"
-          name="gender"
-          options={genderOptions}
-          placeholder="Select gender"
         />
         <CheckboxField
           description={`Proud Indian volunteers must be ${MIN_VOLUNTEER_AGE} or older.`}

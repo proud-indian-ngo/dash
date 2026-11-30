@@ -41,12 +41,10 @@ test.describe("Create user unhappy paths (admin)", () => {
       .first()
       .click();
 
-    // Expect an error — either a toast or inline error about duplicate email
+    // The server refuses the address, and the dialog stays open.
     await expect(
-      page
-        .getByText(/email.*already.*exist|already.*taken|duplicate.*email/i)
-        .or(page.getByText(/Failed to create user/i))
-        .or(dialog.locator("[aria-invalid='true']").first())
+      page.locator("[data-sonner-toast]").getByText(/already exists/i)
     ).toBeVisible({ timeout: 10_000 });
+    await expect(dialog).toBeVisible();
   });
 });

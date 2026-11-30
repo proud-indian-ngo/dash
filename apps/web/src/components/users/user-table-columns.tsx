@@ -15,7 +15,6 @@ import {
   SKELETON_BANNED,
   SKELETON_CREATED_AT,
   SKELETON_EMAIL_VERIFIED,
-  SKELETON_GENDER,
   SKELETON_GROUP,
   SKELETON_NAME,
   SKELETON_PHONE,
@@ -106,24 +105,6 @@ export function createUserColumns(
         skeleton: SKELETON_GROUP,
       },
       size: 140,
-    },
-    {
-      accessorFn: (row) => (row.gender ? capitalize(row.gender) : "—"),
-      header: ({ column }) => (
-        <DataGridColumnHeader
-          column={column}
-          title="Gender"
-          visibility={true}
-        />
-      ),
-      id: "gender",
-      meta: {
-        headerTitle: "Gender",
-        icon: COLUMN_ICONS.gender,
-        kind: "tag",
-        skeleton: SKELETON_GENDER,
-      },
-      size: 110,
     },
     {
       accessorFn: (row) => (row.isActive ? "yes" : "no"),
