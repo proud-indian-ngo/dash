@@ -5,6 +5,7 @@ import {
   FolderLibraryIcon,
   Key01Icon,
   Location01Icon,
+  LockKeyIcon,
   NotificationIcon,
   PiggyBankIcon,
   PlugSocketIcon,
@@ -55,6 +56,13 @@ export const SETTINGS_SECTIONS = [
     icon: NotificationIcon,
     label: "Notifications",
     path: "/settings/notifications",
+  },
+  {
+    description: "What we do with your data, and your choices about it.",
+    group: "you",
+    icon: LockKeyIcon,
+    label: "Privacy",
+    path: "/settings/privacy",
   },
   {
     description: "Where your reimbursements are paid.",

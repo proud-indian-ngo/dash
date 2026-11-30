@@ -13,6 +13,7 @@ import {
 import { contribution, contributionRefund } from "@pi-dash/db/schema/income";
 import { role, rolePermission } from "@pi-dash/db/schema/permission";
 import { importRow, pendingRefund } from "@pi-dash/db/schema/private/imports";
+import { ensureCurrentConsent } from "@pi-dash/db/seed-consent";
 import { count, eq, sql } from "drizzle-orm";
 
 /**
@@ -218,6 +219,7 @@ async function donorsViewer() {
       role: DONORS_VIEWER_ROLE,
     })
     .where(eq(user.id, existing.id));
+  await ensureCurrentConsent(existing.id);
   return DONORS_VIEWER;
 }
 

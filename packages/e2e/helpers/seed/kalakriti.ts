@@ -23,6 +23,7 @@ import {
   kalakritiVenue,
 } from "@pi-dash/db/schema/kalakriti";
 import { teamEvent, teamEventMember } from "@pi-dash/db/schema/team-event";
+import { ensureCurrentConsent } from "@pi-dash/db/seed-consent";
 import { COST_CENTRE_IDS } from "@pi-dash/shared/constants";
 import { eq } from "drizzle-orm";
 
@@ -97,6 +98,7 @@ async function ensureVolunteerActor(
       role: "volunteer",
     })
     .where(eq(user.id, existing.id));
+  await ensureCurrentConsent(existing.id);
   return existing.id;
 }
 

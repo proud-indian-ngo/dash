@@ -1,0 +1,81 @@
+import { loadConsentState, recordConsents } from "@pi-dash/db/queries/consent";
+import { optionalConsentPurposes } from "@pi-dash/shared/consent";
+import { createServerFn } from "@tanstack/react-start";
+import z from "zod";
+
+import { runSessionAuditedAction } from "@/lib/audit";
+import { HttpError } from "@/lib/http-error";
+import { authMiddleware } from "@/middleware/auth";
+
+/** The signed-in person's latest answer for each purpose. */
+export const getMyConsents = createServerFn({ method: "GET" })
+  .middleware([authMiddleware])
+  .handler(async ({ context }) => {
+    if (!context.session) {
+      throw new HttpError(401, "Unauthorized");
+    }
+    return await loadConsentState(context.session.user.id);
+  });
+
+/** The consent page: agree to the notice in force and answer every purpose. */
+export const agreeToNoticeFn = createServerFn({ method: "POST" })
+  .middleware([authMiddleware])
+  .validator(
+    z.object({
+      account: z.literal(true),
+      age_18_plus: z.literal(true),
+      analytics: z.boolean(),
+      photos: z.boolean(),
+      whatsapp_groups: z.boolean(),
+    })
+  )
+  .handler(async ({ context, data }) => {
+    const { session } = context;
+    if (!session) {
+      throw new HttpError(401, "Unauthorized");
+    }
+    await runSessionAuditedAction(
+      session,
+      context.headers,
+      {
+        action: "consent.agree",
+        metadata: { changedFields: Object.keys(data) },
+      },
+      () =>
+        recordConsents({
+          answers: data,
+          channel: "consent_prompt",
+          userId: session.user.id,
+        })
+    );
+  });
+
+/** Settings: give or withdraw one optional consent. */
+export const setConsentFn = createServerFn({ method: "POST" })
+  .middleware([authMiddleware])
+  .validator(
+    z.object({
+      granted: z.boolean(),
+      purpose: z.enum(optionalConsentPurposes),
+    })
+  )
+  .handler(async ({ context, data }) => {
+    const { session } = context;
+    if (!session) {
+      throw new HttpError(401, "Unauthorized");
+    }
+    await runSessionAuditedAction(
+      session,
+      context.headers,
+      {
+        action: data.granted ? "consent.give" : "consent.withdraw",
+        metadata: { changedFields: [data.purpose] },
+      },
+      () =>
+        recordConsents({
+          answers: { [data.purpose]: data.granted },
+          channel: "settings",
+          userId: session.user.id,
+        })
+    );
+  });

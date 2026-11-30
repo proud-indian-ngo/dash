@@ -2,6 +2,7 @@ import { auth } from "@pi-dash/auth";
 import { db } from "@pi-dash/db";
 import { user } from "@pi-dash/db/schema/auth";
 import { role, rolePermission } from "@pi-dash/db/schema/permission";
+import { ensureCurrentConsent } from "@pi-dash/db/seed-consent";
 import { eq, sql } from "drizzle-orm";
 
 const url = new URL(process.env.DATABASE_URL ?? "http://invalid");
@@ -23,6 +24,7 @@ if (action === "setup") {
     .update(user)
     .set({ role: roleId, emailVerified: true })
     .where(eq(user.id, created.user.id));
+  await ensureCurrentConsent(created.user.id);
 } else if (action === "fail") {
   await db.execute(
     sql`UPDATE pgboss.job SET state = 'failed', output = ${JSON.stringify({ error: "private failure output" })}::text::jsonb WHERE id = ${jobId}::uuid`

@@ -33,27 +33,33 @@ async function fetchAuth(
   return result;
 }
 
+const SIGNED_OUT = {
+  consentPending: false,
+  permissions: [] as string[],
+  policiesPending: false,
+  session: null,
+};
+
+function pickAuth(result: AuthResult) {
+  return {
+    consentPending: result.consentPending,
+    permissions: result.permissions,
+    policiesPending: result.policiesPending,
+    session: result.session,
+  };
+}
+
 export async function getCachedAuth() {
   // Server route loaders share module state across requests. Caching an
   // authenticated result here would leak one user's session and permissions
   // into another user's request.
   if (typeof window === "undefined") {
     const result = await getAuth();
-    return result
-      ? {
-          permissions: result.permissions,
-          policiesPending: result.policiesPending,
-          session: result.session,
-        }
-      : { permissions: [] as string[], policiesPending: false, session: null };
+    return result ? pickAuth(result) : SIGNED_OUT;
   }
 
   if (cached && Date.now() - lastFetchTime < CACHE_TTL) {
-    return {
-      permissions: cached.permissions,
-      policiesPending: cached.policiesPending,
-      session: cached.session,
-    };
+    return pickAuth(cached);
   }
 
   // Dedup concurrent calls — all preload-triggered beforeLoad calls
@@ -68,19 +74,7 @@ export async function getCachedAuth() {
   }
 
   const result = await inflight;
-  if (!result) {
-    return {
-      permissions: [] as string[],
-      policiesPending: false,
-      session: null,
-    };
-  }
-
-  return {
-    permissions: result.permissions,
-    policiesPending: result.policiesPending,
-    session: result.session,
-  };
+  return result ? pickAuth(result) : SIGNED_OUT;
 }
 
 export function invalidateAuthCache() {

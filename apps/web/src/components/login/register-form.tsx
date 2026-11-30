@@ -1,3 +1,9 @@
+import {
+  ACCOUNT_CONSENT_LABEL,
+  CONSENT_REQUIRED_MESSAGE,
+  OPTIONAL_CONSENT_LABELS,
+  optionalConsentPurposes,
+} from "@pi-dash/shared/consent";
 import { formatEventRedirect } from "@pi-dash/shared/event-redirect";
 import { TURNSTILE_ACTIONS } from "@pi-dash/shared/turnstile";
 import {
@@ -16,11 +22,14 @@ import { FormActions } from "@/components/form/form-actions";
 import { FormLayout } from "@/components/form/form-layout";
 import { InputField } from "@/components/form/input-field";
 import { PhoneField } from "@/components/form/phone-field-lazy";
+import { ConsentNotice } from "@/components/privacy/consent-notice";
 import { useTurnstile } from "@/hooks/use-turnstile";
 import { authClient } from "@/lib/auth-client";
 import { registerLinkEventRedirect } from "@/lib/auth-route-policy";
 
 const registerFields = {
+  accountConsent: z.literal(true, { error: CONSENT_REQUIRED_MESSAGE }),
+  analytics: z.boolean(),
   confirmPassword: z.string().min(8, "Password must be at least 8 characters"),
   email: z.email("Invalid email address"),
   // A declaration, sent so the server can refuse sign-ups without it; never
@@ -32,6 +41,8 @@ const registerFields = {
     .string()
     .min(1, "Phone number is required")
     .refine((v) => isValidPhoneNumber(v), "Invalid phone number"),
+  photos: z.boolean(),
+  whatsapp_groups: z.boolean(),
 };
 
 const registerSchema = z
@@ -54,13 +65,18 @@ export function RegisterForm() {
   const turnstile = useTurnstile(TURNSTILE_ACTIONS["/sign-up/email"]);
 
   const form = useForm({
+    // Every consent starts off: only a switch the person turns on counts.
     defaultValues: {
+      accountConsent: false as boolean,
+      analytics: false,
       confirmPassword: "",
       email: "",
       isAdult: false as boolean,
       name: "",
       password: "",
       phone: "",
+      photos: false,
+      whatsapp_groups: false,
     },
     onSubmit: async ({ value }) => {
       const { error } = await authClient.signUp.email(
@@ -69,9 +85,17 @@ export function RegisterForm() {
           name: value.name,
           password: value.password,
           phone: value.phone,
-          // Read by the sign-up hook in @pi-dash/auth; not a user field, so
-          // the client's types don't know it.
-          ...{ isAdult: value.isAdult },
+          // Read by the sign-up hooks in @pi-dash/auth; not user fields, so
+          // the client's types don't know them.
+          ...{
+            consents: {
+              account: value.accountConsent,
+              analytics: value.analytics,
+              photos: value.photos,
+              whatsapp_groups: value.whatsapp_groups,
+            },
+            isAdult: value.isAdult,
+          },
           ...(group ? { registrationGroup: group } : {}),
           ...(eventId && sig
             ? {
@@ -171,6 +195,20 @@ export function RegisterForm() {
           label={`I'm ${MIN_VOLUNTEER_AGE} or older`}
           name="isAdult"
         />
+        <ConsentNotice />
+        <CheckboxField
+          isRequired
+          label={ACCOUNT_CONSENT_LABEL}
+          name="accountConsent"
+        />
+        {optionalConsentPurposes.map((purpose) => (
+          <CheckboxField
+            description={OPTIONAL_CONSENT_LABELS[purpose].description}
+            key={purpose}
+            label={`${OPTIONAL_CONSENT_LABELS[purpose].label} (optional)`}
+            name={purpose}
+          />
+        ))}
         {turnstile.widget}
         <FormActions
           className="w-full"

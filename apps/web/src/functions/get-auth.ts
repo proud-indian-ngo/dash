@@ -1,5 +1,7 @@
+import { loadConsentState } from "@pi-dash/db/queries/consent";
 import { hasOutstandingPolicies } from "@pi-dash/db/queries/policies";
 import { resolvePermissions } from "@pi-dash/db/queries/resolve-permissions";
+import { needsConsent } from "@pi-dash/shared/consent";
 import { todayInKolkata } from "@pi-dash/shared/income";
 import { createServerFn } from "@tanstack/react-start";
 import { createRequestLogger } from "evlog";
@@ -17,14 +19,20 @@ export const getAuth = createServerFn({ method: "GET" })
     const userId = context.session.user.id;
 
     try {
-      const [permissions, policiesPending] = await Promise.all([
+      // The policy register's "everyone" and the volunteer notice leave out
+      // Kalakriti's external accounts.
+      const isExternal = role === "external_user";
+      const [permissions, policiesPending, consents] = await Promise.all([
         resolvePermissions(role),
-        // The policy register's "everyone" leaves out Kalakriti's external accounts.
-        role === "external_user"
-          ? false
-          : hasOutstandingPolicies(userId, todayInKolkata()),
+        isExternal ? false : hasOutstandingPolicies(userId, todayInKolkata()),
+        isExternal ? {} : loadConsentState(userId),
       ]);
-      return { permissions, policiesPending, session: context.session };
+      return {
+        consentPending: !isExternal && needsConsent(consents),
+        permissions,
+        policiesPending,
+        session: context.session,
+      };
     } catch (error) {
       const log = createRequestLogger();
       log.set({

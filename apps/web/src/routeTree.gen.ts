@@ -13,6 +13,7 @@ import { Route as AppRouteImport } from './routes/_app'
 import { Route as AuthRouteImport } from './routes/_auth'
 import { Route as AcceptPoliciesRouteImport } from './routes/accept-policies'
 import { Route as AuthDotmdRouteImport } from './routes/auth[.]md'
+import { Route as PrivacyConsentRouteImport } from './routes/privacy-consent'
 import { Route as SetPasswordRouteImport } from './routes/set-password'
 import { Route as UnsubscribeRouteImport } from './routes/unsubscribe'
 import { Route as DotwellKnownSplatRouteImport } from './routes/[.]well-known/$'
@@ -84,6 +85,7 @@ import { Route as AppSettingsIntegrationsRouteImport } from './routes/_app/setti
 import { Route as AppSettingsMaintenanceRouteImport } from './routes/_app/settings/maintenance'
 import { Route as AppSettingsNotificationsRouteImport } from './routes/_app/settings/notifications'
 import { Route as AppSettingsOrgAccountsRouteImport } from './routes/_app/settings/org-accounts'
+import { Route as AppSettingsPrivacyRouteImport } from './routes/_app/settings/privacy'
 import { Route as AppSettingsProfileRouteImport } from './routes/_app/settings/profile'
 import { Route as AppSettingsProgrammesRouteImport } from './routes/_app/settings/programmes'
 import { Route as AppSettingsProjectsRouteImport } from './routes/_app/settings/projects'
@@ -205,6 +207,11 @@ const AcceptPoliciesRoute = AcceptPoliciesRouteImport.update({
 const AuthDotmdRoute = AuthDotmdRouteImport.update({
   id: '/auth.md',
   path: '/auth.md',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const PrivacyConsentRoute = PrivacyConsentRouteImport.update({
+  id: '/privacy-consent',
+  path: '/privacy-consent',
   getParentRoute: () => rootRouteImport,
 } as any)
 const SetPasswordRoute = SetPasswordRouteImport.update({
@@ -565,6 +572,11 @@ const AppSettingsNotificationsRoute =
 const AppSettingsOrgAccountsRoute = AppSettingsOrgAccountsRouteImport.update({
   id: '/org-accounts',
   path: '/org-accounts',
+  getParentRoute: () => AppSettingsRouteRoute,
+} as any)
+const AppSettingsPrivacyRoute = AppSettingsPrivacyRouteImport.update({
+  id: '/privacy',
+  path: '/privacy',
   getParentRoute: () => AppSettingsRouteRoute,
 } as any)
 const AppSettingsProfileRoute = AppSettingsProfileRouteImport.update({
@@ -1132,6 +1144,7 @@ export interface FileRoutesByFullPath {
   '/': typeof AppIndexRoute
   '/accept-policies': typeof AcceptPoliciesRoute
   '/auth.md': typeof AuthDotmdRoute
+  '/privacy-consent': typeof PrivacyConsentRoute
   '/set-password': typeof SetPasswordRoute
   '/unsubscribe': typeof UnsubscribeRoute
   '/donors': typeof AppDonorsRouteRouteWithChildren
@@ -1196,6 +1209,7 @@ export interface FileRoutesByFullPath {
   '/settings/maintenance': typeof AppSettingsMaintenanceRoute
   '/settings/notifications': typeof AppSettingsNotificationsRoute
   '/settings/org-accounts': typeof AppSettingsOrgAccountsRoute
+  '/settings/privacy': typeof AppSettingsPrivacyRoute
   '/settings/profile': typeof AppSettingsProfileRoute
   '/settings/programmes': typeof AppSettingsProgrammesRoute
   '/settings/projects': typeof AppSettingsProjectsRoute
@@ -1311,6 +1325,7 @@ export interface FileRoutesByTo {
   '/': typeof AppIndexRoute
   '/accept-policies': typeof AcceptPoliciesRoute
   '/auth.md': typeof AuthDotmdRoute
+  '/privacy-consent': typeof PrivacyConsentRoute
   '/set-password': typeof SetPasswordRoute
   '/unsubscribe': typeof UnsubscribeRoute
   '/.well-known/$': typeof DotwellKnownSplatRoute
@@ -1363,6 +1378,7 @@ export interface FileRoutesByTo {
   '/settings/maintenance': typeof AppSettingsMaintenanceRoute
   '/settings/notifications': typeof AppSettingsNotificationsRoute
   '/settings/org-accounts': typeof AppSettingsOrgAccountsRoute
+  '/settings/privacy': typeof AppSettingsPrivacyRoute
   '/settings/profile': typeof AppSettingsProfileRoute
   '/settings/programmes': typeof AppSettingsProgrammesRoute
   '/settings/projects': typeof AppSettingsProjectsRoute
@@ -1477,6 +1493,7 @@ export interface FileRoutesById {
   '/_auth': typeof AuthRouteWithChildren
   '/accept-policies': typeof AcceptPoliciesRoute
   '/auth.md': typeof AuthDotmdRoute
+  '/privacy-consent': typeof PrivacyConsentRoute
   '/set-password': typeof SetPasswordRoute
   '/unsubscribe': typeof UnsubscribeRoute
   '/_app/donors': typeof AppDonorsRouteRouteWithChildren
@@ -1542,6 +1559,7 @@ export interface FileRoutesById {
   '/_app/settings/maintenance': typeof AppSettingsMaintenanceRoute
   '/_app/settings/notifications': typeof AppSettingsNotificationsRoute
   '/_app/settings/org-accounts': typeof AppSettingsOrgAccountsRoute
+  '/_app/settings/privacy': typeof AppSettingsPrivacyRoute
   '/_app/settings/profile': typeof AppSettingsProfileRoute
   '/_app/settings/programmes': typeof AppSettingsProgrammesRoute
   '/_app/settings/projects': typeof AppSettingsProjectsRoute
@@ -1659,6 +1677,7 @@ export interface FileRouteTypes {
     | '/'
     | '/accept-policies'
     | '/auth.md'
+    | '/privacy-consent'
     | '/set-password'
     | '/unsubscribe'
     | '/donors'
@@ -1723,6 +1742,7 @@ export interface FileRouteTypes {
     | '/settings/maintenance'
     | '/settings/notifications'
     | '/settings/org-accounts'
+    | '/settings/privacy'
     | '/settings/profile'
     | '/settings/programmes'
     | '/settings/projects'
@@ -1838,6 +1858,7 @@ export interface FileRouteTypes {
     | '/'
     | '/accept-policies'
     | '/auth.md'
+    | '/privacy-consent'
     | '/set-password'
     | '/unsubscribe'
     | '/.well-known/$'
@@ -1890,6 +1911,7 @@ export interface FileRouteTypes {
     | '/settings/maintenance'
     | '/settings/notifications'
     | '/settings/org-accounts'
+    | '/settings/privacy'
     | '/settings/profile'
     | '/settings/programmes'
     | '/settings/projects'
@@ -2003,6 +2025,7 @@ export interface FileRouteTypes {
     | '/_auth'
     | '/accept-policies'
     | '/auth.md'
+    | '/privacy-consent'
     | '/set-password'
     | '/unsubscribe'
     | '/_app/donors'
@@ -2068,6 +2091,7 @@ export interface FileRouteTypes {
     | '/_app/settings/maintenance'
     | '/_app/settings/notifications'
     | '/_app/settings/org-accounts'
+    | '/_app/settings/privacy'
     | '/_app/settings/profile'
     | '/_app/settings/programmes'
     | '/_app/settings/projects'
@@ -2185,6 +2209,7 @@ export interface RootRouteChildren {
   AuthRoute: typeof AuthRouteWithChildren
   AcceptPoliciesRoute: typeof AcceptPoliciesRoute
   AuthDotmdRoute: typeof AuthDotmdRoute
+  PrivacyConsentRoute: typeof PrivacyConsentRoute
   SetPasswordRoute: typeof SetPasswordRoute
   UnsubscribeRoute: typeof UnsubscribeRoute
   DotwellKnownSplatRoute: typeof DotwellKnownSplatRoute
@@ -2269,6 +2294,13 @@ declare module '@tanstack/react-router' {
       path: '/auth.md'
       fullPath: '/auth.md'
       preLoaderRoute: typeof AuthDotmdRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/privacy-consent': {
+      id: '/privacy-consent'
+      path: '/privacy-consent'
+      fullPath: '/privacy-consent'
+      preLoaderRoute: typeof PrivacyConsentRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/set-password': {
@@ -2766,6 +2798,13 @@ declare module '@tanstack/react-router' {
       path: '/org-accounts'
       fullPath: '/settings/org-accounts'
       preLoaderRoute: typeof AppSettingsOrgAccountsRouteImport
+      parentRoute: typeof AppSettingsRouteRoute
+    }
+    '/_app/settings/privacy': {
+      id: '/_app/settings/privacy'
+      path: '/privacy'
+      fullPath: '/settings/privacy'
+      preLoaderRoute: typeof AppSettingsPrivacyRouteImport
       parentRoute: typeof AppSettingsRouteRoute
     }
     '/_app/settings/profile': {
@@ -3764,6 +3803,7 @@ interface AppSettingsRouteRouteChildren {
   AppSettingsMaintenanceRoute: typeof AppSettingsMaintenanceRoute
   AppSettingsNotificationsRoute: typeof AppSettingsNotificationsRoute
   AppSettingsOrgAccountsRoute: typeof AppSettingsOrgAccountsRoute
+  AppSettingsPrivacyRoute: typeof AppSettingsPrivacyRoute
   AppSettingsProfileRoute: typeof AppSettingsProfileRoute
   AppSettingsProgrammesRoute: typeof AppSettingsProgrammesRoute
   AppSettingsProjectsRoute: typeof AppSettingsProjectsRoute
@@ -3785,6 +3825,7 @@ const AppSettingsRouteRouteChildren: AppSettingsRouteRouteChildren = {
   AppSettingsMaintenanceRoute: AppSettingsMaintenanceRoute,
   AppSettingsNotificationsRoute: AppSettingsNotificationsRoute,
   AppSettingsOrgAccountsRoute: AppSettingsOrgAccountsRoute,
+  AppSettingsPrivacyRoute: AppSettingsPrivacyRoute,
   AppSettingsProfileRoute: AppSettingsProfileRoute,
   AppSettingsProgrammesRoute: AppSettingsProgrammesRoute,
   AppSettingsProjectsRoute: AppSettingsProjectsRoute,
@@ -3964,6 +4005,7 @@ const rootRouteChildren: RootRouteChildren = {
   AuthRoute: AuthRouteWithChildren,
   AcceptPoliciesRoute: AcceptPoliciesRoute,
   AuthDotmdRoute: AuthDotmdRoute,
+  PrivacyConsentRoute: PrivacyConsentRoute,
   SetPasswordRoute: SetPasswordRoute,
   UnsubscribeRoute: UnsubscribeRoute,
   DotwellKnownSplatRoute: DotwellKnownSplatRoute,

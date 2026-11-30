@@ -32,6 +32,7 @@ export const areas = {
       "apps/web/src/routes/_auth/**",
       "apps/web/src/routes/unsubscribe.tsx",
       "apps/web/src/routes/set-password.tsx",
+      "apps/web/src/routes/privacy-consent.tsx",
       "apps/web/src/routes/oauth/**",
       "apps/web/src/routes/\\[.\\]well-known/**",
       "apps/web/src/routes/auth\\[.\\]md.ts",
@@ -42,6 +43,7 @@ export const areas = {
     named: [
       "mcp",
       "assistant-sign-up*",
+      "consent*",
       "event-signup-link*",
       "sign-up*",
       "register-*",

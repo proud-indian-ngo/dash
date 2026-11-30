@@ -34,9 +34,13 @@ Focusing the login form warms the intended destination’s matched route chunks,
 
 ## Volunteer sign-up
 
-### Age
+### Age, notice and consent
 
-Self-registration is 18+, and the dashboard doesn't collect dates of birth or gender (India's DPDP Act: collect only what's needed). The form's required "I'm 18 or older" switch sends `isAdult: true`, and a Better Auth `before` hook in `packages/auth/src/auth.ts` refuses `/sign-up/email` without it. Better Auth stores only the user fields it knows, so the declaration is never persisted. Admin-created accounts are exempt.
+Self-registration is 18+, and the dashboard doesn't collect dates of birth or gender (India's DPDP Act: collect only what's needed). The form's required "I'm 18 or older" switch sends `isAdult: true`, and a Better Auth `before` hook in `packages/auth/src/auth.ts` refuses `/sign-up/email` without it.
+
+The DPDP Act also wants a notice before collection and consent we can prove (s.5, s.6(10)). The form shows the short notice (`ConsentNotice`; the privacy policy on the website is the long form) and sends `consents`: the account consent, which the same hook requires, and one answer each for WhatsApp groups, analytics and photos, all off until switched on. The `after` hook appends them, with the 18+ declaration, to `private.consent_record`: one row per answer, never updated, each naming the notice version (`CONSENT_NOTICE_VERSION` in `@pi-dash/shared/consent`). A person's current answer is their latest row.
+
+Anyone whose latest account consent is missing or names an older version (people who signed up before the notice, admin and assistant sign-ups, and everyone after a version bump) is sent by `_app`'s guard to `/privacy-consent`, which asks for a yes or no to each purpose with none chosen. Kalakriti's external accounts are exempt. Settings > Privacy withdraws or gives each optional consent with one switch, as easily as it was given (s.6(4)). Change the notice text only together with a new version.
 
 ### Link parameters
 

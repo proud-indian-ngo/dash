@@ -1,5 +1,6 @@
 import { signEventSignupLink } from "@pi-dash/auth/event-signup-link";
 import { db } from "@pi-dash/db";
+import { loadConsentState } from "@pi-dash/db/queries/consent";
 import { user } from "@pi-dash/db/schema/auth";
 import { eventInterest } from "@pi-dash/db/schema/event-interest";
 import {
@@ -272,6 +273,9 @@ if (action === "cleanup") {
   result = await token(argument);
 } else if (action === "state" && argument) {
   result = await state(argument);
+} else if (action === "consents" && argument) {
+  const userId = await getUserId(argument);
+  result = userId ? await loadConsentState(userId) : null;
 } else {
   throw new Error(`Unsupported register URL fixture action: ${action ?? ""}`);
 }

@@ -1,5 +1,6 @@
 import { mcp } from "@better-auth/mcp";
 import { db } from "@pi-dash/db";
+import { recordConsents } from "@pi-dash/db/queries/consent";
 import { isAuthEmailBlocked } from "@pi-dash/db/queries/email-suppression";
 // biome-ignore lint/performance/noNamespaceImport: intentional
 import * as schema from "@pi-dash/db/schema/auth";
@@ -9,6 +10,10 @@ import { sendResetPasswordEmail, sendVerificationEmail } from "@pi-dash/email";
 import { env } from "@pi-dash/env/server";
 import { enqueue } from "@pi-dash/jobs/enqueue";
 import { withFireAndForgetLog } from "@pi-dash/observability";
+import {
+  CONSENT_REQUIRED_MESSAGE,
+  signUpConsentsSchema,
+} from "@pi-dash/shared/consent";
 import { TURNSTILE_ACTIONS } from "@pi-dash/shared/turnstile";
 import { MIN_VOLUNTEER_AGE_MESSAGE } from "@pi-dash/shared/volunteer-age";
 import { betterAuth } from "better-auth";
@@ -124,6 +129,40 @@ function assertSignUpAgeEligible(ctx: AuthHookContext): void {
   }
 }
 
+function assertSignUpConsent(ctx: AuthHookContext): void {
+  if (ctx.path !== "/sign-up/email" || !ctx.body) {
+    return;
+  }
+  if (!signUpConsentsSchema.safeParse(ctx.body.consents).success) {
+    throw new APIError("BAD_REQUEST", { message: CONSENT_REQUIRED_MESSAGE });
+  }
+}
+
+/**
+ * Stores the sign-up form's notice answers and the 18+ declaration. A failure
+ * leaves the account without them, so the consent page asks at first login.
+ */
+async function recordSignUpConsents(
+  ctx: AuthHookContext,
+  userId: string
+): Promise<void> {
+  const consents = signUpConsentsSchema.parse(ctx.body?.consents);
+  try {
+    await recordConsents({
+      answers: { ...consents, age_18_plus: true },
+      channel: "sign_up",
+      userId,
+    });
+  } catch (error) {
+    const log = createRequestLogger();
+    log.set({ hook: "afterSignUp", userId });
+    log.error(error instanceof Error ? error : String(error), {
+      step: "record-consents",
+    });
+    log.emit();
+  }
+}
+
 function stripRegistrationGroupFromUpdate(ctx: AuthHookContext): void {
   if (
     ctx.path === "/update-user" &&
@@ -154,6 +193,7 @@ async function handleAfterSignUp(ctx: AuthHookContext): Promise<void> {
   }
 
   const userId = user.id;
+  await recordSignUpConsents(ctx, userId);
   const registerEventId = getRegisterEventId(ctx);
 
   withFireAndForgetLog({ hook: "afterSignUp", userId }, async () => {
@@ -487,6 +527,7 @@ export const auth = betterAuth({
       rejectClientCallbackUrls(ctx);
       sanitizeSignUpBody(ctx);
       assertSignUpAgeEligible(ctx);
+      assertSignUpConsent(ctx);
       stripRegistrationGroupFromUpdate(ctx);
     }),
   },

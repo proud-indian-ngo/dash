@@ -1387,6 +1387,13 @@
       "when": 1796024913073,
       "tag": "0197_drop_user_gender",
       "breakpoints": true
+    },
+    {
+      "idx": 198,
+      "version": "7",
+      "when": 1796025559888,
+      "tag": "0198_consent_record",
+      "breakpoints": true
     }
   ]
 }

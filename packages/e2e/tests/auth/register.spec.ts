@@ -22,7 +22,14 @@ const helperPath = path.resolve(
 );
 
 async function fixture<T>(
-  action: "cleanup" | "interest" | "link" | "setup" | "state" | "token",
+  action:
+    | "cleanup"
+    | "consents"
+    | "interest"
+    | "link"
+    | "setup"
+    | "state"
+    | "token",
   argument?: string
 ) {
   const { stdout } = await execFileAsync(
@@ -40,6 +47,7 @@ async function signUpViaApi(
 ) {
   const response = await page.request.post("/api/auth/sign-up/email", {
     data: {
+      consents: NOTICE_ANSWERS,
       email: signup.email,
       isAdult: true,
       name: "Event Registration Test User",
@@ -56,9 +64,23 @@ async function signUpViaApi(
   expect(response.ok(), await response.text()).toBe(true);
 }
 
-/** Switches on the "I'm 18 or older" declaration. */
+const NOTICE_ANSWERS = {
+  account: true,
+  analytics: false,
+  photos: false,
+  whatsapp_groups: false,
+};
+
+/** Switches on the "I'm 18 or older" declaration and agrees to the notice. */
 async function declareAdult(page: Page) {
   await page.getByRole("switch", { name: "I'm 18 or older" }).click();
+  await agreeToNotice(page);
+}
+
+async function agreeToNotice(page: Page) {
+  await page
+    .getByRole("switch", { name: /I agree to Proud Indian using my details/ })
+    .click();
 }
 
 async function fillRegisterForm(
@@ -122,6 +144,11 @@ test.describe("Register page", () => {
     await expect(
       page.getByText(
         "You must be at least 18 years old to register as a volunteer"
+      )
+    ).toBeVisible();
+    await expect(
+      page.getByText(
+        "Agree to how Proud Indian uses your details to create an account"
       )
     ).toBeVisible();
   });
@@ -256,6 +283,7 @@ test.describe("Register page", () => {
     await page.locator("#password").fill("Password123!");
     await page.getByLabel("Confirm password").fill("Password123!");
     await page.getByLabel("Phone").last().fill(signup.phone);
+    await agreeToNotice(page);
     const declaration = page.getByRole("switch", { name: "I'm 18 or older" });
     await expect(declaration).not.toBeChecked();
     await expect(
@@ -273,10 +301,88 @@ test.describe("Register page", () => {
     const signUp = page.waitForRequest("**/api/auth/sign-up/email");
     await registerBtn.click();
     const { password: _password, ...sent } = (await signUp).postDataJSON();
-    expect(sent).toMatchObject({ isAdult: true });
+    expect(sent).toMatchObject({ consents: NOTICE_ANSWERS, isAdult: true });
     await page.waitForURL(/\/login(\?|$)/, { timeout: 30_000 });
     await testInfo.attach("sign-up-with-declaration.json", {
       body: JSON.stringify(sent, null, 2),
+      contentType: "application/json",
+    });
+  });
+
+  test("sign-up API refuses a sign-up that doesn't agree to the notice", async ({
+    page,
+  }, testInfo) => {
+    const refusals: Record<string, unknown>[] = [];
+    for (const consents of [
+      undefined,
+      { ...NOTICE_ANSWERS, account: false },
+      { account: true },
+    ]) {
+      const signup = uniqueSignup();
+      const response = await page.request.post("/api/auth/sign-up/email", {
+        data: {
+          ...(consents === undefined ? {} : { consents }),
+          email: signup.email,
+          isAdult: true,
+          name: "Unconsenting User",
+          password: "Password123!",
+          phone: signup.phone,
+        },
+      });
+      const body = await response.text();
+      expect(response.status()).toBe(400);
+      expect(body).toContain("Agree to how Proud Indian uses your details");
+      const state = await fixture("state", signup.email);
+      expect(state).toMatchObject({ role: null });
+      refusals.push({ body, consents: consents ?? "missing", state });
+    }
+    await testInfo.attach("sign-up-without-notice.json", {
+      body: JSON.stringify(refusals, null, 2),
+      contentType: "application/json",
+    });
+  });
+
+  test("records each notice answer, with only the switches turned on granted", async ({
+    page,
+  }, testInfo) => {
+    const signup = uniqueSignup();
+    await page.getByLabel("Name").fill("Consenting Form User");
+    await page.getByLabel("Email").fill(signup.email);
+    await page.locator("#password").fill("Password123!");
+    await page.getByLabel("Confirm password").fill("Password123!");
+    await page.getByLabel("Phone").last().fill(signup.phone);
+    // Every optional purpose starts off.
+    for (const name of [
+      /Add me to WhatsApp groups/,
+      /Help improve the dashboard/,
+      /Use photos of me/,
+    ]) {
+      await expect(page.getByRole("switch", { name })).not.toBeChecked();
+    }
+    await declareAdult(page);
+    await page
+      .getByRole("switch", { name: /Add me to WhatsApp groups/ })
+      .click();
+    await page.getByRole("button", { name: "Register" }).click();
+    await page.waitForURL(/\/login(\?|$)/, { timeout: 30_000 });
+
+    const consents = await fixture<Record<string, unknown>>(
+      "consents",
+      signup.email
+    );
+    const answer = (granted: boolean) => ({
+      granted,
+      noticeVersion: expect.any(String),
+    });
+    expect(consents).toEqual({
+      account: answer(true),
+      age_18_plus: answer(true),
+      analytics: answer(false),
+      photos: answer(false),
+      whatsapp_groups: answer(true),
+    });
+    await testInfo.attach("sign-up-consents.json", {
+      body: JSON.stringify(consents, null, 2),
       contentType: "application/json",
     });
   });
