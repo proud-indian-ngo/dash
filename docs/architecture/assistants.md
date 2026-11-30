@@ -28,7 +28,7 @@ The organisation's facts live on the website, not here: `about_proud_indian` pas
 
 ## Sign-up by an assistant
 
-`start_volunteer_signup` (`lib/server/mcp/sign-up.ts`) takes the person's details and one session, and ends where a website sign-up link does: a verification email whose link files the interest ([link parameters](auth.md#link-parameters)). It asks only for what the sign-up form requires, with `isAdult` as the person's 18+ declaration in place of a date of birth ([age](auth.md#age)), as both vendors' directories want minimal collection.
+`start_volunteer_signup` (`lib/server/mcp/sign-up.ts`) takes the person's details and one session, and ends where a website sign-up link does: a verification email whose link files the interest ([link parameters](auth.md#link-parameters)). It asks only for what the sign-up form requires, with `isAdult` as the person's 18+ declaration in place of a date of birth ([age, notice and consent](auth.md#age-notice-and-consent)), as both vendors' directories want minimal collection.
 
 - It creates the account with Better Auth's admin `createUser` and **no password**, then sends the verification email. A password typed into a chat would pass through the assistant's provider.
 - Confirming the link signs the account in (`autoSignInAfterVerification`), files the interest, and sends a passwordless account to `/set-password` before the session. Having no password is what marks an assistant's sign-up; nothing else is stored.
