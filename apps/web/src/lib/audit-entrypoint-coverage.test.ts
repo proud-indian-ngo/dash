@@ -100,6 +100,8 @@ const AUDITED_SERVER_FUNCTIONS = [
   "triggerEventInterestExpiry",
   "triggerR2Cleanup",
   "setInitialPassword",
+  "agreeToNoticeFn",
+  "setConsentFn",
   "triggerWhatsAppGroupScan",
   "updateRazorpaySettings",
   "updateRole",

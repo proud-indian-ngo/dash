@@ -53,7 +53,15 @@ test.describe("User destructive actions (admin)", () => {
     await list.openRowActionAndClick(row, menuItemName);
   }
 
-  async function loginToDashboard(page: Page, email: string, password: string) {
+  /**
+   * An account an admin created has no consent on file, so a successful
+   * login lands on the notice instead of the dashboard.
+   */
+  async function loginToConsentNotice(
+    page: Page,
+    email: string,
+    password: string
+  ) {
     await page.context().clearCookies();
     await page.goto("/login");
     await page.evaluate(() => {
@@ -66,9 +74,9 @@ test.describe("User destructive actions (admin)", () => {
     await page.getByLabel("Password").fill(password);
     await page.getByRole("button", { name: "Log in" }).click();
 
-    await page.waitForURL("/", { timeout: 15_000 });
+    await page.waitForURL(/\/privacy-consent/, { timeout: 15_000 });
     await expect(
-      page.getByRole("heading", { name: "Dashboard" })
+      page.getByRole("heading", { name: "How Proud Indian uses your data" })
     ).toBeVisible();
   }
 
@@ -159,7 +167,7 @@ test.describe("User destructive actions (admin)", () => {
       const actorAfter = await page.request.get("/api/auth/get-session");
       expect(actorAfter.ok()).toBe(true);
       expect((await actorAfter.json()).user.id).toBe(actorId);
-      await loginToDashboard(page, email, newPassword);
+      await loginToConsentNotice(page, email, newPassword);
       await testInfo.attach("password-reset-session-checks", {
         body: JSON.stringify({
           actorSessionPreserved: true,

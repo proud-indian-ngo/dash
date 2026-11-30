@@ -9,6 +9,9 @@ mock.module("@pi-dash/db/queries/resolve-permissions", () => ({
 mock.module("@pi-dash/db/queries/policies", () => ({
   hasOutstandingPolicies: async () => false,
 }));
+mock.module("@pi-dash/db/queries/consent", () => ({
+  loadConsentState: async () => ({}),
+}));
 mock.module("@tanstack/react-start", () => ({
   createServerFn: () => {
     const builder = {

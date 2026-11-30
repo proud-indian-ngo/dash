@@ -40,6 +40,7 @@ import {
   vendorPaymentTransaction,
   vendorPaymentTransactionAttachment,
 } from "@pi-dash/db/schema/vendor-payment-transaction";
+import { ensureCurrentConsent } from "@pi-dash/db/seed-consent";
 import { GOVERNANCE_SEED_IDS } from "@pi-dash/db/seed-governance";
 import { getR2Client } from "@pi-dash/jobs/handlers/r2";
 import { COST_CENTRE_IDS } from "@pi-dash/shared/constants";
@@ -799,6 +800,7 @@ async function sensitiveOnlyUser() {
       role: SENSITIVE_ONLY_ROLE,
     })
     .where(eq(user.id, existing.id));
+  await ensureCurrentConsent(existing.id);
   return SENSITIVE_ONLY;
 }
 

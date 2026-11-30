@@ -37,12 +37,19 @@ import { loadPostHogAfterLoad } from "@/lib/load-posthog";
 
 export const Route = createFileRoute("/_app")({
   beforeLoad: async ({ location }) => {
-    const { session, permissions, policiesPending } = await getCachedAuth();
+    const { session, permissions, policiesPending, consentPending } =
+      await getCachedAuth();
 
     if (!session) {
       throw redirect({
         search: { redirect: location.href },
         to: "/login",
+      });
+    }
+    if (consentPending) {
+      throw redirect({
+        search: { redirect: location.href },
+        to: "/privacy-consent",
       });
     }
     if (policiesPending) {

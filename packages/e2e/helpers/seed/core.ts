@@ -14,6 +14,7 @@ import {
   vendorPayment,
   vendorPaymentLineItem,
 } from "@pi-dash/db/schema/vendor";
+import { ensureCurrentConsent } from "@pi-dash/db/seed-consent";
 import { ensureFinanceDimensions } from "@pi-dash/db/seed-finance-dimensions";
 import { ensureVendor } from "@pi-dash/db/seed-vendors";
 import { syncPermissions } from "@pi-dash/db/sync-permissions";
@@ -166,6 +167,7 @@ async function ensureTestUser(testUser: TestUser): Promise<string> {
   } else {
     log(`Test user ready: ${testUser.email} (${testUser.role})`);
   }
+  await ensureCurrentConsent(record.id);
 
   return record.id;
 }

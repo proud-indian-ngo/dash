@@ -39,6 +39,7 @@ import {
   vendorPaymentTransactionHistory,
 } from "@pi-dash/db/schema/vendor-payment-transaction";
 import { whatsappGroup } from "@pi-dash/db/schema/whatsapp-group";
+import { ensureCurrentConsent } from "@pi-dash/db/seed-consent";
 import { ensureFinanceDimensions } from "@pi-dash/db/seed-finance-dimensions";
 import { ensureVendor } from "@pi-dash/db/seed-vendors";
 import { syncPermissions } from "@pi-dash/db/sync-permissions";
@@ -161,6 +162,7 @@ async function seedUsers(): Promise<Map<string, string>> {
           role: u.role,
         })
         .where(eq(user.id, record.id));
+      await ensureCurrentConsent(record.id);
 
       userMap.set(u.email, record.id);
     })

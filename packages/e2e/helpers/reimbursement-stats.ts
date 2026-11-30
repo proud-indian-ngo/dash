@@ -5,6 +5,7 @@ import {
   reimbursement,
   reimbursementLineItem,
 } from "@pi-dash/db/schema/reimbursement";
+import { ensureCurrentConsent } from "@pi-dash/db/seed-consent";
 import { COST_CENTRE_IDS } from "@pi-dash/shared/constants";
 import { eq } from "drizzle-orm";
 import { uuidv7 } from "uuidv7";
@@ -50,6 +51,7 @@ async function statsUserId() {
       role: "volunteer",
     })
     .where(eq(user.id, existing.id));
+  await ensureCurrentConsent(existing.id);
   return existing.id;
 }
 
