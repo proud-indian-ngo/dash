@@ -64,7 +64,7 @@ Copy `.env.sample` to `.env` locally. In production, web is a Dokploy Applicatio
 
 | Variable | Required | Purpose |
 |---|---|---|
-| `GRAVATAR_API_KEY`, `AVATAR_FALLBACK_SEED` | Yes | Gravatar REST key; DiceBear fallback seed |
+| `AVATAR_FALLBACK_SEED` | Yes | Seed for the generated DiceBear avatars |
 | `VOUCHER_ORG_*`, `VOUCHER_FINANCE_ADMIN_NAME` | Yes | Organisation and finance admin details printed on cash vouchers |
 
 The treasurer signature (`packages/pdf/assets/signature.png`) is bundled at build time. The cash-voucher limit is a setting (Settings → Programmes).

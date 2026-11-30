@@ -16,7 +16,6 @@ import { FormActions } from "@/components/form/form-actions";
 import { FormLayout } from "@/components/form/form-layout";
 import { InputField } from "@/components/form/input-field";
 import { PhoneField } from "@/components/form/phone-field-lazy";
-import { SelectField, type SelectOption } from "@/components/form/select-field";
 import { UserAvatar } from "@/components/shared/user-avatar";
 import {
   deleteProfilePicture,
@@ -27,12 +26,6 @@ import {
 import { authClient } from "@/lib/auth-client";
 
 import { type ProfileFormValues, profileSchema } from "./profile-schema";
-
-const genderOptions: SelectOption[] = [
-  { label: "Male", value: "male" },
-  { label: "Female", value: "female" },
-  { label: "Prefer not to say", value: "unspecified" },
-];
 
 async function uploadProfilePicture(file: File) {
   let temporaryKey: string | undefined;
@@ -242,13 +235,11 @@ export function ProfileSection() {
 
   const form = useForm({
     defaultValues: {
-      gender: user?.gender as "" | "male" | "female" | "unspecified",
       name: user?.name ?? "",
       phone: user?.phone ?? "",
     } satisfies ProfileFormValues,
     onSubmit: async ({ value }) => {
       const { error } = await authClient.updateUser({
-        gender: value.gender || undefined,
         name: value.name,
         phone: value.phone || undefined,
       });
@@ -273,12 +264,6 @@ export function ProfileSection() {
           <InputField isRequired label="Name" name="name" />
         </div>
         <PhoneField defaultCountry="IN" label="Phone" name="phone" />
-        <SelectField
-          label="Gender"
-          name="gender"
-          options={genderOptions}
-          placeholder="Select gender"
-        />
       </div>
 
       <FormActions submitLabel="Save changes" submittingLabel="Saving..." />

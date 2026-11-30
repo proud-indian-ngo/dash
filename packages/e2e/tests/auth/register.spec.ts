@@ -41,7 +41,6 @@ async function signUpViaApi(
   const response = await page.request.post("/api/auth/sign-up/email", {
     data: {
       email: signup.email,
-      gender: "male",
       isAdult: true,
       name: "Event Registration Test User",
       password: "Password123!",
@@ -72,9 +71,6 @@ async function fillRegisterForm(
   await page.getByLabel("Confirm password").fill("Password123!");
   await page.getByLabel("Phone").last().fill(phone);
   await declareAdult(page);
-  await page.getByLabel("Gender").click();
-  await page.getByRole("option", { exact: true, name: "Male" }).click();
-  await expect(page.getByRole("option")).toHaveCount(0, { timeout: 3000 });
   const registerBtn = page.getByRole("button", { name: "Register" });
   await expect(registerBtn).toBeEnabled({ timeout: 5000 });
   await registerBtn.click();
@@ -123,7 +119,6 @@ test.describe("Register page", () => {
     await expect(
       page.getByText("Password must be at least 8 characters").first()
     ).toBeVisible();
-    await expect(page.getByText("Please select a gender")).toBeVisible();
     await expect(
       page.getByText(
         "You must be at least 18 years old to register as a volunteer"
@@ -141,9 +136,6 @@ test.describe("Register page", () => {
       .last()
       .fill(`+9199${Date.now().toString().slice(-8)}`);
     await declareAdult(page);
-    // Select gender
-    await page.getByLabel("Gender").click();
-    await page.getByRole("option", { exact: true, name: "Male" }).click();
     // Blur the last field to trigger onChange validation
     await page.keyboard.press("Tab");
     // The register button should be disabled when form has validation errors
@@ -162,13 +154,8 @@ test.describe("Register page", () => {
     await page.getByLabel("Confirm password").fill("Password123!");
     await page.getByLabel("Phone").last().fill(uniquePhone);
     await declareAdult(page);
-    // Select gender
-    await page.getByLabel("Gender").click();
-    await page.getByRole("option", { exact: true, name: "Male" }).click();
     const registerBtn = page.getByRole("button", { name: "Register" });
     await expect(registerBtn).toBeEnabled({ timeout: 5000 });
-    // Ensure gender dropdown is fully closed before clicking Register
-    await expect(page.getByRole("option")).toHaveCount(0, { timeout: 3000 });
     await registerBtn.click();
     await page.waitForURL("/login", { timeout: 30_000 });
     await expect(
@@ -186,9 +173,6 @@ test.describe("Register page", () => {
       .last()
       .fill(`+9199${Date.now().toString().slice(-8)}`);
     await declareAdult(page);
-    // Select gender
-    await page.getByLabel("Gender").click();
-    await page.getByRole("option", { name: "Female" }).click();
     await page.getByRole("button", { name: "Register" }).click();
     await expect(page.locator("[data-sonner-toast]")).toBeVisible({
       timeout: 10_000,
@@ -215,8 +199,6 @@ test.describe("Register page", () => {
         .last()
         .fill(`+9199${Date.now().toString().slice(-8)}`);
       await declareAdult(page);
-      await page.getByLabel("Gender").click();
-      await page.getByRole("option", { exact: true, name: "Female" }).click();
       await page.getByRole("button", { name: "Register" }).click();
       await expect(page.locator("[data-sonner-toast]")).toBeVisible({
         timeout: 10_000,
@@ -241,7 +223,6 @@ test.describe("Register page", () => {
       const response = await page.request.post("/api/auth/sign-up/email", {
         data: {
           email: signup.email,
-          gender: "male",
           ...(isAdult === undefined ? {} : { isAdult }),
           name: "Undeclared User",
           password: "Password123!",
@@ -275,9 +256,6 @@ test.describe("Register page", () => {
     await page.locator("#password").fill("Password123!");
     await page.getByLabel("Confirm password").fill("Password123!");
     await page.getByLabel("Phone").last().fill(signup.phone);
-    await page.getByLabel("Gender").click();
-    await page.getByRole("option", { exact: true, name: "Male" }).click();
-    await expect(page.getByRole("option")).toHaveCount(0, { timeout: 3000 });
     const declaration = page.getByRole("switch", { name: "I'm 18 or older" });
     await expect(declaration).not.toBeChecked();
     await expect(

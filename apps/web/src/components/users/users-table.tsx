@@ -112,7 +112,6 @@ const DEFAULT_COLUMN_VISIBILITY: ColumnVisibilityState = {
   banExpires: false,
   banReason: false,
   emailVerified: false,
-  gender: false,
   isOnWhatsapp: false,
   phone: false,
   updatedAt: false,

@@ -4,7 +4,6 @@ import {
 } from "@pi-dash/design-system/components/reui/filters/filters-query";
 import { Link } from "@tanstack/react-router";
 import { format } from "date-fns";
-import capitalize from "lodash/capitalize";
 import type { ReactNode } from "react";
 
 import { DetailSheetHeader } from "@/components/shared/detail-sheet-header";
@@ -105,10 +104,6 @@ export function UserDetailSheet({
                 <div className="grid gap-3 sm:grid-cols-2">
                   <DetailRow label="Phone" value={user.phone} />
                   <DetailRow label="Group" value={user.registrationGroup} />
-                  <DetailRow
-                    label="Gender"
-                    value={user.gender ? capitalize(user.gender) : null}
-                  />
                 </div>
               </div>
 

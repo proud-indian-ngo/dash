@@ -554,10 +554,6 @@ export const auth = betterAuth({
   trustedOrigins: [env.CORS_ORIGIN],
   user: {
     additionalFields: {
-      gender: {
-        required: false,
-        type: "string",
-      },
       isActive: {
         defaultValue: true,
         input: false,

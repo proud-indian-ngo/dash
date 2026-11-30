@@ -14,20 +14,11 @@ const defaultRoleOptions: SelectOption[] = [
   { label: "Admin", value: "admin" },
 ];
 
-const genderOptions: SelectOption[] = [
-  { label: "Male", value: "male" },
-  { label: "Female", value: "female" },
-];
-
 const userRoleSchema = z.string().min(1, "Please select a role");
-const genderValueSchema = z.enum(["male", "female"], {
-  error: "Please select a gender",
-});
 
 export const baseUserFormSchema = z.object({
   email: z.email("Invalid email address"),
   emailVerified: z.boolean(),
-  gender: genderValueSchema,
   isActive: z.boolean(),
   name: z.string().min(2, "Name must be at least 2 characters"),
   phone: z.string(),
@@ -53,7 +44,6 @@ type UserFormValues = CreateUserFormValues | EditUserFormValues;
 export const toEditUserFormValues = (user: AdminUser): EditUserFormValues => ({
   email: user.email,
   emailVerified: Boolean(user.emailVerified),
-  gender: user.gender ?? "male",
   isActive: user.isActive ?? true,
   name: user.name,
   phone: user.phone ?? "",
@@ -62,14 +52,9 @@ export const toEditUserFormValues = (user: AdminUser): EditUserFormValues => ({
   userId: user.id,
 });
 
-type CreateUserFormDefaults = Omit<CreateUserFormValues, "gender"> & {
-  gender: "male" | "female" | undefined;
-};
-
-export const defaultCreateUserFormValues: CreateUserFormDefaults = {
+export const defaultCreateUserFormValues: CreateUserFormValues = {
   email: "",
   emailVerified: false,
-  gender: undefined,
   isActive: true,
   name: "",
   password: "",
@@ -79,7 +64,6 @@ export const defaultCreateUserFormValues: CreateUserFormDefaults = {
 
 const userFieldValidators = {
   email: { onBlur: baseUserFormSchema.shape.email },
-  gender: { onBlur: baseUserFormSchema.shape.gender },
   name: { onBlur: baseUserFormSchema.shape.name },
   password: { onBlur: createUserFormSchema.shape.password },
   phone: { onBlur: baseUserFormSchema.shape.phone },
@@ -90,7 +74,7 @@ type UserFormProps = {
   roleOptions?: SelectOption[];
 } & (
   | {
-      initialValues: CreateUserFormDefaults;
+      initialValues: CreateUserFormValues;
       mode: "create";
       onCancel?: () => void;
       onSubmit: (values: CreateUserFormValues) => Promise<void>;
@@ -176,15 +160,6 @@ export function UserForm(props: UserFormProps) {
           label="Phone"
           name="phone"
           validators={userFieldValidators.phone}
-        />
-
-        <SelectField
-          isRequired
-          label="Gender"
-          name="gender"
-          options={genderOptions}
-          placeholder="Select gender"
-          validators={userFieldValidators.gender}
         />
       </div>
 

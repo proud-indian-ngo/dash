@@ -11,7 +11,6 @@ export const searchUser = (user: AdminUser, query: string): boolean => {
     user.email,
     user.phone ?? "",
     user.registrationGroup ?? "",
-    user.gender ?? "",
     user.banReason ?? "",
   ]
     .join(" ")

@@ -471,16 +471,6 @@ function mapCostCentre(cityId: number | null): string | null {
   return null;
 }
 
-function mapGender(g: string | null): "male" | "female" | null {
-  if (g === "Male") {
-    return "male";
-  }
-  if (g === "Female") {
-    return "female";
-  }
-  return null;
-}
-
 function cleanPhone(
   phone: string | null | undefined,
   seenPhones: Set<string>,
@@ -679,7 +669,6 @@ async function migrateUsers(
         ? "admin"
         : "volunteer";
 
-    const gender = mapGender(u.gender);
     const phone = cleanPhone(u.phone, seenPhones, u.id, u.name);
 
     const createdAt = parseTimestamp(u.created_at);
@@ -689,7 +678,6 @@ async function migrateUsers(
       createdAt,
       email,
       emailVerified: true,
-      gender,
       id: newId,
       isActive: u.status === 1,
       name: u.name.trim(),

@@ -10,7 +10,6 @@ import {
 
 interface AppUser {
   email: string;
-  gender?: string | null;
   id: string;
   image?: string | null;
   name: string;
