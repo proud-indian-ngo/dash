@@ -17,13 +17,12 @@ const CONSENT_USER = {
   password: "E2E-consent-password-1",
 };
 const PHONE = "+919876500219";
-const GROUP_JID = "e2e-consent-team@g.us";
 const TEAM_NAME = "E2E Consent Team";
 
 async function cleanup() {
   await db.delete(user).where(eq(user.email, CONSENT_USER.email));
   await db.delete(team).where(eq(team.name, TEAM_NAME));
-  await db.delete(whatsappGroup).where(eq(whatsappGroup.jid, GROUP_JID));
+  await db.delete(whatsappGroup).where(eq(whatsappGroup.name, TEAM_NAME));
 }
 
 async function setup() {
@@ -41,12 +40,15 @@ async function setup() {
     })
     .where(eq(user.id, created.user.id));
   const now = new Date();
+  // A new JID each run: the fake GoWA keeps every removal, so an earlier
+  // run's removal can't satisfy this one.
+  const groupJid = `e2e-consent-team-${now.getTime()}@g.us`;
   const groupId = uuidv7();
   const teamId = uuidv7();
   await db.insert(whatsappGroup).values({
     createdAt: now,
     id: groupId,
-    jid: GROUP_JID,
+    jid: groupJid,
     name: TEAM_NAME,
     updatedAt: now,
   });
@@ -63,7 +65,7 @@ async function setup() {
     teamId,
     userId: created.user.id,
   });
-  return { ...CONSENT_USER, groupJid: GROUP_JID, phone: PHONE };
+  return { ...CONSENT_USER, groupJid, phone: PHONE };
 }
 
 async function consents() {

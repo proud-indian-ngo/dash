@@ -11,6 +11,10 @@ const mocks = hoisted(() => ({
     async (_jid: string, _phone: string, _userId: string) => undefined
   ),
   getGroupablePhone: mock(async () => "+919800000000" as string | null),
+  getAllGroupJidsForUser: mock(
+    async (_userId: string, _options?: { currentOnly?: boolean }) =>
+      mocks.groupJids
+  ),
   groupJids: [] as string[],
   memberRows: [] as { userId: string }[],
   remove: mock(async (_jid: string, _phone: string) => undefined),
@@ -49,7 +53,7 @@ mock.module("@pi-dash/whatsapp/groups", () => ({
   addOrInviteToWhatsAppGroup: mocks.addOrInvite,
   addUsersToWhatsAppGroup: mock(),
   createWhatsAppGroup: mocks.createWhatsAppGroup,
-  getAllGroupJidsForUser: mock(async () => mocks.groupJids),
+  getAllGroupJidsForUser: mocks.getAllGroupJidsForUser,
   getTeamWhatsAppGroupJid: mock(),
   inviteToWhatsAppGroup: mock(),
   manageOrientationGroupMembership: mock(),
@@ -144,9 +148,12 @@ describe("handleWhatsAppSyncUser", () => {
     mocks.userRows = [{ banned: false, phone: "+919811111111" }];
   });
 
-  it("puts someone who agreed back in each of their groups", async () => {
+  it("puts someone who agreed back in each of their current groups", async () => {
     await handleWhatsAppSyncUser([syncJob]);
 
+    expect(mocks.getAllGroupJidsForUser).toHaveBeenCalledWith("u1", {
+      currentOnly: true,
+    });
     expect(mocks.addOrInvite.mock.calls).toEqual([
       ["team@g.us", "+919811111111", "u1"],
       ["all@g.us", "+919811111111", "u1"],
@@ -159,6 +166,9 @@ describe("handleWhatsAppSyncUser", () => {
 
     await handleWhatsAppSyncUser([syncJob]);
 
+    expect(mocks.getAllGroupJidsForUser).toHaveBeenCalledWith("u1", {
+      currentOnly: false,
+    });
     expect(mocks.remove.mock.calls).toEqual([
       ["team@g.us", "+919811111111"],
       ["all@g.us", "+919811111111"],

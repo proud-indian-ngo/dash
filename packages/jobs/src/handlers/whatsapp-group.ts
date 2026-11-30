@@ -343,9 +343,9 @@ export async function handleWhatsAppManageOrientation(
 }
 
 /**
- * Puts a person in or out of every group they belong in (their default group
- * and their teams' and events' groups): out while banned or after saying no
- * to WhatsApp groups, back in otherwise. Sent when either changes.
+ * Puts a person in or out of the groups they belong in (their default group
+ * and their teams' and events' groups): out of all of them while banned or
+ * without a yes to WhatsApp groups, back into the current ones otherwise.
  */
 export async function handleWhatsAppSyncUser(
   jobs: Job<WhatsAppSyncUserPayload>[]
@@ -371,7 +371,10 @@ export async function handleWhatsAppSyncUser(
       }
       const { phone } = record;
       const join = !record.banned && (await getGroupablePhone(userId)) !== null;
-      const groupJids = await getAllGroupJidsForUser(userId);
+      // Putting someone back skips past and cancelled events' groups.
+      const groupJids = await getAllGroupJidsForUser(userId, {
+        currentOnly: join,
+      });
       // Each group on its own; a failure is rethrown at the end for a retry.
       const results = await Promise.allSettled(
         groupJids.map((jid) =>

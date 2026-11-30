@@ -61,19 +61,19 @@ export async function recordConsents(
 }
 
 /**
- * Of these people, those whose latest answer on WhatsApp groups is no. People
- * never asked keep the groups they had until they answer (the consent page
- * asks at their next login).
+ * Each person's latest answer on WhatsApp groups, and when they gave it.
+ * Someone missing was never asked.
  */
-export async function whatsappGroupsOptedOut(
+export async function loadWhatsAppGroupsAnswers(
   userIds: string[]
-): Promise<Set<string>> {
+): Promise<Map<string, { granted: boolean; recordedAt: Date }>> {
   if (userIds.length === 0) {
-    return new Set();
+    return new Map();
   }
   const rows = await db
     .selectDistinctOn([consentRecord.userId], {
       granted: consentRecord.granted,
+      recordedAt: consentRecord.recordedAt,
       userId: consentRecord.userId,
     })
     .from(consentRecord)
@@ -88,5 +88,10 @@ export async function whatsappGroupsOptedOut(
       desc(consentRecord.recordedAt),
       desc(consentRecord.id)
     );
-  return new Set(rows.filter((row) => !row.granted).map((row) => row.userId));
+  return new Map(
+    rows.map((row) => [
+      row.userId,
+      { granted: row.granted, recordedAt: row.recordedAt },
+    ])
+  );
 }
