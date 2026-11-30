@@ -4,6 +4,9 @@ import posthogJs, { type CaptureResult, type Properties } from "posthog-js";
 import { CHUNK_ERROR_PATTERNS } from "@/lib/chunk-load-error";
 
 let initialized = false;
+// Off until the signed-in person has given analytics consent (DPDP s.6):
+// nothing loads or reaches PostHog before then, and withdrawing stops it.
+let consented = false;
 let identifiedUserId: string | undefined;
 let currentRouteTemplate: string | undefined;
 // An error the boundaries already reported must not be reported again on re-render.
@@ -91,7 +94,8 @@ export function scrubEvent(
 }
 
 function beforeSend(event: CaptureResult | null): CaptureResult | null {
-  if (!event) {
+  // Also stops what posthog-js captures on its own, such as window errors.
+  if (!(event && consented)) {
     return null;
   }
   const payload = JSON.stringify(event.properties ?? {});
@@ -101,8 +105,33 @@ function beforeSend(event: CaptureResult | null): CaptureResult | null {
   return scrubEvent(event, currentRouteTemplate);
 }
 
+/** Follows the signed-in person's analytics consent. */
+export function setAnalyticsConsent(granted: boolean): void {
+  const wasConsented = consented;
+  consented = granted;
+  if (granted) {
+    if (!wasConsented) {
+      if (initialized) {
+        posthogJs.opt_in_capturing();
+      }
+      // The landing page view went by before consent was known.
+      if (currentRouteTemplate) {
+        capturePageview(currentRouteTemplate);
+      }
+    }
+    return;
+  }
+  if (!initialized) {
+    return;
+  }
+  identifiedUserId = undefined;
+  // reset() clears the opt-out, so it goes first.
+  posthogJs.reset();
+  posthogJs.opt_out_capturing();
+}
+
 export function initPostHog(): void {
-  if (initialized || typeof window === "undefined") {
+  if (initialized || !consented || typeof window === "undefined") {
     return;
   }
   const key = env.VITE_POSTHOG_KEY;
@@ -143,7 +172,7 @@ export function routeIdToTemplate(routeId: string): string {
 export function capturePageview(routeTemplate: string): void {
   currentRouteTemplate = routeTemplate;
   initPostHog();
-  if (!initialized) {
+  if (!(initialized && consented)) {
     return;
   }
   posthogJs.capture("$pageview", { route_template: routeTemplate });
@@ -153,9 +182,8 @@ export function identifyUser(
   userId: string,
   properties?: Record<string, unknown>
 ): void {
-  // Child effects run before the root's initPostHog call.
   initPostHog();
-  if (!initialized) {
+  if (!(initialized && consented)) {
     return;
   }
   if (identifiedUserId && identifiedUserId !== userId) {
@@ -205,7 +233,7 @@ export function captureException(
   componentStack?: string | null
 ): void {
   initPostHog();
-  if (!initialized || capturedErrors.has(error)) {
+  if (!(initialized && consented) || capturedErrors.has(error)) {
     return;
   }
   if (IGNORED_ERRORS.some((msg) => error.message.includes(msg))) {

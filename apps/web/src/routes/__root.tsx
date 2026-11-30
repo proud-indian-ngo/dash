@@ -18,7 +18,6 @@ import { lazy, Suspense, useEffect } from "react";
 import { AppErrorBoundary } from "@/components/app-error-boundary";
 import { TelemetryPageviews } from "@/components/telemetry-pageviews";
 import { reloadForChunkError } from "@/lib/chunk-load-error";
-import { loadPostHogAfterLoad } from "@/lib/load-posthog";
 import { watchForNewVersion } from "@/lib/new-version";
 import type { RouterContext } from "@/router";
 
@@ -115,11 +114,6 @@ function RootDocument() {
     const stopWatchingVersion = watchForNewVersion();
     loadClientLogger()
       .then(({ initClientLogger }) => initClientLogger())
-      .catch(() => {
-        // Non-critical
-      });
-    loadPostHogAfterLoad()
-      .then(({ initPostHog }) => initPostHog())
       .catch(() => {
         // Non-critical
       });

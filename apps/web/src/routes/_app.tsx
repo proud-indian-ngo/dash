@@ -28,6 +28,7 @@ import { NavMainGrouped } from "@/components/layout/nav-main";
 import { NotificationBell } from "@/components/layout/notification-bell";
 import { SidebarBrand } from "@/components/layout/sidebar-brand";
 import { SidebarToggle } from "@/components/layout/sidebar-toggle";
+import { AnalyticsQuestion } from "@/components/privacy/analytics-question";
 import { ThemeToggle } from "@/components/theme-toggle";
 import { ZeroConnectionMonitor } from "@/components/zero-connection-monitor";
 import { ZeroInit } from "@/components/zero-init";
@@ -37,8 +38,14 @@ import { loadPostHogAfterLoad } from "@/lib/load-posthog";
 
 export const Route = createFileRoute("/_app")({
   beforeLoad: async ({ location }) => {
-    const { session, permissions, policiesPending, consentPending } =
-      await getCachedAuth();
+    const {
+      analyticsAsked,
+      analyticsConsent,
+      consentPending,
+      permissions,
+      policiesPending,
+      session,
+    } = await getCachedAuth();
 
     if (!session) {
       throw redirect({
@@ -59,7 +66,7 @@ export const Route = createFileRoute("/_app")({
       });
     }
 
-    return { permissions, session };
+    return { analyticsAsked, analyticsConsent, permissions, session };
   },
   component: AppLayout,
   staleTime: Number.POSITIVE_INFINITY,
@@ -69,6 +76,7 @@ const loadClientLogger = () => import("@/lib/client-logger");
 
 function LogIdentitySync() {
   const { user } = useApp();
+  const { analyticsConsent } = Route.useRouteContext();
 
   useEffect(() => {
     loadClientLogger()
@@ -84,9 +92,10 @@ function LogIdentitySync() {
         });
       });
     loadPostHogAfterLoad()
-      .then(({ identifyUser }) =>
-        identifyUser(user.id, { role: user.role ?? "volunteer" })
-      )
+      .then(({ identifyUser, setAnalyticsConsent }) => {
+        setAnalyticsConsent(analyticsConsent);
+        identifyUser(user.id, { role: user.role ?? "volunteer" });
+      })
       .catch((error) => {
         log.error({
           action: "identifyPostHogUser",
@@ -108,7 +117,7 @@ function LogIdentitySync() {
           });
         });
     };
-  }, [user.id, user.role]);
+  }, [analyticsConsent, user.id, user.role]);
 
   return null;
 }
@@ -188,6 +197,12 @@ function ExportSidebarFallback() {
   );
 }
 
+/** The analytics question, until it is answered. */
+function AnalyticsQuestionGate() {
+  const { analyticsAsked } = Route.useRouteContext();
+  return analyticsAsked ? null : <AnalyticsQuestion />;
+}
+
 function AuthenticatedAppLayout({
   initializing = false,
   permissions,
@@ -249,6 +264,7 @@ function AuthenticatedAppLayout({
             </div>
           </header>
           <div className="flex min-w-0 flex-1 flex-col gap-4 px-2 pb-[calc(1rem+var(--mobile-tab-bar-height))] sm:px-4">
+            {initializing ? null : <AnalyticsQuestionGate />}
             <Outlet />
           </div>
         </SidebarInset>

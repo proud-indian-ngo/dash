@@ -13,6 +13,7 @@ import { toast } from "sonner";
 import { ConsentNotice } from "@/components/privacy/consent-notice";
 import { setConsentFn } from "@/functions/consent";
 import { invalidateAuthCache } from "@/lib/auth-cache";
+import { loadPostHogAfterLoad } from "@/lib/load-posthog";
 
 /** Withdrawing is as easy as giving (DPDP s.6(4)): one switch each. */
 export function PrivacySection({ consents }: { consents: ConsentState }) {
@@ -33,6 +34,14 @@ export function PrivacySection({ consents }: { consents: ConsentState }) {
       await setConsentFn({ data: { granted: next, purpose } });
       // The session carries what depends on consent, such as analytics.
       invalidateAuthCache();
+      if (purpose === "analytics") {
+        // Takes effect now, not at the next page load.
+        loadPostHogAfterLoad()
+          .then(({ setAnalyticsConsent }) => setAnalyticsConsent(next))
+          .catch(() => {
+            // Non-critical: the next page load applies it.
+          });
+      }
       toast.success("Your choice is saved");
     } catch (error) {
       setGranted((current) => ({ ...current, [purpose]: !next }));
