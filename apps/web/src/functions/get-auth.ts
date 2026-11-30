@@ -28,6 +28,7 @@ export const getAuth = createServerFn({ method: "GET" })
         isExternal ? ({} as ConsentState) : loadConsentState(userId),
       ]);
       return {
+        analyticsAsked: isExternal || consents.analytics !== undefined,
         analyticsConsent: consents.analytics?.granted === true,
         consentPending: !isExternal && needsConsent(consents),
         permissions,

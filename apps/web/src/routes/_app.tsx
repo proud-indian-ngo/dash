@@ -28,6 +28,7 @@ import { NavMainGrouped } from "@/components/layout/nav-main";
 import { NotificationBell } from "@/components/layout/notification-bell";
 import { SidebarBrand } from "@/components/layout/sidebar-brand";
 import { SidebarToggle } from "@/components/layout/sidebar-toggle";
+import { AnalyticsQuestion } from "@/components/privacy/analytics-question";
 import { ThemeToggle } from "@/components/theme-toggle";
 import { ZeroConnectionMonitor } from "@/components/zero-connection-monitor";
 import { ZeroInit } from "@/components/zero-init";
@@ -38,6 +39,7 @@ import { loadPostHogAfterLoad } from "@/lib/load-posthog";
 export const Route = createFileRoute("/_app")({
   beforeLoad: async ({ location }) => {
     const {
+      analyticsAsked,
       analyticsConsent,
       consentPending,
       permissions,
@@ -64,7 +66,7 @@ export const Route = createFileRoute("/_app")({
       });
     }
 
-    return { analyticsConsent, permissions, session };
+    return { analyticsAsked, analyticsConsent, permissions, session };
   },
   component: AppLayout,
   staleTime: Number.POSITIVE_INFINITY,
@@ -195,6 +197,12 @@ function ExportSidebarFallback() {
   );
 }
 
+/** The analytics question, until it is answered. */
+function AnalyticsQuestionGate() {
+  const { analyticsAsked } = Route.useRouteContext();
+  return analyticsAsked ? null : <AnalyticsQuestion />;
+}
+
 function AuthenticatedAppLayout({
   initializing = false,
   permissions,
@@ -256,6 +264,7 @@ function AuthenticatedAppLayout({
             </div>
           </header>
           <div className="flex min-w-0 flex-1 flex-col gap-4 px-2 pb-[calc(1rem+var(--mobile-tab-bar-height))] sm:px-4">
+            {initializing ? null : <AnalyticsQuestionGate />}
             <Outlet />
           </div>
         </SidebarInset>

@@ -71,6 +71,20 @@ test("a volunteer with no consent on file answers the notice, then changes a cho
       whatsapp_groups: answer(true),
     });
 
+    // Analytics is asked once, on the dashboard, until it is answered.
+    const question = page.getByRole("complementary", {
+      name: "Usage statistics",
+    });
+    await expect(question).toBeVisible();
+    await question.getByRole("button", { name: "Don't share" }).click();
+    await expect(question).toBeHidden();
+    await page.reload();
+    await expect(page.getByRole("heading", { name: "Teams" })).toBeVisible();
+    await expect(question).toBeHidden();
+    expect(await fixture("consents")).toMatchObject({
+      analytics: answer(false),
+    });
+
     // Withdrawing takes one switch in Settings.
     await page.goto("/settings/privacy");
     const whatsapp = page.getByRole("switch", {
