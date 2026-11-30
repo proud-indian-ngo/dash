@@ -26,7 +26,12 @@ const answer = (granted: boolean) => ({
 test("a volunteer with no consent on file answers the notice, then changes a choice in Settings", async ({
   page,
 }, testInfo) => {
-  const volunteer = await fixture<{ email: string; password: string }>("setup");
+  const { groupJid, phone, ...volunteer } = await fixture<{
+    email: string;
+    groupJid: string;
+    password: string;
+    phone: string;
+  }>("setup");
   try {
     const signIn = await page.request.post("/api/auth/sign-in/email", {
       data: volunteer,
@@ -103,8 +108,27 @@ test("a volunteer with no consent on file answers the notice, then changes a cho
 
     const withdrawn = await fixture("consents");
     expect(withdrawn).toMatchObject({ whatsapp_groups: answer(false) });
+
+    // Withdrawing takes them out of their team's WhatsApp group.
+    // run-e2e.sh points the app at the fake GoWA (fake-gowa.ts).
+    const gateway = process.env.WHATSAPP_API_URL;
+    if (!gateway) {
+      throw new Error("WHATSAPP_API_URL is required");
+    }
+    let removed: string[] = [];
+    await expect
+      .poll(
+        async () => {
+          removed = await (
+            await fetch(`${gateway}/__removals?group=${groupJid}`)
+          ).json();
+          return removed;
+        },
+        { timeout: 20_000 }
+      )
+      .toContain(phone.replace("+", ""));
     await testInfo.attach("consents.json", {
-      body: JSON.stringify({ agreed, withdrawn }, null, 2),
+      body: JSON.stringify({ agreed, removed, withdrawn }, null, 2),
       contentType: "application/json",
     });
   } finally {

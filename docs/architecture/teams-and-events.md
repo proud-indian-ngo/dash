@@ -166,6 +166,8 @@ Settings > WhatsApp groups registers groups by name and JID for teams, events, s
 
 `scan-whatsapp-groups` (Monday 06:00) compares those two groups with users. It deactivates active users on WhatsApp who are in neither group, except accounts created in the last 30 days. From an account's second week, each scan sends the `group_join_reminder` template with a join-by date of creation plus 30 days; deactivation happens at the first scan after it. Reminders need the Cloud API; with it off nobody is re-added, because repeated adds are a ban signal. It reactivates inactive, unbanned users who are in one, and reports unregistered numbers to `system.alerts` holders. It aborts if the groups return no participants, so a GoWA outage can't deactivate everyone.
 
+Group membership needs its own consent, because members see each other's numbers ([notice and consent](auth.md#age-notice-and-consent)). Every add path (the add jobs and orientation) skips people whose latest answer on WhatsApp groups is no; people never asked keep the groups they had until they answer. The scan neither reminds nor deactivates them. `whatsapp-sync-user` puts a person in or out of every group they belong in (their default group and their teams' and events' groups): out while banned or after saying no, back in otherwise. Settings sends it on either answer, the consent page on a no, and the ban and unban actions.
+
 ## Other pages
 
 | Page | Who | Notes |

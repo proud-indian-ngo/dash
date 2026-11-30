@@ -1,4 +1,5 @@
 import { db } from "@pi-dash/db";
+import { whatsappGroupsOptedOut } from "@pi-dash/db/queries/consent";
 import { user } from "@pi-dash/db/schema/auth";
 import { getUserIdsWithPermission } from "@pi-dash/notifications/helpers";
 import { notifyWhatsAppScanResults } from "@pi-dash/notifications/send/reminders";
@@ -140,7 +141,12 @@ export async function handleScanWhatsAppGroups(
 
   const graceCutoff = new Date(Date.now() - NEW_USER_GRACE_MS);
   const reminderCutoff = new Date(Date.now() - REMINDER_AFTER_MS);
-  const notInGroups = findUsersNotInGroups(activeUsers, groupPhones);
+  // Someone who said no to WhatsApp groups is meant to be outside them.
+  const optedOut = await whatsappGroupsOptedOut(activeUsers.map((u) => u.id));
+  const notInGroups = findUsersNotInGroups(
+    activeUsers.filter((u) => !optedOut.has(u.id)),
+    groupPhones
+  );
   const toDeactivate = notInGroups.filter((u) => u.createdAt < graceCutoff);
   const toNudge = notInGroups.filter(
     (u) => u.createdAt >= graceCutoff && u.createdAt < reminderCutoff

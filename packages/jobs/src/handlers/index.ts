@@ -150,6 +150,7 @@ import {
   handleWhatsAppCreateGroup,
   handleWhatsAppManageOrientation,
   handleWhatsAppRemoveFromAllGroups,
+  handleWhatsAppSyncUser,
   handleWhatsAppRemoveMember,
   handleWhatsAppRemoveMemberTeam,
 } from "./whatsapp-group";
@@ -797,6 +798,10 @@ export async function registerHandlers(boss: PgBoss): Promise<void> {
   await boss.work(
     "whatsapp-remove-from-all-groups",
     withDefaultOutput(handleWhatsAppRemoveFromAllGroups)
+  );
+  await boss.work(
+    "whatsapp-sync-user",
+    withDefaultOutput(handleWhatsAppSyncUser)
   );
   await boss.work(
     "whatsapp-manage-orientation",

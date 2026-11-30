@@ -7,7 +7,14 @@ const mocks = hoisted(() => ({
   enqueue: mock(async () => "job-1"),
   getUserPhone: mock(async () => "+919800000000"),
   insertValues: mock(async () => undefined),
+  addOrInvite: mock(
+    async (_jid: string, _phone: string, _userId: string) => undefined
+  ),
+  getGroupablePhone: mock(async () => "+919800000000" as string | null),
+  groupJids: [] as string[],
   memberRows: [] as { userId: string }[],
+  remove: mock(async (_jid: string, _phone: string) => undefined),
+  userRows: [] as { banned: boolean | null; phone: string | null }[],
   selectFrom: [] as unknown[],
   updateSet: [] as unknown[],
 }));
@@ -18,7 +25,13 @@ mock.module("@pi-dash/db", () => ({
     select: () => ({
       from: (table: unknown) => {
         mocks.selectFrom.push(table);
-        return { where: async () => mocks.memberRows };
+        // Awaited for member lists; `.limit()` reads one user.
+        return {
+          where: () =>
+            Object.assign(Promise.resolve(mocks.memberRows), {
+              limit: async () => mocks.userRows,
+            }),
+        };
       },
     }),
     update: () => ({
@@ -33,22 +46,26 @@ mock.module("@pi-dash/whatsapp/cloud", () => ({
   isCloudApiEnabled: () => false,
 }));
 mock.module("@pi-dash/whatsapp/groups", () => ({
-  addOrInviteToWhatsAppGroup: mock(),
+  addOrInviteToWhatsAppGroup: mocks.addOrInvite,
   addUsersToWhatsAppGroup: mock(),
   createWhatsAppGroup: mocks.createWhatsAppGroup,
+  getAllGroupJidsForUser: mock(async () => mocks.groupJids),
   getTeamWhatsAppGroupJid: mock(),
   inviteToWhatsAppGroup: mock(),
   manageOrientationGroupMembership: mock(),
-  removeFromWhatsAppGroup: mock(),
+  removeFromWhatsAppGroup: mocks.remove,
 }));
 mock.module("@pi-dash/whatsapp/users", () => ({
+  filterGroupable: mock(async (userIds: string[]) => userIds),
+  getGroupablePhone: mocks.getGroupablePhone,
   getUserPhone: mocks.getUserPhone,
   getUserPhones: mock(),
 }));
 mock.module("../enqueue", () => ({ enqueue: mocks.enqueue }));
 mock.module("uuidv7", () => ({ uuidv7: () => "group-1" }));
 
-const { handleWhatsAppCreateGroup } = await import("./whatsapp-group");
+const { handleWhatsAppCreateGroup, handleWhatsAppSyncUser } =
+  await import("./whatsapp-group");
 const { teamMember } = await import("@pi-dash/db/schema/team");
 const { teamEventMember } = await import("@pi-dash/db/schema/team-event");
 
@@ -116,5 +133,55 @@ describe("handleWhatsAppCreateGroup", () => {
     await handleWhatsAppCreateGroup([job("team", "t1")]);
 
     expect(mocks.updateSet).toEqual([{ whatsappGroupId: "group-1" }]);
+  });
+});
+
+describe("handleWhatsAppSyncUser", () => {
+  const syncJob = { data: { userId: "u1" }, id: "job-2" } as never;
+
+  beforeEach(() => {
+    mocks.groupJids = ["team@g.us", "all@g.us"];
+    mocks.userRows = [{ banned: false, phone: "+919811111111" }];
+  });
+
+  it("puts someone who agreed back in each of their groups", async () => {
+    await handleWhatsAppSyncUser([syncJob]);
+
+    expect(mocks.addOrInvite.mock.calls).toEqual([
+      ["team@g.us", "+919811111111", "u1"],
+      ["all@g.us", "+919811111111", "u1"],
+    ]);
+    expect(mocks.remove).not.toHaveBeenCalled();
+  });
+
+  it("takes someone who said no out of every group", async () => {
+    mocks.getGroupablePhone.mockResolvedValueOnce(null);
+
+    await handleWhatsAppSyncUser([syncJob]);
+
+    expect(mocks.remove.mock.calls).toEqual([
+      ["team@g.us", "+919811111111"],
+      ["all@g.us", "+919811111111"],
+    ]);
+    expect(mocks.addOrInvite).not.toHaveBeenCalled();
+  });
+
+  it("takes a banned person out of every group even if they agreed", async () => {
+    mocks.userRows = [{ banned: true, phone: "+919811111111" }];
+
+    await handleWhatsAppSyncUser([syncJob]);
+
+    expect(mocks.remove).toHaveBeenCalledTimes(2);
+    expect(mocks.addOrInvite).not.toHaveBeenCalled();
+  });
+
+  it("finishes the other groups, then fails for a retry, when one fails", async () => {
+    mocks.getGroupablePhone.mockResolvedValueOnce(null);
+    mocks.remove.mockRejectedValueOnce(new Error("gateway down"));
+
+    await expect(handleWhatsAppSyncUser([syncJob])).rejects.toThrow(
+      "Failed to sync 1/2 groups"
+    );
+    expect(mocks.remove).toHaveBeenCalledTimes(2);
   });
 });

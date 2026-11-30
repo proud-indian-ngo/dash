@@ -1,4 +1,6 @@
 import { loadConsentState, recordConsents } from "@pi-dash/db/queries/consent";
+import { enqueue } from "@pi-dash/jobs/enqueue";
+import { withFireAndForgetLog } from "@pi-dash/observability";
 import { optionalConsentPurposes } from "@pi-dash/shared/consent";
 import { createServerFn } from "@tanstack/react-start";
 import z from "zod";
@@ -46,6 +48,11 @@ export const agreeToNoticeFn = createServerFn({ method: "POST" })
           userId: session.user.id,
         })
     );
+    // A no takes them out of their groups. A yes changes nothing: they keep
+    // the groups they had, and aren't re-invited to ones they left.
+    if (!data.whatsapp_groups) {
+      syncWhatsAppGroups(session.user.id);
+    }
   });
 
 /** Settings: give or withdraw one optional consent. */
@@ -76,4 +83,13 @@ export const setConsentFn = createServerFn({ method: "POST" })
           userId: session.user.id,
         })
     );
+    if (data.purpose === "whatsapp_groups") {
+      syncWhatsAppGroups(session.user.id);
+    }
   });
+
+function syncWhatsAppGroups(userId: string) {
+  withFireAndForgetLog({ action: "syncWhatsAppGroups", userId }, async () => {
+    await enqueue("whatsapp-sync-user", { userId });
+  });
+}

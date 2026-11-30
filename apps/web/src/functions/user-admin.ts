@@ -638,6 +638,14 @@ export const setUserBanAdmin = createServerFn({ method: "POST" })
           userId: data.userId,
         });
 
+        // A ban takes them out of their WhatsApp groups; lifting it puts
+        // them back, unless they said no to groups.
+        withFireAndForgetLog(
+          { handler: "setUserBan:whatsappGroups", userId: data.userId },
+          async () => {
+            await enqueue("whatsapp-sync-user", { userId: data.userId });
+          }
+        );
         // Enqueue ban/unban notification
         if (data.banned) {
           const bannedAt = Date.now();

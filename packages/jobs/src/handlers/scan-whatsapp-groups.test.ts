@@ -7,6 +7,8 @@ const hoisted = <T>(factory: () => T): T => factory();
 const mocks = hoisted(() => ({
   deactivated: [] as unknown[],
   enqueue: mock(async (_name: string, _data: unknown) => "job-1"),
+  /** People whose latest answer on WhatsApp groups is no. */
+  optedOut: new Set<string>(),
   /** Results for each `db.select()`: active users, then inactive users. */
   selects: [] as unknown[][],
 }));
@@ -31,6 +33,10 @@ mock.module("@pi-dash/db", () => ({
         }),
       }),
   },
+}));
+mock.module("@pi-dash/db/queries/consent", () => ({
+  whatsappGroupsOptedOut: async (userIds: string[]) =>
+    new Set(userIds.filter((id) => mocks.optedOut.has(id))),
 }));
 mock.module("@pi-dash/notifications/helpers", () => ({
   getUserIdsWithPermission: mock(async () => []),
@@ -63,6 +69,7 @@ function activeUser(id: string, daysOld: number, role = "volunteer") {
 beforeEach(() => {
   mock.clearAllMocks();
   mocks.deactivated.length = 0;
+  mocks.optedOut.clear();
 });
 
 describe("handleScanWhatsAppGroups", () => {
@@ -105,5 +112,16 @@ describe("handleScanWhatsAppGroups", () => {
     await handleScanWhatsAppGroups([]);
 
     expect(mocks.deactivated).toEqual([]);
+  });
+
+  it("neither reminds nor deactivates people who said no to WhatsApp groups", async () => {
+    mocks.optedOut.add("1");
+    mocks.optedOut.add("2");
+    mocks.selects = [[activeUser("1", 10), activeUser("2", 31)], []];
+
+    await handleScanWhatsAppGroups([]);
+
+    expect(mocks.deactivated).toEqual([]);
+    expect(mocks.enqueue).not.toHaveBeenCalled();
   });
 });

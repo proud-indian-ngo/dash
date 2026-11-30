@@ -4,7 +4,7 @@ import {
   type ConsentPurpose,
   type ConsentState,
 } from "@pi-dash/shared/consent";
-import { desc, eq } from "drizzle-orm";
+import { and, desc, eq, inArray } from "drizzle-orm";
 import { uuidv7 } from "uuidv7";
 
 import { db } from "..";
@@ -58,4 +58,35 @@ export async function recordConsents(
   if (rows.length > 0) {
     await executor.insert(consentRecord).values(rows);
   }
+}
+
+/**
+ * Of these people, those whose latest answer on WhatsApp groups is no. People
+ * never asked keep the groups they had until they answer (the consent page
+ * asks at their next login).
+ */
+export async function whatsappGroupsOptedOut(
+  userIds: string[]
+): Promise<Set<string>> {
+  if (userIds.length === 0) {
+    return new Set();
+  }
+  const rows = await db
+    .selectDistinctOn([consentRecord.userId], {
+      granted: consentRecord.granted,
+      userId: consentRecord.userId,
+    })
+    .from(consentRecord)
+    .where(
+      and(
+        eq(consentRecord.purpose, "whatsapp_groups"),
+        inArray(consentRecord.userId, userIds)
+      )
+    )
+    .orderBy(
+      consentRecord.userId,
+      desc(consentRecord.recordedAt),
+      desc(consentRecord.id)
+    );
+  return new Set(rows.filter((row) => !row.granted).map((row) => row.userId));
 }

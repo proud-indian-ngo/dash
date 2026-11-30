@@ -10,10 +10,24 @@
  *
  * A send to a phone or group JID containing `gowa-fail` is refused with a
  * 500, so a spec can make delivery fail for chosen recipients.
+ *
+ * Group removals are kept, and `GET /__removals?group=<jid>` lists the
+ * participants removed from a group, so a spec can see a removal happen.
  */
 const port = Number(process.env.E2E_GOWA_PORT);
 if (!port) {
   throw new Error("E2E_GOWA_PORT is required");
+}
+
+const removals = new Map<string, string[]>();
+
+async function removeParticipants(request: Request): Promise<Response> {
+  const { group_id: group, participants } = (await request.json()) as {
+    group_id: string;
+    participants: string[];
+  };
+  removals.set(group, [...(removals.get(group) ?? []), ...participants]);
+  return ok([]);
 }
 
 let counter = 0;
@@ -48,7 +62,14 @@ Bun.serve({
     "/group/info": { GET: () => ok({ Participants: [] }) },
     "/group/invite-link": { GET: () => ok({}) },
     "/group/participants": { POST: () => ok([]) },
-    "/group/participants/remove": { POST: () => ok([]) },
+    "/group/participants/remove": { POST: removeParticipants },
+    "/__removals": {
+      GET: (request) =>
+        Response.json(
+          removals.get(new URL(request.url).searchParams.get("group") ?? "") ??
+            []
+        ),
+    },
     "/health": () => new Response("ok"),
     "/send/file": { POST: send },
     "/send/image": { POST: send },

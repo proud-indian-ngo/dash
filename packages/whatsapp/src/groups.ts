@@ -1,4 +1,5 @@
 import { db } from "@pi-dash/db";
+import { whatsappGroupsOptedOut } from "@pi-dash/db/queries/consent";
 import { appConfig } from "@pi-dash/db/schema/app-config";
 import { user } from "@pi-dash/db/schema/auth";
 import { team, teamMember } from "@pi-dash/db/schema/team";
@@ -324,12 +325,14 @@ export async function manageOrientationGroupMembership(
   if (!phone) {
     return;
   }
+  // Someone who said no to WhatsApp groups is only ever removed.
+  const groupable = !(await whatsappGroupsOptedOut([userId])).has(userId);
 
   if (isOriented) {
     const allVolunteersJid = await getGroupJidByConfigKey(
       ALL_VOLUNTEERS_GROUP_ID
     );
-    if (allVolunteersJid) {
+    if (allVolunteersJid && groupable) {
       await addOrInviteToWhatsAppGroup(allVolunteersJid, phone, userId, joinBy);
     }
     // A reminder goes only to people in neither group
@@ -341,7 +344,7 @@ export async function manageOrientationGroupMembership(
     }
   } else {
     const orientationJid = await getGroupJidByConfigKey(ORIENTATION_GROUP_ID);
-    if (orientationJid) {
+    if (orientationJid && groupable) {
       await addOrInviteToWhatsAppGroup(orientationJid, phone, userId, joinBy);
     }
   }

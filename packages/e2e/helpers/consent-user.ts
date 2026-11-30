@@ -2,19 +2,28 @@ import { auth } from "@pi-dash/auth";
 import { db } from "@pi-dash/db";
 import { loadConsentState } from "@pi-dash/db/queries/consent";
 import { user } from "@pi-dash/db/schema/auth";
+import { team, teamMember } from "@pi-dash/db/schema/team";
+import { whatsappGroup } from "@pi-dash/db/schema/whatsapp-group";
 import { eq } from "drizzle-orm";
+import { uuidv7 } from "uuidv7";
 
 /**
  * A volunteer with no consent on file, like everyone who signed up before
- * the notice existed. Setup recreates them, so each run starts unanswered.
+ * the notice existed, on a team with its own WhatsApp group. Setup recreates
+ * them, so each run starts unanswered.
  */
 const CONSENT_USER = {
   email: "e2e-consent-prompt@pi-dash.test",
   password: "E2E-consent-password-1",
 };
+const PHONE = "+919876500219";
+const GROUP_JID = "e2e-consent-team@g.us";
+const TEAM_NAME = "E2E Consent Team";
 
 async function cleanup() {
   await db.delete(user).where(eq(user.email, CONSENT_USER.email));
+  await db.delete(team).where(eq(team.name, TEAM_NAME));
+  await db.delete(whatsappGroup).where(eq(whatsappGroup.jid, GROUP_JID));
 }
 
 async function setup() {
@@ -24,9 +33,37 @@ async function setup() {
   });
   await db
     .update(user)
-    .set({ emailVerified: true, isActive: true, role: "volunteer" })
+    .set({
+      emailVerified: true,
+      isActive: true,
+      phone: PHONE,
+      role: "volunteer",
+    })
     .where(eq(user.id, created.user.id));
-  return CONSENT_USER;
+  const now = new Date();
+  const groupId = uuidv7();
+  const teamId = uuidv7();
+  await db.insert(whatsappGroup).values({
+    createdAt: now,
+    id: groupId,
+    jid: GROUP_JID,
+    name: TEAM_NAME,
+    updatedAt: now,
+  });
+  await db.insert(team).values({
+    createdAt: now,
+    id: teamId,
+    name: TEAM_NAME,
+    updatedAt: now,
+    whatsappGroupId: groupId,
+  });
+  await db.insert(teamMember).values({
+    id: uuidv7(),
+    joinedAt: now,
+    teamId,
+    userId: created.user.id,
+  });
+  return { ...CONSENT_USER, groupJid: GROUP_JID, phone: PHONE };
 }
 
 async function consents() {
