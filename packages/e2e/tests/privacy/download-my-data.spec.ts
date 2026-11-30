@@ -37,13 +37,17 @@ test.describe("Download my data (volunteer)", () => {
       expect(account.accountNumber ?? "ending ").toMatch(/^ending /);
     }
 
-    // The first download is logged as an answered access request.
+    // The first download is logged as an answered access request. The
+    // nominee spec runs as the same volunteer and logs requests too, so
+    // count only this spec's kind, and only growth.
+    const answeredAccess = (data: {
+      dataRequests: { kind: string; status: string }[];
+    }) =>
+      data.dataRequests.filter(
+        (request) => request.kind === "access" && request.status === "done"
+      ).length;
     const second = await downloadMyData(page);
-    expect(second.dataRequests.length).toBe(first.dataRequests.length + 1);
-    expect(second.dataRequests.at(-1)).toMatchObject({
-      kind: "access",
-      status: "done",
-    });
+    expect(answeredAccess(second)).toBeGreaterThan(answeredAccess(first));
     await expect(
       page.getByRole("button", { name: "Download my data" })
     ).toBeEnabled();
