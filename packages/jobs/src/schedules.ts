@@ -52,6 +52,14 @@ export async function registerSchedules(boss: PgBoss): Promise<void> {
     { expireInSeconds: 600, retryLimit: 2, tz: IST_TIMEZONE }
   );
 
+  // Daily at 2:30 AM IST — apply the retention schedule to logs
+  await boss.schedule(
+    "apply-retention",
+    "30 2 * * *",
+    {},
+    { expireInSeconds: 600, missed: "once", retryLimit: 2, tz: IST_TIMEZONE }
+  );
+
   // Daily at 2:00 AM IST — clean up old notifications
   await boss.schedule(
     "cleanup-notifications",

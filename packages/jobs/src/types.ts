@@ -783,6 +783,7 @@ export interface LedgerPostPendingPayload {
 }
 
 export interface JobPayloads {
+  "apply-retention": Record<string, never>;
   "cleanup-notifications": Record<string, never>;
   "cleanup-r2-orphans": CleanupR2OrphansPayload;
   "cleanup-stale-scheduled-recipients": CleanupStaleScheduledRecipientsPayload;

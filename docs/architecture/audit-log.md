@@ -21,7 +21,7 @@ An immutable record of who changed what. Each authenticated, state-changing comm
 3. If finalising fails after a success, the caller gets `AuditFinalizationError`; the action itself has completed.
 4. A row recording how something already handed out ended, such as the audit pack's stream, is written final in one insert (`recordFinalAudit`), with no pending step.
 
-A finalised row has no update or delete path.
+A finalised row has no update or delete path, with one exception: the nightly retention job replaces the actor's and impersonator's names with "Name removed" on entries over 13 months old, except those on money and governance (`RECORD_AUDIT_AREAS` in `@pi-dash/shared/retention`, matched on the action's first segment). A new audited area that records money or governance goes in that list. See [retention](auth.md#retention).
 
 ## Metadata
 
