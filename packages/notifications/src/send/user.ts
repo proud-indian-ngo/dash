@@ -1,6 +1,7 @@
 import { getEmailSuppression } from "@pi-dash/db/queries/email-suppression";
 import { renderNotificationEmail } from "@pi-dash/email";
 import { env } from "@pi-dash/env/server";
+import { DATA_PROTECTION_CONTACT } from "@pi-dash/shared/consent";
 import { whatsappTemplate } from "@pi-dash/whatsapp/template-message";
 
 import { sendNotificationEmail } from "../email";
@@ -178,6 +179,8 @@ interface UserDeactivatedOptions {
 }
 
 interface PrepareUserDeletedEmailOptions {
+  /** The person deleted it themselves, not an admin. */
+  byYou?: boolean;
   toEmail: string;
 }
 
@@ -232,11 +235,17 @@ export async function notifyUserDeactivated({
 }
 
 export async function prepareUserDeletedEmail({
+  byYou = false,
   toEmail,
 }: PrepareUserDeletedEmailOptions): Promise<PreparedUserDeletedEmail> {
   const emailHtml = await renderNotificationEmail({
     heading: "Account deleted",
-    paragraphs: ["Your account has been removed by an admin."],
+    paragraphs: byYou
+      ? [
+          "You deleted your Proud Indian volunteer account. We've removed your name, email and phone from the dashboard and taken you out of our WhatsApp groups.",
+          `We keep a record of this request, and of any money we paid you, for as long as the law requires. If you didn't ask for this, write to ${DATA_PROTECTION_CONTACT.email}.`,
+        ]
+      : ["Your account has been removed by an admin."],
   });
   return { emailHtml, toEmail };
 }

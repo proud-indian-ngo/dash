@@ -1,11 +1,13 @@
 import { auth } from "@pi-dash/auth";
 import { db } from "@pi-dash/db";
 import { loadConsentState, recordConsents } from "@pi-dash/db/queries/consent";
-import { user } from "@pi-dash/db/schema/auth";
+import { account, session, user } from "@pi-dash/db/schema/auth";
+import { bankAccount } from "@pi-dash/db/schema/bank-account";
+import { dataRightsRequest } from "@pi-dash/db/schema/private/data-rights";
 import { team, teamMember } from "@pi-dash/db/schema/team";
 import { teamEvent, teamEventMember } from "@pi-dash/db/schema/team-event";
 import { whatsappGroup } from "@pi-dash/db/schema/whatsapp-group";
-import { eq } from "drizzle-orm";
+import { and, eq, inArray } from "drizzle-orm";
 import { uuidv7 } from "uuidv7";
 
 /**
@@ -18,8 +20,15 @@ import { uuidv7 } from "uuidv7";
  *   already expired, so their next sign-in lifts it.
  * - `photos`: agreed to everything but never asked about photos, and a
  *   member of an event.
+ * - `erase`: agreed to everything, with a bank account, a past event they
+ *   attended and an upcoming one, ready to delete their own account.
  */
 const VOLUNTEERS = {
+  erase: {
+    email: "e2e-consent-erase@pi-dash.test",
+    phone: "+919876500222",
+    team: "E2E Consent Erase Team",
+  },
   "expired-ban": {
     email: "e2e-consent-expired-ban@pi-dash.test",
     phone: "+919876500220",
@@ -39,10 +48,22 @@ const VOLUNTEERS = {
 type Variant = keyof typeof VOLUNTEERS;
 const PASSWORD = "E2E-consent-password-1";
 
+/** An erased volunteer keeps no email, but the request log still names them. */
+function erasedUserIds(email: string) {
+  return db
+    .select({ id: dataRightsRequest.userId })
+    .from(dataRightsRequest)
+    .where(eq(dataRightsRequest.requesterContact, email));
+}
+
 async function cleanup(variant: Variant) {
   const volunteer = VOLUNTEERS[variant];
   await db.delete(teamEvent).where(eq(teamEvent.name, volunteer.team));
   await db.delete(user).where(eq(user.email, volunteer.email));
+  await db.delete(user).where(inArray(user.id, erasedUserIds(volunteer.email)));
+  await db
+    .delete(dataRightsRequest)
+    .where(eq(dataRightsRequest.requesterContact, volunteer.email));
   await db.delete(team).where(eq(team.name, volunteer.team));
   await db.delete(whatsappGroup).where(eq(whatsappGroup.name, volunteer.team));
 }
@@ -124,6 +145,54 @@ async function setup(variant: Variant) {
       userId,
     });
   }
+  if (variant === "erase") {
+    await recordConsents({
+      answers: {
+        account: true,
+        age_18_plus: true,
+        analytics: true,
+        photos: true,
+        whatsapp_groups: true,
+      },
+      channel: "sign_up",
+      userId,
+    });
+    await db.insert(bankAccount).values({
+      accountName: "E2E Erase Savings",
+      accountNumber: "123456789012",
+      createdAt: now,
+      id: uuidv7(),
+      ifscCode: "HDFC0001234",
+      isDefault: true,
+      updatedAt: now,
+      userId,
+    });
+    const hour = 60 * 60 * 1000;
+    for (const [offset, attendance] of [
+      [-48 * hour, "present"],
+      [48 * hour, null],
+    ] as const) {
+      const id = uuidv7();
+      await db.insert(teamEvent).values({
+        createdAt: now,
+        createdBy: userId,
+        endTime: new Date(now.getTime() + offset + 2 * hour),
+        id,
+        isPublic: false,
+        name: volunteer.team,
+        startTime: new Date(now.getTime() + offset),
+        teamId,
+        updatedAt: now,
+      });
+      await db.insert(teamEventMember).values({
+        addedAt: now,
+        attendance,
+        eventId: id,
+        id: uuidv7(),
+        userId,
+      });
+    }
+  }
   if (variant === "expired-ban") {
     await recordConsents({
       answers: {
@@ -173,6 +242,73 @@ async function banned(variant: Variant) {
   return { banned: record?.banned ?? null };
 }
 
+/** What is left of the erased volunteer, found through the request log. */
+async function erased(variant: Variant) {
+  const [request] = await db
+    .select({
+      kind: dataRightsRequest.kind,
+      status: dataRightsRequest.status,
+      userId: dataRightsRequest.userId,
+    })
+    .from(dataRightsRequest)
+    .where(
+      and(
+        eq(dataRightsRequest.requesterContact, VOLUNTEERS[variant].email),
+        eq(dataRightsRequest.kind, "erasure")
+      )
+    );
+  if (!request?.userId) {
+    return { request: request ?? null };
+  }
+  const userId = request.userId;
+  const [row] = await db
+    .select({
+      banned: user.banned,
+      email: user.email,
+      name: user.name,
+      phone: user.phone,
+    })
+    .from(user)
+    .where(eq(user.id, userId));
+  const events = await db
+    .select({
+      attendance: teamEventMember.attendance,
+      startTime: teamEvent.startTime,
+    })
+    .from(teamEventMember)
+    .innerJoin(teamEvent, eq(teamEvent.id, teamEventMember.eventId))
+    .where(eq(teamEventMember.userId, userId));
+  const count = async (
+    table:
+      | typeof bankAccount
+      | typeof session
+      | typeof account
+      | typeof teamMember
+  ) =>
+    (
+      await db
+        .select({ id: table.id })
+        .from(table)
+        .where(eq(table.userId, userId))
+    ).length;
+  return {
+    bankAccounts: await count(bankAccount),
+    consents: await loadConsentState(userId),
+    events: events.map((event) => ({
+      attendance: event.attendance,
+      past: event.startTime.getTime() < Date.now(),
+    })),
+    logins: await count(account),
+    request: { kind: request.kind, status: request.status },
+    sessions: await count(session),
+    teams: await count(teamMember),
+    user: {
+      ...row,
+      emailIsPlaceholder: row?.email.endsWith("@deleted.invalid"),
+    },
+  };
+}
+
 const [action, variantArg] = process.argv.slice(2);
 if (!(variantArg && variantArg in VOLUNTEERS)) {
   throw new Error(`Unknown consent fixture volunteer: ${variantArg ?? ""}`);
@@ -183,6 +319,8 @@ if (action === "setup") {
   result = await setup(variant);
 } else if (action === "consents") {
   result = await consents(variant);
+} else if (action === "erased") {
+  result = await erased(variant);
 } else if (action === "banned") {
   result = await banned(variant);
 } else if (action === "cleanup") {
