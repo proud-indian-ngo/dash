@@ -11,10 +11,13 @@ const helperPath = path.resolve(
   "../../helpers/consent-user.ts"
 );
 
-/** `prompt`: no consent on file; `expired-ban`: agreed, ban already expired. */
+/**
+ * `prompt`: no consent on file; `expired-ban`: agreed, ban already expired;
+ * `photos`: agreed but never asked about photos, on an event.
+ */
 async function fixture<T>(
   action: "banned" | "cleanup" | "consents" | "setup",
-  volunteer: "expired-ban" | "prompt"
+  volunteer: "expired-ban" | "photos" | "prompt"
 ) {
   const { stdout } = await execFileAsync(
     "bun",
@@ -26,6 +29,7 @@ async function fixture<T>(
 
 interface Volunteer {
   email: string;
+  eventId?: string;
   groupJid: string;
   password: string;
   phone: string;
@@ -186,5 +190,59 @@ test("signing in after a temporary ban expires puts the volunteer back in their 
     });
   } finally {
     await fixture("cleanup", "expired-ban");
+  }
+});
+
+test("a volunteer is asked about photos once, on an event they have joined", async ({
+  page,
+}, testInfo) => {
+  const {
+    eventId,
+    groupJid: _groupJid,
+    phone: _phone,
+    ...volunteer
+  } = await fixture<Volunteer>("setup", "photos");
+  try {
+    if (!eventId) {
+      throw new Error("The photos volunteer has no event");
+    }
+    const signIn = await page.request.post("/api/auth/sign-in/email", {
+      data: volunteer,
+      // Its own address, so the sign-in rate limit never sees other specs.
+      headers: { "x-forwarded-for": "192.0.2.221" },
+    });
+    expect(signIn.ok()).toBe(true);
+
+    const question = page.getByRole("complementary", {
+      name: "Photos at events",
+    });
+    // Not on pages where photos don't come up.
+    await page.goto("/teams");
+    await expect(page.getByRole("heading", { name: "Teams" })).toBeVisible();
+    await expect(question).toBeHidden();
+
+    await page.goto(`/events/${eventId}`);
+    await expect(question).toBeVisible();
+    await question
+      .getByRole("button", { exact: true, name: "Use photos" })
+      .click();
+    await expect(question).toBeHidden();
+
+    // Answered once: another visit doesn't ask again.
+    await page.goto("/teams");
+    await page.goto(`/events/${eventId}`);
+    await expect(
+      page.getByRole("heading", { name: "E2E Consent Photos Team" })
+    ).toBeVisible();
+    await expect(question).toBeHidden();
+
+    const consents = await fixture("consents", "photos");
+    expect(consents).toMatchObject({ photos: answer(true) });
+    await testInfo.attach("photo-consent.json", {
+      body: JSON.stringify(consents, null, 2),
+      contentType: "application/json",
+    });
+  } finally {
+    await fixture("cleanup", "photos");
   }
 });

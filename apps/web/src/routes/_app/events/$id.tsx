@@ -6,6 +6,7 @@ import { useQuery } from "@rocicorp/zero/react";
 import { createFileRoute, Link, Navigate } from "@tanstack/react-router";
 import * as z from "zod";
 
+import { ConsentQuestion } from "@/components/privacy/consent-question";
 import { RecordNotFound } from "@/components/shared/not-found-state";
 import { RecordDetailSkeleton } from "@/components/shared/page-skeleton";
 import { EventDetail } from "@/components/teams/events/event-detail";
@@ -217,7 +218,7 @@ export const Route = createFileRoute("/_app/events/$id")({
 function EventDetailRouteComponent() {
   const { id } = Route.useParams();
   const { occDate: occDateParam } = Route.useSearch();
-  const { session } = Route.useRouteContext();
+  const { photosAsked, session } = Route.useRouteContext();
   const { hasPermission } = useApp();
 
   const [eventResult, eventStatus] = useQuery(queries.teamEvent.byId({ id }));
@@ -340,6 +341,12 @@ function EventDetailRouteComponent() {
     <div className="app-container mx-auto max-w-7xl px-2 py-6 sm:px-4">
       {isManagedByKalakriti ? (
         <KalakritiManagedEventBanner edition={kalakritiEdition} />
+      ) : null}
+      {/* Photos are asked where they come up: an event the person has joined. */}
+      {access.isMember && !photosAsked ? (
+        <div className="mb-4">
+          <ConsentQuestion purpose="photos" />
+        </div>
       ) : null}
       <EventDetail
         canApproveUpdates={access.canApproveUpdates}

@@ -30,6 +30,7 @@ export const getAuth = createServerFn({ method: "GET" })
       return {
         analyticsAsked: isExternal || consents.analytics !== undefined,
         analyticsConsent: consents.analytics?.granted === true,
+        photosAsked: isExternal || consents.photos !== undefined,
         consentPending: !isExternal && needsConsent(consents),
         permissions,
         policiesPending,

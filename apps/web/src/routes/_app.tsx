@@ -28,7 +28,7 @@ import { NavMainGrouped } from "@/components/layout/nav-main";
 import { NotificationBell } from "@/components/layout/notification-bell";
 import { SidebarBrand } from "@/components/layout/sidebar-brand";
 import { SidebarToggle } from "@/components/layout/sidebar-toggle";
-import { AnalyticsQuestion } from "@/components/privacy/analytics-question";
+import { ConsentQuestion } from "@/components/privacy/consent-question";
 import { ThemeToggle } from "@/components/theme-toggle";
 import { ZeroConnectionMonitor } from "@/components/zero-connection-monitor";
 import { ZeroInit } from "@/components/zero-init";
@@ -43,6 +43,7 @@ export const Route = createFileRoute("/_app")({
       analyticsConsent,
       consentPending,
       permissions,
+      photosAsked,
       policiesPending,
       session,
     } = await getCachedAuth();
@@ -66,7 +67,13 @@ export const Route = createFileRoute("/_app")({
       });
     }
 
-    return { analyticsAsked, analyticsConsent, permissions, session };
+    return {
+      analyticsAsked,
+      analyticsConsent,
+      permissions,
+      photosAsked,
+      session,
+    };
   },
   component: AppLayout,
   staleTime: Number.POSITIVE_INFINITY,
@@ -200,7 +207,7 @@ function ExportSidebarFallback() {
 /** The analytics question, until it is answered. */
 function AnalyticsQuestionGate() {
   const { analyticsAsked } = Route.useRouteContext();
-  return analyticsAsked ? null : <AnalyticsQuestion />;
+  return analyticsAsked ? null : <ConsentQuestion purpose="analytics" />;
 }
 
 function AuthenticatedAppLayout({

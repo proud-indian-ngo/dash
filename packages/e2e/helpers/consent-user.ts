@@ -3,6 +3,7 @@ import { db } from "@pi-dash/db";
 import { loadConsentState, recordConsents } from "@pi-dash/db/queries/consent";
 import { user } from "@pi-dash/db/schema/auth";
 import { team, teamMember } from "@pi-dash/db/schema/team";
+import { teamEvent, teamEventMember } from "@pi-dash/db/schema/team-event";
 import { whatsappGroup } from "@pi-dash/db/schema/whatsapp-group";
 import { eq } from "drizzle-orm";
 import { uuidv7 } from "uuidv7";
@@ -15,12 +16,19 @@ import { uuidv7 } from "uuidv7";
  *   notice existed.
  * - `expired-ban`: agreed to everything, under a temporary ban that has
  *   already expired, so their next sign-in lifts it.
+ * - `photos`: agreed to everything but never asked about photos, and a
+ *   member of an event.
  */
 const VOLUNTEERS = {
   "expired-ban": {
     email: "e2e-consent-expired-ban@pi-dash.test",
     phone: "+919876500220",
     team: "E2E Consent Ban Team",
+  },
+  photos: {
+    email: "e2e-consent-photos@pi-dash.test",
+    phone: "+919876500221",
+    team: "E2E Consent Photos Team",
   },
   prompt: {
     email: "e2e-consent-prompt@pi-dash.test",
@@ -33,6 +41,7 @@ const PASSWORD = "E2E-consent-password-1";
 
 async function cleanup(variant: Variant) {
   const volunteer = VOLUNTEERS[variant];
+  await db.delete(teamEvent).where(eq(teamEvent.name, volunteer.team));
   await db.delete(user).where(eq(user.email, volunteer.email));
   await db.delete(team).where(eq(team.name, volunteer.team));
   await db.delete(whatsappGroup).where(eq(whatsappGroup.name, volunteer.team));
@@ -84,6 +93,37 @@ async function setup(variant: Variant) {
     teamId,
     userId,
   });
+  let eventId: string | undefined;
+  if (variant === "photos") {
+    await recordConsents({
+      answers: {
+        account: true,
+        age_18_plus: true,
+        analytics: false,
+        whatsapp_groups: false,
+      },
+      channel: "sign_up",
+      userId,
+    });
+    eventId = uuidv7();
+    await db.insert(teamEvent).values({
+      createdAt: now,
+      createdBy: userId,
+      endTime: new Date(now.getTime() + 2 * 60 * 60 * 1000),
+      id: eventId,
+      isPublic: false,
+      name: volunteer.team,
+      startTime: new Date(now.getTime() + 60 * 60 * 1000),
+      teamId,
+      updatedAt: now,
+    });
+    await db.insert(teamEventMember).values({
+      addedAt: now,
+      eventId,
+      id: uuidv7(),
+      userId,
+    });
+  }
   if (variant === "expired-ban") {
     await recordConsents({
       answers: {
@@ -107,6 +147,7 @@ async function setup(variant: Variant) {
   }
   return {
     email: volunteer.email,
+    eventId,
     groupJid,
     password: PASSWORD,
     phone: volunteer.phone,
