@@ -38,5 +38,7 @@ test("server-renders the registration form without client JavaScript", async ({
     page.getByRole("textbox", { name: "Email", exact: true })
   ).toBeVisible();
   await expect(page.getByLabel(/^Password/)).toBeVisible();
-  await expect(page.getByRole("button", { name: "Register" })).toBeVisible();
+  await expect(
+    page.getByRole("button", { name: "Agree and create account" })
+  ).toBeVisible();
 });
