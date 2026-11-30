@@ -14,6 +14,7 @@ import { eventRsvpVote } from "../schema/event-rsvp";
 import { trustee } from "../schema/governance";
 import { kalakritiEditionMembership } from "../schema/kalakriti";
 import { notification } from "../schema/notification";
+import { nominee } from "../schema/private/nominee";
 import { reimbursement } from "../schema/reimbursement";
 import { teamMember } from "../schema/team";
 import { teamEvent, teamEventMember } from "../schema/team-event";
@@ -80,11 +81,11 @@ export async function ownErasureBlocker(
  * Erases a person's account at their request (DPDP s.12(3)), keeping what
  * the trust must keep. Their name, email and phone leave the user row, which
  * stays, banned, so their claims, payments and past attendance keep counting
- * without naming them. Sessions, logins, bank accounts, notifications, team
- * places, future events, pending interest and RSVP votes go, and Kalakriti
- * memberships stop holding their name, email and phone. Consent is
- * withdrawn and the request logged with their name and email, the restricted
- * record Rule 8(3) keeps for a year.
+ * without naming them. Sessions, logins, bank accounts, the nominee,
+ * notifications, team places, future events, pending interest and RSVP votes
+ * go, and Kalakriti memberships stop holding their name, email and phone.
+ * Consent is withdrawn and the request logged with their name and email, the
+ * restricted record Rule 8(3) keeps for a year.
  */
 export async function eraseOwnAccount(target: {
   email: string;
@@ -140,6 +141,7 @@ export async function eraseOwnAccount(target: {
       .where(eq(kalakritiEditionMembership.userId, userId));
     await tx.delete(teamMember).where(eq(teamMember.userId, userId));
     await tx.delete(bankAccount).where(eq(bankAccount.userId, userId));
+    await tx.delete(nominee).where(eq(nominee.userId, userId));
     await tx.delete(notification).where(eq(notification.userId, userId));
     await tx
       .delete(notificationTopicPreference)

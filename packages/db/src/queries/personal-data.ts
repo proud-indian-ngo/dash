@@ -17,6 +17,7 @@ import { eventPhoto } from "../schema/event-photo";
 import { eventUpdate } from "../schema/event-update";
 import { consentRecord } from "../schema/private/consent";
 import { dataRightsRequest } from "../schema/private/data-rights";
+import { nominee } from "../schema/private/nominee";
 import { reimbursement, reimbursementLineItem } from "../schema/reimbursement";
 import { team, teamMember } from "../schema/team";
 import { teamEvent, teamEventMember } from "../schema/team-event";
@@ -70,6 +71,7 @@ export async function loadPersonalData(userId: string) {
     notificationPreferences,
     sessions,
     dataRequests,
+    nominees,
   ] = await Promise.all([
     db
       .select({
@@ -225,6 +227,14 @@ export async function loadPersonalData(userId: string) {
       .from(dataRightsRequest)
       .where(eq(dataRightsRequest.userId, userId))
       .orderBy(dataRightsRequest.receivedAt),
+    db
+      .select({
+        contact: nominee.contact,
+        name: nominee.name,
+        relationship: nominee.relationship,
+      })
+      .from(nominee)
+      .where(eq(nominee.userId, userId)),
   ]);
 
   return {
@@ -242,6 +252,7 @@ export async function loadPersonalData(userId: string) {
     eventPhotos: photos,
     eventUpdates: updates,
     events,
+    nominee: nominees[0] ?? null,
     notificationPreferences,
     policiesAccepted: policies,
     profile,

@@ -1,3 +1,4 @@
+import type { Nominee } from "@pi-dash/db/queries/nominee";
 import { Label } from "@pi-dash/design-system/components/ui/label";
 import { Switch } from "@pi-dash/design-system/components/ui/switch";
 import {
@@ -13,12 +14,19 @@ import { toast } from "sonner";
 import { ConsentNotice } from "@/components/privacy/consent-notice";
 import { DeleteMyAccount } from "@/components/privacy/delete-my-account";
 import { DownloadMyData } from "@/components/privacy/download-my-data";
+import { NomineeForm } from "@/components/privacy/nominee-form";
 import { setConsentFn } from "@/functions/consent";
 import { invalidateAuthCache } from "@/lib/auth-cache";
 import { loadPostHogAfterLoad } from "@/lib/load-posthog";
 
 /** Withdrawing is as easy as giving (DPDP s.6(4)): one switch each. */
-export function PrivacySection({ consents }: { consents: ConsentState }) {
+export function PrivacySection({
+  consents,
+  nominee,
+}: {
+  consents: ConsentState;
+  nominee: Nominee | null;
+}) {
   const [granted, setGranted] = useState(() =>
     Object.fromEntries(
       optionalConsentPurposes.map((purpose) => [
@@ -81,6 +89,7 @@ export function PrivacySection({ consents }: { consents: ConsentState }) {
           </div>
         ))}
       </div>
+      <NomineeForm initial={nominee} />
       <DownloadMyData />
       <DeleteMyAccount />
     </div>

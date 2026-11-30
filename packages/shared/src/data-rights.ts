@@ -1,3 +1,5 @@
+import z from "zod";
+
 /**
  * Requests people make about their data under the DPDP Act (s.11 to 14).
  * Self-service actions in the dashboard log themselves as done; requests
@@ -74,3 +76,14 @@ export const DATA_RECIPIENTS = [
     what: "The pages you visit, only if you agreed to share usage statistics.",
   },
 ] as const;
+
+/** A nominee (s.14): someone to use these rights if the person can't. */
+export const nomineeSchema = z.object({
+  contact: z.string().trim().min(1, "Add their email or phone").max(200),
+  name: z.string().trim().min(1, "Add their name").max(200),
+  relationship: z
+    .string()
+    .trim()
+    .min(1, "Say how they're related to you")
+    .max(100),
+});
