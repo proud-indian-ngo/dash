@@ -1394,6 +1394,13 @@
       "when": 1796025559888,
       "tag": "0198_consent_record",
       "breakpoints": true
+    },
+    {
+      "idx": 199,
+      "version": "7",
+      "when": 1796066849115,
+      "tag": "0199_data_rights_request",
+      "breakpoints": true
     }
   ]
 }

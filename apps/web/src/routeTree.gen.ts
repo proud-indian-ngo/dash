@@ -22,6 +22,7 @@ import { Route as AppIndexRouteImport } from './routes/_app/index'
 import { Route as AppSplatRouteImport } from './routes/_app/$'
 import { Route as AppAnalyticsRouteImport } from './routes/_app/analytics'
 import { Route as AppAuditLogRouteImport } from './routes/_app/audit-log'
+import { Route as AppDataRequestsRouteImport } from './routes/_app/data-requests'
 import { Route as AppDonorsRouteRouteImport } from './routes/_app/donors/route'
 import { Route as AppEventsRouteRouteImport } from './routes/_app/events/route'
 import { Route as AppExportRouteImport } from './routes/_app/export'
@@ -253,6 +254,11 @@ const AppAnalyticsRoute = AppAnalyticsRouteImport.update({
 const AppAuditLogRoute = AppAuditLogRouteImport.update({
   id: '/audit-log',
   path: '/audit-log',
+  getParentRoute: () => AppRoute,
+} as any)
+const AppDataRequestsRoute = AppDataRequestsRouteImport.update({
+  id: '/data-requests',
+  path: '/data-requests',
   getParentRoute: () => AppRoute,
 } as any)
 const AppDonorsRouteRoute = AppDonorsRouteRouteImport.update({
@@ -1162,6 +1168,7 @@ export interface FileRoutesByFullPath {
   '/$': typeof AppSplatRoute
   '/analytics': typeof AppAnalyticsRoute
   '/audit-log': typeof AppAuditLogRoute
+  '/data-requests': typeof AppDataRequestsRoute
   '/export': typeof AppExportRoute
   '/jobs': typeof AppJobsRoute
   '/notification-delivery': typeof AppNotificationDeliveryRoute
@@ -1333,6 +1340,7 @@ export interface FileRoutesByTo {
   '/$': typeof AppSplatRoute
   '/analytics': typeof AppAnalyticsRoute
   '/audit-log': typeof AppAuditLogRoute
+  '/data-requests': typeof AppDataRequestsRoute
   '/export': typeof AppExportRoute
   '/jobs': typeof AppJobsRoute
   '/notification-delivery': typeof AppNotificationDeliveryRoute
@@ -1511,6 +1519,7 @@ export interface FileRoutesById {
   '/_app/$': typeof AppSplatRoute
   '/_app/analytics': typeof AppAnalyticsRoute
   '/_app/audit-log': typeof AppAuditLogRoute
+  '/_app/data-requests': typeof AppDataRequestsRoute
   '/_app/export': typeof AppExportRoute
   '/_app/jobs': typeof AppJobsRoute
   '/_app/notification-delivery': typeof AppNotificationDeliveryRoute
@@ -1695,6 +1704,7 @@ export interface FileRouteTypes {
     | '/$'
     | '/analytics'
     | '/audit-log'
+    | '/data-requests'
     | '/export'
     | '/jobs'
     | '/notification-delivery'
@@ -1866,6 +1876,7 @@ export interface FileRouteTypes {
     | '/$'
     | '/analytics'
     | '/audit-log'
+    | '/data-requests'
     | '/export'
     | '/jobs'
     | '/notification-delivery'
@@ -2043,6 +2054,7 @@ export interface FileRouteTypes {
     | '/_app/$'
     | '/_app/analytics'
     | '/_app/audit-log'
+    | '/_app/data-requests'
     | '/_app/export'
     | '/_app/jobs'
     | '/_app/notification-delivery'
@@ -2357,6 +2369,13 @@ declare module '@tanstack/react-router' {
       path: '/audit-log'
       fullPath: '/audit-log'
       preLoaderRoute: typeof AppAuditLogRouteImport
+      parentRoute: typeof AppRoute
+    }
+    '/_app/data-requests': {
+      id: '/_app/data-requests'
+      path: '/data-requests'
+      fullPath: '/data-requests'
+      preLoaderRoute: typeof AppDataRequestsRouteImport
       parentRoute: typeof AppRoute
     }
     '/_app/donors': {
@@ -3894,6 +3913,7 @@ interface AppRouteChildren {
   AppSplatRoute: typeof AppSplatRoute
   AppAnalyticsRoute: typeof AppAnalyticsRoute
   AppAuditLogRoute: typeof AppAuditLogRoute
+  AppDataRequestsRoute: typeof AppDataRequestsRoute
   AppExportRoute: typeof AppExportRoute
   AppJobsRoute: typeof AppJobsRoute
   AppNotificationDeliveryRoute: typeof AppNotificationDeliveryRoute
@@ -3925,6 +3945,7 @@ const AppRouteChildren: AppRouteChildren = {
   AppSplatRoute: AppSplatRoute,
   AppAnalyticsRoute: AppAnalyticsRoute,
   AppAuditLogRoute: AppAuditLogRoute,
+  AppDataRequestsRoute: AppDataRequestsRoute,
   AppExportRoute: AppExportRoute,
   AppJobsRoute: AppJobsRoute,
   AppNotificationDeliveryRoute: AppNotificationDeliveryRoute,

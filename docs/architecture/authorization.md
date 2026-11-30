@@ -31,6 +31,8 @@ Better Auth's admin plugin only knows admin versus user. `toBetterAuthRole()` ma
 
 `notifications.view_delivery` opens the Notification delivery page, which shows the text of people's inbox and WhatsApp messages. It is granted to `admin` and withheld from `finance_admin`; `jobs.manage` does not include it.
 
+`privacy.requests` opens Data requests, the log of people's requests about their data. Only `super_admin` holds it by default ([data rights](auth.md#data-rights)).
+
 ## Resolution
 
 `resolvePermissions()` caches a role's permissions in memory per instance. Call `invalidatePermissionCache()` after role or permission changes.

@@ -1,0 +1,94 @@
+import type {
+  DataRightsChannel,
+  DataRightsKind,
+  DataRightsStatus,
+} from "@pi-dash/shared/data-rights";
+import { and, desc, eq } from "drizzle-orm";
+import { alias } from "drizzle-orm/pg-core";
+import { uuidv7 } from "uuidv7";
+
+import { db } from "..";
+import { user } from "../schema/auth";
+import { dataRightsRequest } from "../schema/private/data-rights";
+
+interface NewDataRightsRequest {
+  channel: DataRightsChannel;
+  createdBy: string | null;
+  details?: string | null;
+  kind: DataRightsKind;
+  receivedAt: Date;
+  requesterContact: string;
+  requesterName: string;
+}
+
+/** Logs a request still to be answered, as one that came in by email. */
+export async function logDataRightsRequest(
+  request: NewDataRightsRequest
+): Promise<string> {
+  const id = uuidv7();
+  await db.insert(dataRightsRequest).values({ ...request, id, status: "open" });
+  return id;
+}
+
+export interface DataRightsRequestRow {
+  channel: DataRightsChannel;
+  closedAt: Date | null;
+  closedByName: string | null;
+  details: string | null;
+  id: string;
+  kind: DataRightsKind;
+  outcome: string | null;
+  receivedAt: Date;
+  requesterContact: string;
+  requesterName: string;
+  status: DataRightsStatus;
+}
+
+/** Every request, newest first. There are few enough to send them all. */
+export async function listDataRightsRequests(): Promise<
+  DataRightsRequestRow[]
+> {
+  const closer = alias(user, "closer");
+  return await db
+    .select({
+      channel: dataRightsRequest.channel,
+      closedAt: dataRightsRequest.closedAt,
+      closedByName: closer.name,
+      details: dataRightsRequest.details,
+      id: dataRightsRequest.id,
+      kind: dataRightsRequest.kind,
+      outcome: dataRightsRequest.outcome,
+      receivedAt: dataRightsRequest.receivedAt,
+      requesterContact: dataRightsRequest.requesterContact,
+      requesterName: dataRightsRequest.requesterName,
+      status: dataRightsRequest.status,
+    })
+    .from(dataRightsRequest)
+    .leftJoin(closer, eq(closer.id, dataRightsRequest.closedBy))
+    .orderBy(desc(dataRightsRequest.receivedAt), desc(dataRightsRequest.id));
+}
+
+/** Records the answer to an open request. False when it was already closed. */
+export async function closeDataRightsRequest(options: {
+  closedBy: string;
+  id: string;
+  outcome: string;
+  status: Exclude<DataRightsStatus, "open">;
+}): Promise<boolean> {
+  const closed = await db
+    .update(dataRightsRequest)
+    .set({
+      closedAt: new Date(),
+      closedBy: options.closedBy,
+      outcome: options.outcome,
+      status: options.status,
+    })
+    .where(
+      and(
+        eq(dataRightsRequest.id, options.id),
+        eq(dataRightsRequest.status, "open")
+      )
+    )
+    .returning({ id: dataRightsRequest.id });
+  return closed.length > 0;
+}

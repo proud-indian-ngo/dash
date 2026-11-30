@@ -210,6 +210,10 @@ export const areas = {
       "remind-stale-requests*",
     ],
   },
+  privacy: {
+    app: ["data-requests", "data-rights"],
+    named: ["data-rights*"],
+  },
   roles: { app: ["roles"], named: ["role-admin*", "resolve-permissions*"] },
   "scheduled-messages": {
     app: ["scheduled-messages"],

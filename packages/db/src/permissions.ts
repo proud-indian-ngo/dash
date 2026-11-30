@@ -410,6 +410,13 @@ export const PERMISSIONS = [
     id: "notifications.view_delivery",
     name: "View Notification Delivery",
   },
+  {
+    category: "system",
+    description:
+      "Log people's requests about their data (see, correct, delete, complain) and record how each was answered",
+    id: "privacy.requests",
+    name: "Manage Data Requests",
+  },
 
   // ── Finance ──
   {
@@ -568,6 +575,7 @@ export const ADMIN_TIER_ROLES = new Set([
 export const TECHNICAL_ROLE_IDS = new Set(["external_user"]);
 
 const adminExcluded = new Set<PermissionId>([
+  "privacy.requests",
   "audit_log.view",
   "requests.approve",
   "requests.create_for_others",
@@ -598,6 +606,7 @@ const adminExcluded = new Set<PermissionId>([
 ]);
 
 const financeAdminExcluded = new Set<PermissionId>([
+  "privacy.requests",
   "audit_log.view",
   "notifications.view_delivery",
   "social.manage",
