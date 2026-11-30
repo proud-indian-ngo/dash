@@ -34,6 +34,7 @@ async function fetchAuth(
 }
 
 const SIGNED_OUT = {
+  analyticsConsent: false,
   consentPending: false,
   permissions: [] as string[],
   policiesPending: false,
@@ -42,6 +43,7 @@ const SIGNED_OUT = {
 
 function pickAuth(result: AuthResult) {
   return {
+    analyticsConsent: result.analyticsConsent,
     consentPending: result.consentPending,
     permissions: result.permissions,
     policiesPending: result.policiesPending,

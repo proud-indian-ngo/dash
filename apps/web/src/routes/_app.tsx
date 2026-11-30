@@ -37,8 +37,13 @@ import { loadPostHogAfterLoad } from "@/lib/load-posthog";
 
 export const Route = createFileRoute("/_app")({
   beforeLoad: async ({ location }) => {
-    const { session, permissions, policiesPending, consentPending } =
-      await getCachedAuth();
+    const {
+      analyticsConsent,
+      consentPending,
+      permissions,
+      policiesPending,
+      session,
+    } = await getCachedAuth();
 
     if (!session) {
       throw redirect({
@@ -59,7 +64,7 @@ export const Route = createFileRoute("/_app")({
       });
     }
 
-    return { permissions, session };
+    return { analyticsConsent, permissions, session };
   },
   component: AppLayout,
   staleTime: Number.POSITIVE_INFINITY,
@@ -69,6 +74,7 @@ const loadClientLogger = () => import("@/lib/client-logger");
 
 function LogIdentitySync() {
   const { user } = useApp();
+  const { analyticsConsent } = Route.useRouteContext();
 
   useEffect(() => {
     loadClientLogger()
@@ -84,9 +90,10 @@ function LogIdentitySync() {
         });
       });
     loadPostHogAfterLoad()
-      .then(({ identifyUser }) =>
-        identifyUser(user.id, { role: user.role ?? "volunteer" })
-      )
+      .then(({ identifyUser, setAnalyticsConsent }) => {
+        setAnalyticsConsent(analyticsConsent);
+        identifyUser(user.id, { role: user.role ?? "volunteer" });
+      })
       .catch((error) => {
         log.error({
           action: "identifyPostHogUser",
@@ -108,7 +115,7 @@ function LogIdentitySync() {
           });
         });
     };
-  }, [user.id, user.role]);
+  }, [analyticsConsent, user.id, user.role]);
 
   return null;
 }

@@ -1,7 +1,7 @@
 import { loadConsentState } from "@pi-dash/db/queries/consent";
 import { hasOutstandingPolicies } from "@pi-dash/db/queries/policies";
 import { resolvePermissions } from "@pi-dash/db/queries/resolve-permissions";
-import { needsConsent } from "@pi-dash/shared/consent";
+import { type ConsentState, needsConsent } from "@pi-dash/shared/consent";
 import { todayInKolkata } from "@pi-dash/shared/income";
 import { createServerFn } from "@tanstack/react-start";
 import { createRequestLogger } from "evlog";
@@ -25,9 +25,10 @@ export const getAuth = createServerFn({ method: "GET" })
       const [permissions, policiesPending, consents] = await Promise.all([
         resolvePermissions(role),
         isExternal ? false : hasOutstandingPolicies(userId, todayInKolkata()),
-        isExternal ? {} : loadConsentState(userId),
+        isExternal ? ({} as ConsentState) : loadConsentState(userId),
       ]);
       return {
+        analyticsConsent: consents.analytics?.granted === true,
         consentPending: !isExternal && needsConsent(consents),
         permissions,
         policiesPending,
