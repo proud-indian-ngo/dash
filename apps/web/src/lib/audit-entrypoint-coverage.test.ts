@@ -104,6 +104,7 @@ const AUDITED_SERVER_FUNCTIONS = [
   "setConsentFn",
   "logDataRightsRequestFn",
   "closeDataRightsRequestFn",
+  "exportMyDataFn",
   "triggerWhatsAppGroupScan",
   "updateRazorpaySettings",
   "updateRole",

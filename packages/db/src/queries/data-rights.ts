@@ -11,6 +11,8 @@ import { db } from "..";
 import { user } from "../schema/auth";
 import { dataRightsRequest } from "../schema/private/data-rights";
 
+type Executor = Pick<typeof db, "insert">;
+
 interface NewDataRightsRequest {
   channel: DataRightsChannel;
   createdBy: string | null;
@@ -28,6 +30,36 @@ export async function logDataRightsRequest(
   const id = uuidv7();
   await db.insert(dataRightsRequest).values({ ...request, id, status: "open" });
   return id;
+}
+
+/**
+ * Logs a request the person answered for themselves in the dashboard, such
+ * as downloading their data: done the moment it is made.
+ */
+export async function logSelfServiceRequest(
+  request: {
+    details?: string;
+    kind: DataRightsKind;
+    user: { email: string; id: string; name: string };
+  },
+  executor: Executor = db
+): Promise<void> {
+  const now = new Date();
+  await executor.insert(dataRightsRequest).values({
+    channel: "dashboard",
+    closedAt: now,
+    closedBy: request.user.id,
+    createdBy: request.user.id,
+    details: request.details ?? null,
+    id: uuidv7(),
+    kind: request.kind,
+    outcome: "Done in the dashboard",
+    receivedAt: now,
+    requesterContact: request.user.email,
+    requesterName: request.user.name,
+    status: "done",
+    userId: request.user.id,
+  });
 }
 
 export interface DataRightsRequestRow {
