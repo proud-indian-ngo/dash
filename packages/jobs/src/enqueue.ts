@@ -135,6 +135,7 @@ export const QUEUE_NAMES: JobName[] = [
   "whatsapp-remove-from-all-groups",
   "whatsapp-remove-member",
   "whatsapp-remove-member-team",
+  "whatsapp-sync-user",
 ];
 
 // -- Constants (read from process.env to avoid importing @pi-dash/env/server) --

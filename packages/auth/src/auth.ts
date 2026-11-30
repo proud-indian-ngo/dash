@@ -53,6 +53,14 @@ const REACTIVATION_LOG_PAYLOADS = {
   { event?: string; warning?: string }
 >;
 
+/**
+ * Requests whose user update changes `banned`: an admin's ban or unban, or the
+ * admin plugin lifting an expired ban at sign-in. Better Auth hands the update's
+ * before and after hooks the same request context; only after has the user ID
+ * and runs once the write is committed.
+ */
+const banChanges = new WeakSet<object>();
+
 interface AuthHookContext {
   body?: Record<string, unknown>;
   context: {
@@ -458,6 +466,9 @@ export const auth = betterAuth({
       },
       update: {
         before: async (user, context) => {
+          if ("banned" in user && context) {
+            banChanges.add(context);
+          }
           assertSuppliedAvatarImage(user.image, {
             keyPrefix: env.R2_KEY_PREFIX,
             userId:
@@ -467,7 +478,7 @@ export const auth = betterAuth({
           });
         },
         // biome-ignore lint/suspicious/useAwait: better-auth requires async return type
-        after: async (user) => {
+        after: async (user, context) => {
           const phone = typeof user.phone === "string" ? user.phone : null;
           withFireAndForgetLog(
             { hook: "afterUserUpdate", phone, userId: user.id },
@@ -475,6 +486,16 @@ export const auth = betterAuth({
               await enqueue("sync-whatsapp-status", { phone, userId: user.id });
             }
           );
+          // Out of their WhatsApp groups while banned, back in once it lifts.
+          if (context && banChanges.has(context)) {
+            banChanges.delete(context);
+            withFireAndForgetLog(
+              { hook: "afterUserUpdate:ban", userId: user.id },
+              async () => {
+                await enqueue("whatsapp-sync-user", { userId: user.id });
+              }
+            );
+          }
         },
       },
     },

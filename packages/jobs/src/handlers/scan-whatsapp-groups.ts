@@ -1,4 +1,5 @@
 import { db } from "@pi-dash/db";
+import { loadWhatsAppGroupsAnswers } from "@pi-dash/db/queries/consent";
 import { user } from "@pi-dash/db/schema/auth";
 import { getUserIdsWithPermission } from "@pi-dash/notifications/helpers";
 import { notifyWhatsAppScanResults } from "@pi-dash/notifications/send/reminders";
@@ -140,10 +141,24 @@ export async function handleScanWhatsAppGroups(
 
   const graceCutoff = new Date(Date.now() - NEW_USER_GRACE_MS);
   const reminderCutoff = new Date(Date.now() - REMINDER_AFTER_MS);
-  const notInGroups = findUsersNotInGroups(activeUsers, groupPhones);
-  const toDeactivate = notInGroups.filter((u) => u.createdAt < graceCutoff);
+  // Someone who said no to WhatsApp groups is meant to be outside them, and
+  // the month to join runs from the later of sign-up and their latest yes.
+  const answers = await loadWhatsAppGroupsAnswers(activeUsers.map((u) => u.id));
+  const expected = activeUsers.flatMap((u) => {
+    const answer = answers.get(u.id);
+    if (answer && !answer.granted) {
+      return [];
+    }
+    const joinFrom =
+      answer && answer.recordedAt > u.createdAt
+        ? answer.recordedAt
+        : u.createdAt;
+    return [{ ...u, joinFrom }];
+  });
+  const notInGroups = findUsersNotInGroups(expected, groupPhones);
+  const toDeactivate = notInGroups.filter((u) => u.joinFrom < graceCutoff);
   const toNudge = notInGroups.filter(
-    (u) => u.createdAt >= graceCutoff && u.createdAt < reminderCutoff
+    (u) => u.joinFrom >= graceCutoff && u.joinFrom < reminderCutoff
   );
 
   // Reactivate inactive non-banned users who are present in the groups
@@ -205,7 +220,7 @@ export async function handleScanWhatsAppGroups(
       enqueue("whatsapp-manage-orientation", {
         isOriented: u.role !== "unoriented_volunteer",
         joinBy: new Date(
-          u.createdAt.getTime() + NEW_USER_GRACE_MS
+          u.joinFrom.getTime() + NEW_USER_GRACE_MS
         ).toISOString(),
         userId: u.id,
       })

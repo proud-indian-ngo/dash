@@ -4,7 +4,7 @@ import {
   type ConsentPurpose,
   type ConsentState,
 } from "@pi-dash/shared/consent";
-import { desc, eq } from "drizzle-orm";
+import { and, desc, eq, inArray } from "drizzle-orm";
 import { uuidv7 } from "uuidv7";
 
 import { db } from "..";
@@ -58,4 +58,40 @@ export async function recordConsents(
   if (rows.length > 0) {
     await executor.insert(consentRecord).values(rows);
   }
+}
+
+/**
+ * Each person's latest answer on WhatsApp groups, and when they gave it.
+ * Someone missing was never asked.
+ */
+export async function loadWhatsAppGroupsAnswers(
+  userIds: string[]
+): Promise<Map<string, { granted: boolean; recordedAt: Date }>> {
+  if (userIds.length === 0) {
+    return new Map();
+  }
+  const rows = await db
+    .selectDistinctOn([consentRecord.userId], {
+      granted: consentRecord.granted,
+      recordedAt: consentRecord.recordedAt,
+      userId: consentRecord.userId,
+    })
+    .from(consentRecord)
+    .where(
+      and(
+        eq(consentRecord.purpose, "whatsapp_groups"),
+        inArray(consentRecord.userId, userIds)
+      )
+    )
+    .orderBy(
+      consentRecord.userId,
+      desc(consentRecord.recordedAt),
+      desc(consentRecord.id)
+    );
+  return new Map(
+    rows.map((row) => [
+      row.userId,
+      { granted: row.granted, recordedAt: row.recordedAt },
+    ])
+  );
 }

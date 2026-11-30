@@ -144,7 +144,12 @@ test.describe("Donations return (finance)", () => {
       .getByRole("button", { exact: true, name: "Date of issue" })
       .click();
     const calendar = page.getByRole("dialog").last();
-    await calendar.locator("button[data-day]").first().click();
+    // Another spec may have saved this date already; clicking the selected
+    // day would clear it, so pick one that isn't.
+    await calendar
+      .locator("button[data-day]:not([data-selected-single='true'])")
+      .first()
+      .click();
     await page.keyboard.press("Escape").catch(() => undefined);
     await page.getByRole("button", { name: "Save registration" }).click();
     await expect(page.getByText("URN AAATP1234AF20214")).toBeVisible({

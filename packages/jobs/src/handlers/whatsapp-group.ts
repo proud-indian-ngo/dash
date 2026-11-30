@@ -1,4 +1,5 @@
 import { db } from "@pi-dash/db";
+import { user } from "@pi-dash/db/schema/auth";
 import { team, teamMember } from "@pi-dash/db/schema/team";
 import { teamEvent, teamEventMember } from "@pi-dash/db/schema/team-event";
 import { whatsappGroup } from "@pi-dash/db/schema/whatsapp-group";
@@ -8,11 +9,17 @@ import {
   addUsersToWhatsAppGroup,
   inviteToWhatsAppGroup,
   createWhatsAppGroup,
+  getAllGroupJidsForUser,
   getTeamWhatsAppGroupJid,
   manageOrientationGroupMembership,
   removeFromWhatsAppGroup,
 } from "@pi-dash/whatsapp/groups";
-import { getUserPhone, getUserPhones } from "@pi-dash/whatsapp/users";
+import {
+  filterGroupable,
+  getGroupablePhone,
+  getUserPhone,
+  getUserPhones,
+} from "@pi-dash/whatsapp/users";
 import { eq } from "drizzle-orm";
 import { createRequestLogger } from "evlog";
 import type { Job } from "pg-boss";
@@ -28,6 +35,7 @@ import {
   type WhatsAppRemoveFromAllGroupsPayload,
   type WhatsAppRemoveMemberPayload,
   type WhatsAppRemoveMemberTeamPayload,
+  type WhatsAppSyncUserPayload,
 } from "../enqueue";
 
 /** The people on a team or event, who belong in its WhatsApp group. */
@@ -66,7 +74,7 @@ export async function handleWhatsAppCreateGroup(
         jobId: job.id,
       });
 
-      const creatorPhone = await getUserPhone(creatorUserId);
+      const creatorPhone = await getGroupablePhone(creatorUserId);
       const participants = creatorPhone ? [creatorPhone] : [];
       const { jid } = await createWhatsAppGroup(groupName, participants);
       const groupId = uuidv7();
@@ -141,7 +149,7 @@ export async function handleWhatsAppAddMember(
         where: (row, { eq: equals }) => equals(row.id, groupId),
       });
       if (group) {
-        const phone = await getUserPhone(userId);
+        const phone = await getGroupablePhone(userId);
         if (phone) {
           await addOrInviteToWhatsAppGroup(group.jid, phone, userId);
         }
@@ -169,11 +177,12 @@ export async function handleWhatsAppAddMembers(
         where: (row, { eq: equals }) => equals(row.id, groupId),
       });
       if (group) {
+        const groupable = await filterGroupable(userIds);
         if (isCloudApiEnabled()) {
-          const invites = await inviteToWhatsAppGroup(group.jid, userIds);
+          const invites = await inviteToWhatsAppGroup(group.jid, groupable);
           log.set({ ...invites });
         } else {
-          const phoneMap = await getUserPhones(userIds);
+          const phoneMap = await getUserPhones(groupable);
           await addUsersToWhatsAppGroup(group.jid, [...phoneMap.values()]);
         }
       }
@@ -226,7 +235,7 @@ export async function handleWhatsAppAddMemberTeam(
 
       const jid = await getTeamWhatsAppGroupJid(teamId);
       if (jid) {
-        const phone = await getUserPhone(userId);
+        const phone = await getGroupablePhone(userId);
         if (phone) {
           await addOrInviteToWhatsAppGroup(jid, phone, userId);
         }
@@ -329,6 +338,70 @@ export async function handleWhatsAppManageOrientation(
 
       log.set({ event: "job_complete" });
       log.emit();
+    })
+  );
+}
+
+/**
+ * Puts a person in or out of the groups they belong in (their default group
+ * and their teams' and events' groups): out of all of them while banned or
+ * without a yes to WhatsApp groups, back into the current ones otherwise.
+ */
+export async function handleWhatsAppSyncUser(
+  jobs: Job<WhatsAppSyncUserPayload>[]
+): Promise<void> {
+  await Promise.all(
+    jobs.map(async (job) => {
+      const log = createRequestLogger({
+        method: "JOB",
+        path: "whatsapp-sync-user",
+      });
+      const { userId } = job.data;
+      log.set({ jobId: job.id, userId });
+
+      const [record] = await db
+        .select({ banned: user.banned, phone: user.phone })
+        .from(user)
+        .where(eq(user.id, userId))
+        .limit(1);
+      if (!record?.phone) {
+        log.set({ event: "job_skipped" });
+        log.emit();
+        return;
+      }
+      const { phone } = record;
+      const join = !record.banned && (await getGroupablePhone(userId)) !== null;
+      // Putting someone back skips past and cancelled events' groups.
+      const groupJids = await getAllGroupJidsForUser(userId, {
+        currentOnly: join,
+      });
+      // Each group on its own; a failure is rethrown at the end for a retry.
+      const results = await Promise.allSettled(
+        groupJids.map((jid) =>
+          join
+            ? addOrInviteToWhatsAppGroup(jid, phone, userId)
+            : removeFromWhatsAppGroup(jid, phone)
+        )
+      );
+      const failed = results.filter((r) => r.status === "rejected");
+      for (const result of failed) {
+        log.error(
+          result.reason instanceof Error
+            ? result.reason
+            : new Error(String(result.reason))
+        );
+      }
+      log.set({
+        event: failed.length > 0 ? "job_partial_failure" : "job_complete",
+        groupCount: groupJids.length,
+        join,
+      });
+      log.emit();
+      if (failed.length > 0) {
+        throw new Error(
+          `Failed to sync ${failed.length}/${groupJids.length} groups`
+        );
+      }
     })
   );
 }

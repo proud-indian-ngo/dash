@@ -4,7 +4,7 @@ import { user } from "@pi-dash/db/schema/auth";
 import { team, teamMember } from "@pi-dash/db/schema/team";
 import { teamEvent, teamEventMember } from "@pi-dash/db/schema/team-event";
 import { whatsappGroup } from "@pi-dash/db/schema/whatsapp-group";
-import { eq, sql } from "drizzle-orm";
+import { and, eq, isNull, sql } from "drizzle-orm";
 import { createRequestLogger } from "evlog";
 
 import { getWhatsAppApiUrl, getWhatsAppHeaders } from "./client";
@@ -13,7 +13,7 @@ import { sendWhatsAppNotification } from "./notify";
 import { formatPhoneForWhatsApp } from "./phone";
 import { getEnabledUserPhonesForTopic } from "./preferences";
 import { whatsappTemplate } from "./template-message";
-import { getUserPhone } from "./users";
+import { filterGroupable, getUserPhone } from "./users";
 
 const WHATSAPP_JID_SUFFIX = /@s\.whatsapp\.net$/;
 
@@ -324,12 +324,14 @@ export async function manageOrientationGroupMembership(
   if (!phone) {
     return;
   }
+  // Without a yes to WhatsApp groups, someone is only ever removed.
+  const groupable = (await filterGroupable([userId])).length > 0;
 
   if (isOriented) {
     const allVolunteersJid = await getGroupJidByConfigKey(
       ALL_VOLUNTEERS_GROUP_ID
     );
-    if (allVolunteersJid) {
+    if (allVolunteersJid && groupable) {
       await addOrInviteToWhatsAppGroup(allVolunteersJid, phone, userId, joinBy);
     }
     // A reminder goes only to people in neither group
@@ -341,14 +343,20 @@ export async function manageOrientationGroupMembership(
     }
   } else {
     const orientationJid = await getGroupJidByConfigKey(ORIENTATION_GROUP_ID);
-    if (orientationJid) {
+    if (orientationJid && groupable) {
       await addOrInviteToWhatsAppGroup(orientationJid, phone, userId, joinBy);
     }
   }
 }
 
+/**
+ * The groups a person belongs in: their teams', their events' and their
+ * default group. `currentOnly` leaves out cancelled events and events that
+ * have ended, for putting someone back rather than taking them out.
+ */
 export async function getAllGroupJidsForUser(
-  userId: string
+  userId: string,
+  { currentOnly = false }: { currentOnly?: boolean } = {}
 ): Promise<string[]> {
   // Team groups
   const teamGroups = await db
@@ -364,7 +372,17 @@ export async function getAllGroupJidsForUser(
     .from(teamEventMember)
     .innerJoin(teamEvent, eq(teamEvent.id, teamEventMember.eventId))
     .innerJoin(whatsappGroup, eq(whatsappGroup.id, teamEvent.whatsappGroupId))
-    .where(eq(teamEventMember.userId, userId));
+    .where(
+      and(
+        eq(teamEventMember.userId, userId),
+        currentOnly
+          ? and(
+              isNull(teamEvent.cancelledAt),
+              sql`coalesce(${teamEvent.endTime}, ${teamEvent.startTime}) >= now()`
+            )
+          : undefined
+      )
+    );
 
   // Orientation or all-volunteers group based on role
   const userRow = await db

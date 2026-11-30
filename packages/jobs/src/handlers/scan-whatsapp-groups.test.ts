@@ -7,6 +7,8 @@ const hoisted = <T>(factory: () => T): T => factory();
 const mocks = hoisted(() => ({
   deactivated: [] as unknown[],
   enqueue: mock(async (_name: string, _data: unknown) => "job-1"),
+  /** Latest answers on WhatsApp groups; anyone missing was never asked. */
+  answers: new Map<string, { granted: boolean; recordedAt: Date }>(),
   /** Results for each `db.select()`: active users, then inactive users. */
   selects: [] as unknown[][],
 }));
@@ -31,6 +33,9 @@ mock.module("@pi-dash/db", () => ({
         }),
       }),
   },
+}));
+mock.module("@pi-dash/db/queries/consent", () => ({
+  loadWhatsAppGroupsAnswers: async () => mocks.answers,
 }));
 mock.module("@pi-dash/notifications/helpers", () => ({
   getUserIdsWithPermission: mock(async () => []),
@@ -63,6 +68,7 @@ function activeUser(id: string, daysOld: number, role = "volunteer") {
 beforeEach(() => {
   mock.clearAllMocks();
   mocks.deactivated.length = 0;
+  mocks.answers.clear();
 });
 
 describe("handleScanWhatsAppGroups", () => {
@@ -105,5 +111,37 @@ describe("handleScanWhatsAppGroups", () => {
     await handleScanWhatsAppGroups([]);
 
     expect(mocks.deactivated).toEqual([]);
+  });
+
+  it("neither reminds nor deactivates people who said no to WhatsApp groups", async () => {
+    const answered = { granted: false, recordedAt: new Date() };
+    mocks.answers.set("1", answered);
+    mocks.answers.set("2", answered);
+    mocks.selects = [[activeUser("1", 10), activeUser("2", 31)], []];
+
+    await handleScanWhatsAppGroups([]);
+
+    expect(mocks.deactivated).toEqual([]);
+    expect(mocks.enqueue).not.toHaveBeenCalled();
+  });
+
+  it("gives someone who says yes later a month from their yes to join", async () => {
+    const yesAt = new Date(Date.now() - 10 * DAY_MS);
+    mocks.answers.set("1", { granted: true, recordedAt: yesAt });
+    mocks.selects = [[activeUser("1", 90)], []];
+
+    await handleScanWhatsAppGroups([]);
+
+    expect(mocks.deactivated).toEqual([]);
+    expect(mocks.enqueue.mock.calls).toEqual([
+      [
+        "whatsapp-manage-orientation",
+        {
+          isOriented: true,
+          joinBy: new Date(yesAt.getTime() + 30 * DAY_MS).toISOString(),
+          userId: "1",
+        },
+      ],
+    ]);
   });
 });

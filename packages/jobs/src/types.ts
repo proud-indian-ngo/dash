@@ -666,6 +666,9 @@ export interface WhatsAppRemoveFromAllGroupsPayload {
   groupJids: string[];
   phone: string;
 }
+export interface WhatsAppSyncUserPayload {
+  userId: string;
+}
 
 // -- Infrastructure job payloads -----------------------------------------------
 
@@ -901,6 +904,7 @@ export interface JobPayloads {
   "whatsapp-remove-from-all-groups": WhatsAppRemoveFromAllGroupsPayload;
   "whatsapp-remove-member": WhatsAppRemoveMemberPayload;
   "whatsapp-remove-member-team": WhatsAppRemoveMemberTeamPayload;
+  "whatsapp-sync-user": WhatsAppSyncUserPayload;
 }
 
 export type JobName = keyof JobPayloads;

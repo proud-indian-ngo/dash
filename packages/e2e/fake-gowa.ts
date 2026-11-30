@@ -10,11 +10,35 @@
  *
  * A send to a phone or group JID containing `gowa-fail` is refused with a
  * 500, so a spec can make delivery fail for chosen recipients.
+ *
+ * Group adds and removals are kept: `GET /__adds?group=<jid>` and
+ * `GET /__removals?group=<jid>` list the participants added to or removed
+ * from a group, so a spec can see one happen.
  */
 const port = Number(process.env.E2E_GOWA_PORT);
 if (!port) {
   throw new Error("E2E_GOWA_PORT is required");
 }
+
+const adds = new Map<string, string[]>();
+const removals = new Map<string, string[]>();
+
+/** Records the participants of an add or remove request against its group. */
+function recordParticipants(into: Map<string, string[]>) {
+  return async (request: Request): Promise<Response> => {
+    const { group_id: group, participants } = (await request.json()) as {
+      group_id: string;
+      participants: string[];
+    };
+    into.set(group, [...(into.get(group) ?? []), ...participants]);
+    return ok([]);
+  };
+}
+
+const listParticipants = (from: Map<string, string[]>) => (request: Request) =>
+  Response.json(
+    from.get(new URL(request.url).searchParams.get("group") ?? "") ?? []
+  );
 
 let counter = 0;
 function nextId(): string {
@@ -47,8 +71,10 @@ Bun.serve({
     "/group": { POST: () => ok({ group_id: `${nextId()}@g.us` }) },
     "/group/info": { GET: () => ok({ Participants: [] }) },
     "/group/invite-link": { GET: () => ok({}) },
-    "/group/participants": { POST: () => ok([]) },
-    "/group/participants/remove": { POST: () => ok([]) },
+    "/group/participants": { POST: recordParticipants(adds) },
+    "/group/participants/remove": { POST: recordParticipants(removals) },
+    "/__adds": { GET: listParticipants(adds) },
+    "/__removals": { GET: listParticipants(removals) },
     "/health": () => new Response("ok"),
     "/send/file": { POST: send },
     "/send/image": { POST: send },
