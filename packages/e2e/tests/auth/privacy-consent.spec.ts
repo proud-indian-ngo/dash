@@ -11,11 +11,34 @@ const helperPath = path.resolve(
   "../../helpers/consent-user.ts"
 );
 
-async function fixture<T>(action: "cleanup" | "consents" | "setup") {
-  const { stdout } = await execFileAsync("bun", ["run", helperPath, action], {
-    env: process.env,
-  });
+/** `prompt`: no consent on file; `expired-ban`: agreed, ban already expired. */
+async function fixture<T>(
+  action: "banned" | "cleanup" | "consents" | "setup",
+  volunteer: "expired-ban" | "prompt"
+) {
+  const { stdout } = await execFileAsync(
+    "bun",
+    ["run", helperPath, action, volunteer],
+    { env: process.env }
+  );
   return JSON.parse(stdout.trim()) as T;
+}
+
+interface Volunteer {
+  email: string;
+  groupJid: string;
+  password: string;
+  phone: string;
+}
+
+/** What the fake GoWA (fake-gowa.ts, where run-e2e.sh points the app) did to a group. */
+async function gowa(list: "adds" | "removals", groupJid: string) {
+  const gateway = process.env.WHATSAPP_API_URL;
+  if (!gateway) {
+    throw new Error("WHATSAPP_API_URL is required");
+  }
+  const response = await fetch(`${gateway}/__${list}?group=${groupJid}`);
+  return (await response.json()) as string[];
 }
 
 const answer = (granted: boolean) => ({
@@ -26,12 +49,10 @@ const answer = (granted: boolean) => ({
 test("a volunteer with no consent on file answers the notice, then changes a choice in Settings", async ({
   page,
 }, testInfo) => {
-  const { groupJid, phone, ...volunteer } = await fixture<{
-    email: string;
-    groupJid: string;
-    password: string;
-    phone: string;
-  }>("setup");
+  const { groupJid, phone, ...volunteer } = await fixture<Volunteer>(
+    "setup",
+    "prompt"
+  );
   try {
     const signIn = await page.request.post("/api/auth/sign-in/email", {
       data: volunteer,
@@ -69,7 +90,7 @@ test("a volunteer with no consent on file answers the notice, then changes a cho
     await expect(page).toHaveURL(/\/teams$/, { timeout: 20_000 });
 
     // Agreeing records the account consent and the 18+ declaration.
-    const agreed = await fixture("consents");
+    const agreed = await fixture("consents", "prompt");
     expect(agreed).toEqual({
       account: answer(true),
       age_18_plus: answer(true),
@@ -106,22 +127,15 @@ test("a volunteer with no consent on file answers the notice, then changes a cho
       page.getByRole("switch", { name: "Add me to WhatsApp groups" })
     ).not.toBeChecked();
 
-    const withdrawn = await fixture("consents");
+    const withdrawn = await fixture("consents", "prompt");
     expect(withdrawn).toMatchObject({ whatsapp_groups: answer(false) });
 
     // Withdrawing takes them out of their team's WhatsApp group.
-    // run-e2e.sh points the app at the fake GoWA (fake-gowa.ts).
-    const gateway = process.env.WHATSAPP_API_URL;
-    if (!gateway) {
-      throw new Error("WHATSAPP_API_URL is required");
-    }
     let removed: string[] = [];
     await expect
       .poll(
         async () => {
-          removed = await (
-            await fetch(`${gateway}/__removals?group=${groupJid}`)
-          ).json();
+          removed = await gowa("removals", groupJid);
           return removed;
         },
         { timeout: 20_000 }
@@ -132,6 +146,45 @@ test("a volunteer with no consent on file answers the notice, then changes a cho
       contentType: "application/json",
     });
   } finally {
-    await fixture("cleanup");
+    await fixture("cleanup", "prompt");
+  }
+});
+
+test("signing in after a temporary ban expires puts the volunteer back in their WhatsApp groups", async ({
+  page,
+}, testInfo) => {
+  const { groupJid, phone, ...volunteer } = await fixture<Volunteer>(
+    "setup",
+    "expired-ban"
+  );
+  try {
+    expect(await fixture("banned", "expired-ban")).toEqual({ banned: true });
+    expect(await gowa("adds", groupJid)).toEqual([]);
+
+    // Better Auth lifts the expired ban as the session is created.
+    const signIn = await page.request.post("/api/auth/sign-in/email", {
+      data: volunteer,
+      // Its own address, so the sign-in rate limit never sees other specs.
+      headers: { "x-forwarded-for": "192.0.2.220" },
+    });
+    expect(signIn.ok()).toBe(true);
+    expect(await fixture("banned", "expired-ban")).toEqual({ banned: false });
+
+    let added: string[] = [];
+    await expect
+      .poll(
+        async () => {
+          added = await gowa("adds", groupJid);
+          return added;
+        },
+        { timeout: 20_000 }
+      )
+      .toContain(phone.replace("+", ""));
+    await testInfo.attach("expired-ban.json", {
+      body: JSON.stringify({ added, groupJid }, null, 2),
+      contentType: "application/json",
+    });
+  } finally {
+    await fixture("cleanup", "expired-ban");
   }
 });
