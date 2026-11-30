@@ -1408,6 +1408,13 @@
       "when": 1796068611035,
       "tag": "0200_nominee",
       "breakpoints": true
+    },
+    {
+      "idx": 201,
+      "version": "7",
+      "when": 1796074401616,
+      "tag": "0201_account_activity",
+      "breakpoints": true
     }
   ]
 }

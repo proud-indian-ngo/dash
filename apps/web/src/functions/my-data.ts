@@ -1,29 +1,14 @@
 import { auth } from "@pi-dash/auth";
 import { hasPassword } from "@pi-dash/auth/assistant-sign-up";
-import { db } from "@pi-dash/db";
 import { ADMIN_TIER_ROLES, TECHNICAL_ROLE_IDS } from "@pi-dash/db/permissions";
 import { logSelfServiceRequest } from "@pi-dash/db/queries/data-rights";
-import {
-  eraseOwnAccount,
-  ownErasureBlocker,
-} from "@pi-dash/db/queries/erase-account";
+import { ownErasureBlocker } from "@pi-dash/db/queries/erase-account";
 import { loadNominee, saveNominee } from "@pi-dash/db/queries/nominee";
 import { loadPersonalData } from "@pi-dash/db/queries/personal-data";
-import { notificationTopicPreference, user } from "@pi-dash/db/schema/auth";
-import { env } from "@pi-dash/env/server";
-import { enqueue } from "@pi-dash/jobs/enqueue";
-import {
-  prepareUserDeletedEmail,
-  sendUserDeletedEmail,
-} from "@pi-dash/notifications/send/user";
-import { TOPICS } from "@pi-dash/notifications/topics";
-import { withFireAndForgetLog } from "@pi-dash/observability";
+import { eraseAccountAndFollowUp } from "@pi-dash/jobs/erase-account";
 import { DATA_PROTECTION_CONTACT } from "@pi-dash/shared/consent";
 import { DATA_RECIPIENTS, nomineeSchema } from "@pi-dash/shared/data-rights";
-import { parseAvatarMediaKey } from "@pi-dash/shared/media-url";
-import { getAllGroupJidsForUser } from "@pi-dash/whatsapp/groups";
 import { createServerFn } from "@tanstack/react-start";
-import { and, eq } from "drizzle-orm";
 import z from "zod";
 
 import { runSessionAuditedAction } from "@/lib/audit";
@@ -108,69 +93,9 @@ export const deleteMyAccountFn = createServerFn({ method: "POST" })
           throw new HttpError(409, blocker);
         }
 
-        // Read what the follow-ups need before the details are scrubbed.
-        const [person] = await db
-          .select({
-            email: user.email,
-            emailEnabled: notificationTopicPreference.emailEnabled,
-            image: user.image,
-            name: user.name,
-            phone: user.phone,
-          })
-          .from(user)
-          .leftJoin(
-            notificationTopicPreference,
-            and(
-              eq(notificationTopicPreference.userId, user.id),
-              eq(notificationTopicPreference.topicId, TOPICS.ACCOUNT)
-            )
-          )
-          .where(eq(user.id, userId));
-        if (!person) {
+        if (!(await eraseAccountAndFollowUp(userId, "request"))) {
           throw new HttpError(404, "Account not found");
         }
-        const groupJids = await getAllGroupJidsForUser(userId);
-        const email =
-          person.emailEnabled === false
-            ? null
-            : await prepareUserDeletedEmail({
-                byYou: true,
-                toEmail: person.email,
-              }).catch(() => null);
-
-        await eraseOwnAccount({
-          email: person.email,
-          id: userId,
-          name: person.name,
-        });
-
-        // Best-effort: the account is already erased.
-        const avatarKey = person.image
-          ? parseAvatarMediaKey(person.image, {
-              legacyCdnUrl: env.VITE_CDN_URL,
-              userId,
-            })
-          : null;
-        withFireAndForgetLog(
-          { action: "eraseOwnAccount", userId },
-          async () => {
-            if (person.phone && groupJids.length > 0) {
-              await enqueue("whatsapp-remove-from-all-groups", {
-                groupJids,
-                phone: person.phone,
-              });
-            }
-            if (avatarKey) {
-              await enqueue("delete-r2-object", {
-                mode: "if-unreferenced",
-                r2Key: avatarKey,
-              });
-            }
-            if (email) {
-              await sendUserDeletedEmail(email);
-            }
-          }
-        );
       }
     );
   });

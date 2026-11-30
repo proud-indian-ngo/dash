@@ -78,37 +78,39 @@ export async function ownErasureBlocker(
 }
 
 /**
- * Erases a person's account at their request (DPDP s.12(3)), keeping what
- * the trust must keep. Their name, email and phone leave the user row, which
- * stays, banned, so their claims, payments and past attendance keep counting
- * without naming them. Sessions, logins, bank accounts, the nominee,
- * notifications, team places, future events, pending interest and RSVP votes
- * go, and Kalakriti memberships stop holding their name, email and phone.
- * Consent is withdrawn and the request logged with their name and email, the
- * restricted record Rule 8(3) keeps for a year.
+ * Erases a person's account, keeping what the trust must keep: at their
+ * request (DPDP s.12(3)), or after INACTIVE_ACCOUNT_YEARS without a sign-in.
+ * Their name, email and phone leave the user row, which stays, banned, so
+ * their claims, payments and past attendance keep counting without naming
+ * them. Sessions, logins, bank accounts, the nominee, notifications, team
+ * places, future events, pending interest and RSVP votes go, and Kalakriti
+ * memberships stop holding their name, email and phone. A request also
+ * withdraws consent and is logged with their name and email, the restricted
+ * record Rule 8(3) keeps.
  */
-export async function eraseOwnAccount(target: {
-  email: string;
-  id: string;
-  name: string;
-}): Promise<void> {
+export async function eraseAccount(
+  target: { email: string; id: string; name: string },
+  reason: "inactive" | "request"
+): Promise<void> {
   const userId = target.id;
   const now = new Date();
   await db.transaction(async (tx) => {
-    await logSelfServiceRequest({ kind: "erasure", user: target }, tx);
-    await recordConsents(
-      {
-        answers: {
-          account: false,
-          analytics: false,
-          photos: false,
-          whatsapp_groups: false,
+    if (reason === "request") {
+      await logSelfServiceRequest({ kind: "erasure", user: target }, tx);
+      await recordConsents(
+        {
+          answers: {
+            account: false,
+            analytics: false,
+            photos: false,
+            whatsapp_groups: false,
+          },
+          channel: "settings",
+          userId,
         },
-        channel: "settings",
-        userId,
-      },
-      tx
-    );
+        tx
+      );
+    }
     const futureEvents = tx
       .select({ id: teamEvent.id })
       .from(teamEvent)
@@ -153,7 +155,10 @@ export async function eraseOwnAccount(target: {
       .set({
         banned: true,
         banExpires: null,
-        banReason: "Deleted their account",
+        banReason:
+          reason === "request"
+            ? "Deleted their account"
+            : "Deleted after years without signing in",
         email: `deleted-${userId}@deleted.invalid`,
         emailVerified: false,
         image: null,

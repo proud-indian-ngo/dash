@@ -60,6 +60,14 @@ export async function registerSchedules(boss: PgBoss): Promise<void> {
     { expireInSeconds: 600, missed: "once", retryLimit: 2, tz: IST_TIMEZONE }
   );
 
+  // Weekly on Tuesday at 10:00 AM IST — warn, then erase, inactive volunteers
+  await boss.schedule(
+    "review-inactive-accounts",
+    "0 10 * * 2",
+    {},
+    { expireInSeconds: 1800, missed: "once", retryLimit: 2, tz: IST_TIMEZONE }
+  );
+
   // Daily at 2:00 AM IST — clean up old notifications
   await boss.schedule(
     "cleanup-notifications",

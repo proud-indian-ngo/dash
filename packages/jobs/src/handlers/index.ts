@@ -124,6 +124,7 @@ import {
   handleNotifyResolutionDecided,
 } from "./resolutions";
 import { handleRetimestampGovernanceArchives } from "./retimestamp-governance-archives";
+import { handleReviewInactiveAccounts } from "./review-inactive-accounts";
 import { handleScanWhatsAppGroups } from "./scan-whatsapp-groups";
 import { handleSendBulkNotification } from "./send-bulk-notification";
 import { handleSendContributionReceipt } from "./send-contribution-receipt";
@@ -591,6 +592,11 @@ export async function registerHandlers(boss: PgBoss): Promise<void> {
     "apply-retention",
     NOTIFY_POLL,
     withDefaultOutput(handleApplyRetention)
+  );
+  await boss.work(
+    "review-inactive-accounts",
+    NOTIFY_POLL,
+    withDefaultOutput(handleReviewInactiveAccounts)
   );
   await boss.work(
     "cleanup-notifications",

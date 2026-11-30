@@ -179,8 +179,8 @@ interface UserDeactivatedOptions {
 }
 
 interface PrepareUserDeletedEmailOptions {
-  /** The person deleted it themselves, not an admin. */
-  byYou?: boolean;
+  /** Who deleted it: an admin, the person themselves, or the inactivity rule. */
+  reason?: "admin" | "inactive" | "request";
   toEmail: string;
 }
 
@@ -234,20 +234,62 @@ export async function notifyUserDeactivated({
   });
 }
 
+const KEPT_RECORDS = `We keep a record of any money we paid you for as long as the law requires. Write to ${DATA_PROTECTION_CONTACT.email} with any questions.`;
+
+const DELETED_PARAGRAPHS: Record<
+  NonNullable<PrepareUserDeletedEmailOptions["reason"]>,
+  string[]
+> = {
+  admin: ["Your account has been removed by an admin."],
+  inactive: [
+    "You hadn't signed in to the Proud Indian dashboard for three years, so, as we warned, we've deleted your volunteer account. Your name, email and phone are gone from the dashboard, and you're out of our WhatsApp groups.",
+    `${KEPT_RECORDS} You're welcome to sign up again any time.`,
+  ],
+  request: [
+    "You deleted your Proud Indian volunteer account. We've removed your name, email and phone from the dashboard and taken you out of our WhatsApp groups.",
+    `We keep a record of this request, and of any money we paid you, for as long as the law requires. If you didn't ask for this, write to ${DATA_PROTECTION_CONTACT.email}.`,
+  ],
+};
+
 export async function prepareUserDeletedEmail({
-  byYou = false,
+  reason = "admin",
   toEmail,
 }: PrepareUserDeletedEmailOptions): Promise<PreparedUserDeletedEmail> {
   const emailHtml = await renderNotificationEmail({
     heading: "Account deleted",
-    paragraphs: byYou
-      ? [
-          "You deleted your Proud Indian volunteer account. We've removed your name, email and phone from the dashboard and taken you out of our WhatsApp groups.",
-          `We keep a record of this request, and of any money we paid you, for as long as the law requires. If you didn't ask for this, write to ${DATA_PROTECTION_CONTACT.email}.`,
-        ]
-      : ["Your account has been removed by an admin."],
+    paragraphs: DELETED_PARAGRAPHS[reason],
   });
   return { emailHtml, toEmail };
+}
+
+/**
+ * Warns someone their account will be deleted for inactivity. Sent whatever
+ * their notification choices, since it's about the account itself.
+ */
+export async function sendInactivityWarningEmail({
+  deleteOn,
+  toEmail,
+}: {
+  deleteOn: string;
+  toEmail: string;
+}): Promise<void> {
+  if (await getEmailSuppression(toEmail)) {
+    return;
+  }
+  const emailHtml = await renderNotificationEmail({
+    ctaLabel: "Sign in to keep it",
+    ctaUrl: `${env.APP_URL}/login`,
+    heading: "We'll delete your account soon",
+    paragraphs: [
+      `You haven't signed in to the Proud Indian dashboard for three years. Unless you sign in by ${deleteOn}, we'll delete your volunteer account: your name, email and phone, your bank accounts, and your places in teams and WhatsApp groups.`,
+      `Signing in once keeps it. ${KEPT_RECORDS}`,
+    ],
+  });
+  await sendNotificationEmail({
+    emailHtml,
+    title: "Your Proud Indian account will be deleted",
+    toEmail,
+  });
 }
 
 export async function sendUserDeletedEmail({

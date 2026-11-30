@@ -1,5 +1,6 @@
 import { mcp } from "@better-auth/mcp";
 import { db } from "@pi-dash/db";
+import { recordSignIn } from "@pi-dash/db/queries/account-activity";
 import { recordConsents } from "@pi-dash/db/queries/consent";
 import { isAuthEmailBlocked } from "@pi-dash/db/queries/email-suppression";
 // biome-ignore lint/performance/noNamespaceImport: intentional
@@ -442,6 +443,24 @@ export const auth = betterAuth({
     schema: { ...schema, ...oauthSchema },
   }),
   databaseHooks: {
+    session: {
+      create: {
+        // biome-ignore lint/suspicious/useAwait: better-auth requires async return type
+        after: async (session) => {
+          // The inactivity rule counts real sign-ins, not an admin's
+          // impersonation.
+          if (session.impersonatedBy) {
+            return;
+          }
+          withFireAndForgetLog(
+            { hook: "afterSessionCreate", userId: session.userId },
+            async () => {
+              await recordSignIn(session.userId);
+            }
+          );
+        },
+      },
+    },
     user: {
       create: {
         before: async (user) => {
