@@ -3,6 +3,11 @@ import { db } from "@pi-dash/db";
 import { loadConsentState, recordConsents } from "@pi-dash/db/queries/consent";
 import { account, session, user } from "@pi-dash/db/schema/auth";
 import { bankAccount } from "@pi-dash/db/schema/bank-account";
+import { eventRsvpPoll, eventRsvpVote } from "@pi-dash/db/schema/event-rsvp";
+import {
+  kalakritiEdition,
+  kalakritiEditionMembership,
+} from "@pi-dash/db/schema/kalakriti";
 import { dataRightsRequest } from "@pi-dash/db/schema/private/data-rights";
 import { team, teamMember } from "@pi-dash/db/schema/team";
 import { teamEvent, teamEventMember } from "@pi-dash/db/schema/team-event";
@@ -21,7 +26,8 @@ import { uuidv7 } from "uuidv7";
  * - `photos`: agreed to everything but never asked about photos, and a
  *   member of an event.
  * - `erase`: agreed to everything, with a bank account, a past event they
- *   attended and an upcoming one, ready to delete their own account.
+ *   attended and voted on, an upcoming one, and a Kalakriti volunteer place,
+ *   ready to delete their own account.
  */
 const VOLUNTEERS = {
   erase: {
@@ -47,6 +53,8 @@ const VOLUNTEERS = {
 } as const;
 type Variant = keyof typeof VOLUNTEERS;
 const PASSWORD = "E2E-consent-password-1";
+// Unique to this fixture: editions are one per year.
+const ERASE_EDITION_YEAR = 2198;
 
 /** An erased volunteer keeps no email, but the request log still names them. */
 function erasedUserIds(email: string) {
@@ -58,6 +66,11 @@ function erasedUserIds(email: string) {
 
 async function cleanup(variant: Variant) {
   const volunteer = VOLUNTEERS[variant];
+  if (variant === "erase") {
+    await db
+      .delete(kalakritiEdition)
+      .where(eq(kalakritiEdition.year, ERASE_EDITION_YEAR));
+  }
   await db.delete(teamEvent).where(eq(teamEvent.name, volunteer.team));
   await db.delete(user).where(eq(user.email, volunteer.email));
   await db.delete(user).where(inArray(user.id, erasedUserIds(volunteer.email)));
@@ -191,6 +204,55 @@ async function setup(variant: Variant) {
         id: uuidv7(),
         userId,
       });
+      if (attendance) {
+        const pollId = uuidv7();
+        await db.insert(eventRsvpPoll).values({
+          eventId: id,
+          id: pollId,
+          messageId: `e2e-erase-poll-${now.getTime()}`,
+          noOptionHash: "no",
+          question: "Coming?",
+          sentAt: now,
+          targetChatJid: groupJid,
+          targetChatSource: "team_group",
+          yesOptionHash: "yes",
+        });
+        await db.insert(eventRsvpVote).values({
+          id: uuidv7(),
+          phone: volunteer.phone,
+          pollId,
+          selectedOption: "yes",
+          selectedOptionHashes: ["yes"],
+          userId,
+          votedAt: now,
+          voteMessageId: `e2e-erase-vote-${now.getTime()}`,
+        });
+        const editionId = uuidv7();
+        await db.insert(kalakritiEdition).values({
+          ageCutoffDate: `${ERASE_EDITION_YEAR}-06-30`,
+          brandingKey: "erase-e2e",
+          createdAt: now,
+          createdBy: userId,
+          eventDate: `${ERASE_EDITION_YEAR}-11-21`,
+          id: editionId,
+          name: `Erase ${ERASE_EDITION_YEAR}`,
+          plannedRegistrationCloseAt: now,
+          teamEventId: id,
+          updatedAt: now,
+          year: ERASE_EDITION_YEAR,
+        });
+        await db.insert(kalakritiEditionMembership).values({
+          createdAt: now,
+          editionId,
+          id: uuidv7(),
+          kind: "volunteer",
+          snapshotEmail: volunteer.email,
+          snapshotName: "E2E Consent Volunteer",
+          snapshotPhone: volunteer.phone,
+          updatedAt: now,
+          userId,
+        });
+      }
     }
   }
   if (variant === "expired-ban") {
@@ -281,6 +343,7 @@ async function erased(variant: Variant) {
   const count = async (
     table:
       | typeof bankAccount
+      | typeof eventRsvpVote
       | typeof session
       | typeof account
       | typeof teamMember
@@ -291,9 +354,19 @@ async function erased(variant: Variant) {
         .from(table)
         .where(eq(table.userId, userId))
     ).length;
+  const kalakriti = await db
+    .select({
+      email: kalakritiEditionMembership.snapshotEmail,
+      name: kalakritiEditionMembership.snapshotName,
+      phone: kalakritiEditionMembership.snapshotPhone,
+    })
+    .from(kalakritiEditionMembership)
+    .where(eq(kalakritiEditionMembership.userId, userId));
   return {
     bankAccounts: await count(bankAccount),
     consents: await loadConsentState(userId),
+    kalakriti,
+    rsvpVotes: await count(eventRsvpVote),
     events: events.map((event) => ({
       attendance: event.attendance,
       past: event.startTime.getTime() < Date.now(),

@@ -10,7 +10,9 @@ import {
 } from "../schema/auth";
 import { bankAccount } from "../schema/bank-account";
 import { eventInterest } from "../schema/event-interest";
+import { eventRsvpVote } from "../schema/event-rsvp";
 import { trustee } from "../schema/governance";
+import { kalakritiEditionMembership } from "../schema/kalakriti";
 import { notification } from "../schema/notification";
 import { reimbursement } from "../schema/reimbursement";
 import { teamMember } from "../schema/team";
@@ -79,9 +81,10 @@ export async function ownErasureBlocker(
  * the trust must keep. Their name, email and phone leave the user row, which
  * stays, banned, so their claims, payments and past attendance keep counting
  * without naming them. Sessions, logins, bank accounts, notifications, team
- * places, future events and pending interest go. Consent is withdrawn and the
- * request logged with their name and email, the restricted record Rule 8(3)
- * keeps for a year.
+ * places, future events, pending interest and RSVP votes go, and Kalakriti
+ * memberships stop holding their name, email and phone. Consent is
+ * withdrawn and the request logged with their name and email, the restricted
+ * record Rule 8(3) keeps for a year.
  */
 export async function eraseOwnAccount(target: {
   email: string;
@@ -125,6 +128,16 @@ export async function eraseOwnAccount(target: {
           eq(eventInterest.status, "pending")
         )
       );
+    await tx.delete(eventRsvpVote).where(eq(eventRsvpVote.userId, userId));
+    await tx
+      .update(kalakritiEditionMembership)
+      .set({
+        snapshotEmail: null,
+        snapshotName: DELETED_USER_NAME,
+        snapshotPhone: null,
+        updatedAt: now,
+      })
+      .where(eq(kalakritiEditionMembership.userId, userId));
     await tx.delete(teamMember).where(eq(teamMember.userId, userId));
     await tx.delete(bankAccount).where(eq(bankAccount.userId, userId));
     await tx.delete(notification).where(eq(notification.userId, userId));

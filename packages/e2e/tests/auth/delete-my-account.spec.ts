@@ -72,8 +72,11 @@ test("a volunteer deletes their own account: scrubbed, signed out and out of the
       }),
       // Past attendance stays, without a name; the upcoming event goes.
       events: [{ attendance: "present", past: true }],
+      // The Kalakriti place stays, without their details.
+      kalakriti: [{ email: null, name: "Deleted volunteer", phone: null }],
       logins: 0,
       request: { kind: "erasure", status: "done" },
+      rsvpVotes: 0,
       sessions: 0,
       teams: 0,
       user: {
