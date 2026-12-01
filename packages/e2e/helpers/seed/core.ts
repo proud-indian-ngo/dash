@@ -2,6 +2,7 @@ import path from "node:path";
 
 import { auth } from "@pi-dash/auth";
 import { db } from "@pi-dash/db";
+import { ADMIN_TIER_ROLES } from "@pi-dash/db/permissions";
 import { sealSavedAccount } from "@pi-dash/db/queries/payouts";
 import { user } from "@pi-dash/db/schema/auth";
 import { bankAccount } from "@pi-dash/db/schema/bank-account";
@@ -23,6 +24,8 @@ import { subDays } from "date-fns";
 import dotenv from "dotenv";
 import { and, eq, like } from "drizzle-orm";
 import { uuidv7 } from "uuidv7";
+
+import { enableTwoFactor } from "../two-factor-seed";
 
 dotenv.config({
   path: path.resolve(import.meta.dirname, "../../.env.test"),
@@ -169,6 +172,11 @@ async function ensureTestUser(testUser: TestUser): Promise<string> {
     log(`Test user ready: ${testUser.email} (${testUser.role})`);
   }
   await ensureCurrentConsent(record.id);
+  // Admin tiers can't use the dashboard without two-factor; setup and specs
+  // answer the code step with the fixture secret (`helpers/two-factor.ts`).
+  if (ADMIN_TIER_ROLES.has(testUser.role)) {
+    await enableTwoFactor(record.id);
+  }
 
   return record.id;
 }

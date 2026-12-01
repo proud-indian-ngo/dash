@@ -1,4 +1,5 @@
 import { auth } from "@pi-dash/auth";
+import { withTwoFactorGate } from "@pi-dash/auth/two-factor-gate";
 import { createMiddleware } from "@tanstack/react-start";
 
 export const authMiddleware = createMiddleware().server(
@@ -9,7 +10,7 @@ export const authMiddleware = createMiddleware().server(
     return next({
       context: {
         headers: request.headers,
-        session,
+        session: session && withTwoFactorGate(session),
       },
     });
   }

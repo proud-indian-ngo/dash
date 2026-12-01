@@ -1,6 +1,7 @@
 import type { Locator, Page } from "@playwright/test";
 
 import { expect, test } from "../../fixtures/test";
+import { totpCode } from "../../helpers/two-factor";
 
 /**
  * Circulars against the seeded board: the super admin is the Managing
@@ -63,7 +64,10 @@ async function issue(page: Page, alsoTitles: string[] = []) {
   );
 }
 
-/** Voting asks for the password when the sign-in is older than 10 minutes. */
+/**
+ * Voting asks for the password, then the super_admin's two-factor code,
+ * when the sign-in is older than 10 minutes.
+ */
 async function confirmIfAsked(page: Page) {
   const reauth = page.getByRole("dialog", { name: "Confirm it's you" });
   await reauth
@@ -72,6 +76,8 @@ async function confirmIfAsked(page: Page) {
       await reauth
         .getByLabel("Password")
         .fill(process.env.SUPER_ADMIN_PASSWORD ?? "TestSuperAdmin123!");
+      await reauth.getByRole("button", { name: "Continue" }).click();
+      await reauth.getByLabel("Authentication code").fill(totpCode());
       await reauth.getByRole("button", { name: "Continue" }).click();
     })
     .catch(() => undefined);

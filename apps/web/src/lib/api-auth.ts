@@ -1,4 +1,5 @@
 import { auth } from "@pi-dash/auth";
+import { withTwoFactorGate } from "@pi-dash/auth/two-factor-gate";
 import type { PermissionId } from "@pi-dash/db/permissions";
 import { resolvePermissions } from "@pi-dash/db/queries/resolve-permissions";
 import { env } from "@pi-dash/env/server";
@@ -41,7 +42,7 @@ export async function requireSession(
     log.emit();
     return { error: Response.json({ error: "Unauthorized" }, { status: 401 }) };
   }
-  return { session };
+  return { session: withTwoFactorGate(session) };
 }
 
 export async function buildSessionContext(session: {

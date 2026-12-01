@@ -21,6 +21,7 @@ import z from "zod";
 import { FormActions } from "@/components/form/form-actions";
 import { FormLayout } from "@/components/form/form-layout";
 import { InputField } from "@/components/form/input-field";
+import { TwoFactorChallenge } from "@/components/login/two-factor-challenge";
 import { useTurnstile } from "@/hooks/use-turnstile";
 import { authClient } from "@/lib/auth-client";
 import { registerLinkSearch } from "@/lib/auth-route-policy";
@@ -60,6 +61,7 @@ export function LoginForm() {
   const [formError, setFormError] = useState<string | null>(null);
   const [unverifiedEmail, setUnverifiedEmail] = useState<string | null>(null);
   const [resending, setResending] = useState(false);
+  const [twoFactorStep, setTwoFactorStep] = useState(false);
   const turnstile = useTurnstile(TURNSTILE_ACTIONS["/sign-in/email"]);
 
   const warmAuthenticatedCode = useEventCallback(() => {
@@ -77,6 +79,20 @@ export function LoginForm() {
       }
     );
   });
+
+  const finishLogin = useEventCallback(
+    (data: { redirect?: boolean } | null | undefined) => {
+      // An assistant's connect flow continues to consent; Better Auth's
+      // client follows that redirect itself.
+      if (data?.redirect) {
+        return;
+      }
+      navigate({
+        href: postLoginPath(redirect),
+      });
+      toast.success("Welcome back!");
+    }
+  );
 
   useEffect(() => {
     if (!status || handledStatusRef.current === status) {
@@ -135,15 +151,11 @@ export function LoginForm() {
             }
           },
           onSuccess: (context) => {
-            // An assistant's connect flow continues to consent; Better Auth's
-            // client follows that redirect itself.
-            if (context.data?.redirect) {
+            if (context.data?.twoFactorRedirect) {
+              setTwoFactorStep(true);
               return;
             }
-            navigate({
-              href: postLoginPath(redirect),
-            });
-            toast.success("Welcome back!");
+            finishLogin(context.data);
           },
         }
       );
@@ -189,6 +201,15 @@ export function LoginForm() {
       })
       .finally(() => setResending(false));
   });
+
+  if (twoFactorStep) {
+    return (
+      <TwoFactorChallenge
+        onCancel={() => setTwoFactorStep(false)}
+        onVerified={finishLogin}
+      />
+    );
+  }
 
   return (
     <div className="flex flex-col gap-6">

@@ -1,3 +1,4 @@
+import { TWO_FACTOR_PENDING_ROLE } from "@pi-dash/auth/two-factor-gate";
 import { loadConsentState } from "@pi-dash/db/queries/consent";
 import { hasOutstandingPolicies } from "@pi-dash/db/queries/policies";
 import { resolvePermissions } from "@pi-dash/db/queries/resolve-permissions";
@@ -35,6 +36,8 @@ export const getAuth = createServerFn({ method: "GET" })
         permissions,
         policiesPending,
         session: context.session,
+        // authMiddleware swapped the role of an admin tier without 2FA.
+        twoFactorPending: role === TWO_FACTOR_PENDING_ROLE,
       };
     } catch (error) {
       const log = createRequestLogger();

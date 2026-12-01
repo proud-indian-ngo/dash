@@ -1,5 +1,6 @@
 import { mcp } from "@better-auth/mcp";
 import { db } from "@pi-dash/db";
+import { ADMIN_TIER_ROLES } from "@pi-dash/db/permissions";
 import { recordSignIn } from "@pi-dash/db/queries/account-activity";
 import { recordConsents } from "@pi-dash/db/queries/consent";
 import { isAuthEmailBlocked } from "@pi-dash/db/queries/email-suppression";
@@ -7,6 +8,7 @@ import { isAuthEmailBlocked } from "@pi-dash/db/queries/email-suppression";
 import * as schema from "@pi-dash/db/schema/auth";
 // biome-ignore lint/performance/noNamespaceImport: intentional
 import * as oauthSchema from "@pi-dash/db/schema/private/oauth";
+import { twoFactor as twoFactorTable } from "@pi-dash/db/schema/private/two-factor";
 import { sendResetPasswordEmail, sendVerificationEmail } from "@pi-dash/email";
 import { env } from "@pi-dash/env/server";
 import { enqueue } from "@pi-dash/jobs/enqueue";
@@ -19,8 +21,12 @@ import { TURNSTILE_ACTIONS } from "@pi-dash/shared/turnstile";
 import { MIN_VOLUNTEER_AGE_MESSAGE } from "@pi-dash/shared/volunteer-age";
 import { betterAuth } from "better-auth";
 import { drizzleAdapter } from "better-auth/adapters/drizzle";
-import { APIError, createAuthMiddleware } from "better-auth/api";
-import { admin, captcha, jwt } from "better-auth/plugins";
+import {
+  APIError,
+  createAuthMiddleware,
+  getSessionFromCtx,
+} from "better-auth/api";
+import { admin, captcha, jwt, twoFactor } from "better-auth/plugins";
 import { adminAc, userAc } from "better-auth/plugins/admin/access";
 import { tanstackStartCookies } from "better-auth/tanstack-start";
 import { and, eq, isNull, or } from "drizzle-orm";
@@ -411,6 +417,24 @@ function rejectClientCallbackUrls(ctx: AuthHookContext): void {
   }
 }
 
+/**
+ * Admin tiers must keep two-factor on: turning it off would only send them
+ * back to enrolment. A super_admin resets it for a lost phone instead.
+ */
+async function refuseAdminTwoFactorDisable(
+  ctx: Parameters<typeof getSessionFromCtx>[0]
+): Promise<void> {
+  if (ctx.path !== "/two-factor/disable") {
+    return;
+  }
+  const session = await getSessionFromCtx(ctx);
+  if (session && ADMIN_TIER_ROLES.has(session.user.role ?? "")) {
+    throw new APIError("FORBIDDEN", {
+      message: "Admins must keep two-factor authentication on.",
+    });
+  }
+}
+
 /** The page a verification email links to; it verifies on a button press. */
 export function verifyEmailPageUrl(token: string, redirect?: string): string {
   return `${env.BETTER_AUTH_URL}/verify-email?token=${token}${
@@ -440,7 +464,7 @@ export const auth = betterAuth({
   ],
   database: drizzleAdapter(db, {
     provider: "pg",
-    schema: { ...schema, ...oauthSchema },
+    schema: { ...schema, ...oauthSchema, twoFactor: twoFactorTable },
   }),
   databaseHooks: {
     session: {
@@ -565,6 +589,7 @@ export const auth = betterAuth({
     }),
     before: createAuthMiddleware(async (ctx) => {
       rejectClientCallbackUrls(ctx);
+      await refuseAdminTwoFactorDisable(ctx);
       sanitizeSignUpBody(ctx);
       assertSignUpAgeEligible(ctx);
       assertSignUpConsent(ctx);
@@ -576,7 +601,7 @@ export const auth = betterAuth({
     // needs to know about its access-control tiers (admin vs user). Custom roles
     // are stored in user.role and resolved to permissions via resolvePermissions().
     admin({
-      adminRoles: ["super_admin", "admin", "finance_admin"],
+      adminRoles: [...ADMIN_TIER_ROLES],
       defaultRole: "unoriented_volunteer",
       roles: {
         admin: adminAc,
@@ -600,6 +625,10 @@ export const auth = betterAuth({
           })
         )
       : []),
+    // Authenticator-app codes and backup codes; admin tiers must enrol
+    // (two-factor-gate.ts). Before mcp(), so a sign-in that still needs its
+    // second step drops the session before the OAuth flow could use it.
+    twoFactor({ issuer: "Proud Indian" }),
     // Signs the access tokens assistants get when someone connects their
     // account (assistants.md).
     jwt(),

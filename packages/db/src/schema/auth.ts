@@ -39,6 +39,7 @@ export const user = pgTable("user", {
     .default("unoriented_volunteer")
     .notNull()
     .references(() => role.id),
+  twoFactorEnabled: boolean("two_factor_enabled").default(false).notNull(),
   updatedAt: timestamp("updated_at")
     .defaultNow()
     .$onUpdate(() => /* @__PURE__ */ new Date())

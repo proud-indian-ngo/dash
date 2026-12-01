@@ -27,9 +27,9 @@ When filtering an exclusive-last spec with `--grep`, include `authenticate as|<t
 
 ## Global setup and auth
 
-`global-setup.ts` signs in each shared role and each active Kalakriti actor through the API and saves storage state under `.auth/`. Each actor sends a distinct `192.0.2.x` `x-forwarded-for` address, so setup does not use up the localhost rate-limit bucket that browser login tests share.
+`global-setup.ts` signs in each shared role and each active Kalakriti actor through the API and saves storage state under `.auth/`. Each actor sends its own `192.0.2.x` `x-forwarded-for` address, sparing the localhost rate-limit bucket browser login tests share. Admin-tier fixtures have [two-factor](auth.md#two-factor-authentication) on; sign in as them through `helpers/two-factor.ts`.
 
-The shared fixture in `fixtures/test.ts` listens for browser errors only when a test requests `page`. API-only authorization tests use `request`, so they exercise the live HTTP and Zero authorization path without a browser.
+The shared fixture in `fixtures/test.ts` listens for browser errors only when a test requests `page`. API-only authorization tests use `request`, exercising live HTTP and Zero authorization without a browser.
 
 Fixture users are inserted by the base seed (below), bypassing Better Auth sign-up, email verification and the 18+ declaration check. Public self-registration is covered by `tests/auth/register.spec.ts`.
 

@@ -1,3 +1,4 @@
+import { withTwoFactorGate } from "@pi-dash/auth/two-factor-gate";
 import { db } from "@pi-dash/db";
 import { user } from "@pi-dash/db/schema/auth";
 import { eventInterest } from "@pi-dash/db/schema/event-interest";
@@ -25,11 +26,13 @@ async function activeAccount(userId: string) {
       id: user.id,
       name: user.name,
       role: user.role,
+      twoFactorEnabled: user.twoFactorEnabled,
     })
     .from(user)
     .where(eq(user.id, userId))
     .limit(1);
-  return row && !row.banned ? row : null;
+  // An admin tier without two-factor acts with no permissions here too.
+  return row && !row.banned ? withTwoFactorGate({ user: row }).user : null;
 }
 
 const NO_ACCOUNT: AccountToolResult = {

@@ -32,7 +32,7 @@ describe("synced user privacy", () => {
   });
 
   it("does not expose authentication credentials or sessions", () => {
-    for (const table of ["account", "session", "verification"]) {
+    for (const table of ["account", "session", "twoFactor", "verification"]) {
       expect(schema.tables).not.toHaveProperty(table);
     }
   });

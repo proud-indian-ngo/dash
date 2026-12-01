@@ -164,6 +164,13 @@ export const PERMISSIONS = [
     id: "users.set_password",
     name: "Set User Passwords",
   },
+  {
+    category: "users",
+    description:
+      "Reset someone's two-factor authentication after they lose their phone",
+    id: "users.reset_two_factor",
+    name: "Reset Two-Factor",
+  },
 
   // ── Teams ──
   {
@@ -526,6 +533,7 @@ export const PERMISSION_IDS = new Set<string>(PERMISSIONS.map((p) => p.id));
 
 export const SYSTEM_ONLY_PERMISSION_IDS: readonly PermissionId[] = [
   "requests.export",
+  "users.reset_two_factor",
 ];
 const systemOnlyPermissionIds = new Set<PermissionId>(
   SYSTEM_ONLY_PERMISSION_IDS
