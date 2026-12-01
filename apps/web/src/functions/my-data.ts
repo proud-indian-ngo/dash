@@ -7,6 +7,7 @@ import {
   eraseOwnAccount,
   ownErasureBlocker,
 } from "@pi-dash/db/queries/erase-account";
+import { loadNominee, saveNominee } from "@pi-dash/db/queries/nominee";
 import { loadPersonalData } from "@pi-dash/db/queries/personal-data";
 import { notificationTopicPreference, user } from "@pi-dash/db/schema/auth";
 import { env } from "@pi-dash/env/server";
@@ -18,7 +19,7 @@ import {
 import { TOPICS } from "@pi-dash/notifications/topics";
 import { withFireAndForgetLog } from "@pi-dash/observability";
 import { DATA_PROTECTION_CONTACT } from "@pi-dash/shared/consent";
-import { DATA_RECIPIENTS } from "@pi-dash/shared/data-rights";
+import { DATA_RECIPIENTS, nomineeSchema } from "@pi-dash/shared/data-rights";
 import { parseAvatarMediaKey } from "@pi-dash/shared/media-url";
 import { getAllGroupJidsForUser } from "@pi-dash/whatsapp/groups";
 import { createServerFn } from "@tanstack/react-start";
@@ -170,6 +171,45 @@ export const deleteMyAccountFn = createServerFn({ method: "POST" })
             }
           }
         );
+      }
+    );
+  });
+
+/** The signed-in person's nominee, or null. */
+export const getMyNomineeFn = createServerFn({ method: "GET" })
+  .middleware([authMiddleware])
+  .handler(async ({ context }) => {
+    if (!context.session) {
+      throw new HttpError(401, "Unauthorized");
+    }
+    return await loadNominee(context.session.user.id);
+  });
+
+/** Names, replaces or (with null) removes the signed-in person's nominee. */
+export const saveMyNomineeFn = createServerFn({ method: "POST" })
+  .middleware([authMiddleware])
+  .validator(z.object({ nominee: nomineeSchema.nullable() }))
+  .handler(async ({ context, data }) => {
+    const { session } = context;
+    if (!session) {
+      throw new HttpError(401, "Unauthorized");
+    }
+    await runSessionAuditedAction(
+      session,
+      context.headers,
+      {
+        action: data.nominee
+          ? "data_rights.nominate"
+          : "data_rights.remove_nominee",
+        metadata: { changedFields: ["nominee"] },
+      },
+      async () => {
+        await saveNominee(session.user.id, data.nominee);
+        await logSelfServiceRequest({
+          details: data.nominee ? "Named a nominee" : "Removed their nominee",
+          kind: "nomination",
+          user: session.user,
+        });
       }
     );
   });

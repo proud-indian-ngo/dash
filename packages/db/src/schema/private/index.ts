@@ -8,6 +8,7 @@ export * from "./email-batch-recipients";
 export * from "./email-message";
 export * from "./consent";
 export * from "./data-rights";
+export * from "./nominee";
 export * from "./email-suppression";
 export * from "./esign";
 export * from "./gowa-message";

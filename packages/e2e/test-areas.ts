@@ -212,7 +212,13 @@ export const areas = {
   },
   privacy: {
     app: ["data-requests", "data-rights", "privacy"],
-    named: ["data-rights*", "my-data*", "personal-data*"],
+    named: [
+      "data-rights*",
+      "my-data*",
+      "personal-data*",
+      "nominee*",
+      "erase-account*",
+    ],
   },
   roles: { app: ["roles"], named: ["role-admin*", "resolve-permissions*"] },
   "scheduled-messages": {
