@@ -111,8 +111,15 @@ function LogIdentitySync() {
           userId: user.id,
         });
       });
-    // PostHog resets on logout and when another account identifies.
     return () => {
+      // Consent covers the signed-in dashboard only. Leaving it without a
+      // reload, as an expired session or the consent page does, stops
+      // analytics and drops the identity until the next sign-in.
+      loadPostHogAfterLoad()
+        .then(({ setAnalyticsConsent }) => setAnalyticsConsent(false))
+        .catch(() => {
+          // Non-critical
+        });
       loadClientLogger()
         .then(({ clearLogIdentity }) => clearLogIdentity())
         .catch((error) => {
