@@ -14,3 +14,16 @@ sudo systemctl start postgresql
 for _ in $(seq 1 60); do pg_isready -qh localhost && break; sleep 1; done
 pg_isready -h localhost || { sudo journalctl -u postgresql@18-main --no-pager -n 20; exit 1; }
 bun run db:migrate >/dev/null
+# The snapshot was seeded before the consent notice and is only migrated, so
+# its people have no consent on file and every signed-in capture would stop
+# at /privacy-consent. Record what scripts/seed.ts does. Inline, because a
+# run uses this file against the merge base's checkout too.
+SKIP_VALIDATION=true bun -e '
+import { db } from "@pi-dash/db";
+import { user } from "@pi-dash/db/schema/auth";
+import { ensureCurrentConsent } from "@pi-dash/db/seed-consent";
+for (const { id } of await db.select({ id: user.id }).from(user)) {
+  await ensureCurrentConsent(id);
+}
+process.exit(0);
+'

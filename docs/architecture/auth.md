@@ -107,3 +107,9 @@ Settings > Roles needs `settings.roles`. Admin-tier and technical roles can't be
 New sign-ups get `unoriented_volunteer`, seeded with `UNORIENTED_VOLUNTEER_PERMISSIONS`. They join the orientation WhatsApp group, and the team member picker leaves them out.
 
 An admin with `users.edit` orients a volunteer by changing their role to `volunteer`. The orientation job then moves them from the orientation group to the all-volunteers group. Kalakriti enrolment, or a Kalakriti responsibility, also promotes `unoriented_volunteer` to `volunteer` ([volunteer roster and orientation](kalakriti-registration.md#volunteer-roster-and-orientation)), and so does being marked present at an event ([attendance](teams-and-events.md#attendance)). Both run the same transaction (role change plus session revocation) and post-commit effects. Nothing demotes automatically.
+
+## Data rights
+
+The DPDP Act lets people see, correct and erase their data, name a nominee and complain (s.11 to 14). Rule 14(3) caps our answer at 90 days, which the privacy policy publishes; we aim for 30, and the log shows each open request's due date against that target.
+
+`/data-requests` is the log, in `private.data_rights_request`. Its permission, `privacy.requests`, is withheld from `admin` and `finance_admin`, so only `super_admin` holds it by default. Requests that arrive by email are logged by hand and closed as done or refused with what we did; a refusal has to give the reason and point to the Data Protection Board. Each entry copies the requester's name and contact rather than relying on their account, so it still says who asked after that account is gone. Keep what the details field holds to what the request needs.

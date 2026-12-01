@@ -314,6 +314,12 @@ const notificationDeliveryNavItem: NavItem = {
   url: "/notification-delivery",
 };
 
+const dataRequestsNavItem: NavItem = {
+  icon: UserShield01Icon,
+  title: "Data requests",
+  url: "/data-requests",
+};
+
 const auditLogNavItem: NavItem = {
   icon: Audit01Icon,
   title: "Audit Log",
@@ -592,6 +598,9 @@ export function buildNavItems(permissions: string[] = []): NavItem[] {
   if (has(permissions, "notifications.view_delivery")) {
     items.push(notificationDeliveryNavItem);
   }
+  if (has(permissions, "privacy.requests")) {
+    items.push(dataRequestsNavItem);
+  }
   if (has(permissions, "audit_log.view")) {
     items.push(auditLogNavItem);
   }
@@ -680,6 +689,9 @@ export function buildNavGroups(permissions: string[] = []): NavGroup[] {
   }
   if (has(permissions, "notifications.view_delivery")) {
     adminItems.push(notificationDeliveryNavItem);
+  }
+  if (has(permissions, "privacy.requests")) {
+    adminItems.push(dataRequestsNavItem);
   }
   if (has(permissions, "audit_log.view")) {
     adminItems.push(auditLogNavItem);

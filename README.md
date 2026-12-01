@@ -29,6 +29,7 @@ The libraries are in each `package.json`. The external services are:
 - Assistants: an MCP server at `/api/mcp` lets ChatGPT, Claude and other assistants answer questions about Proud Indian, list upcoming sessions, sign people up for one, ask to join one for a volunteer who connects their account, and give the donation link. See [assistants](docs/architecture/assistants.md).
 - Governance: the trustee register with evidence for every date, the deed's rules by version, the trust's registrations, a vault of governance documents with signatures checked; circular resolutions and board meetings with DSC-signed records (or Aadhaar eSign through Leegality, per document) and numbered resolutions; a compliance calendar whose items close only with evidence; yearly declarations of interests; and a policy register whose versions in force everyone accepts before using the dashboard, and whose child-safeguarding policy gates events with children. See [governance](docs/architecture/governance.md), which links the rest.
 - Audit log: immutable history of user actions, visible with `audit_log.view`.
+- Privacy: an itemised notice and recorded consent at sign-up, per-purpose consent in Settings, and a log of people's requests about their data. See [auth](docs/architecture/auth.md#data-rights).
 - Settings: profile, account, notifications and bank accounts for everyone; organisation settings (programmes, projects, cost centres shown to volunteers as City), roles, integrations, API tokens and maintenance by permission.
 
 ## Getting started
