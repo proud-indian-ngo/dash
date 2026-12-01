@@ -112,14 +112,6 @@ function LogIdentitySync() {
         });
       });
     return () => {
-      // Consent covers the signed-in dashboard only. Leaving it without a
-      // reload, as an expired session or the consent page does, stops
-      // analytics and drops the identity until the next sign-in.
-      loadPostHogAfterLoad()
-        .then(({ setAnalyticsConsent }) => setAnalyticsConsent(false))
-        .catch(() => {
-          // Non-critical
-        });
       loadClientLogger()
         .then(({ clearLogIdentity }) => clearLogIdentity())
         .catch((error) => {
@@ -132,6 +124,21 @@ function LogIdentitySync() {
         });
     };
   }, [analyticsConsent, user.id, user.role]);
+
+  // Consent covers the signed-in dashboard only. Leaving it without a reload,
+  // as an expired session or the consent page does, stops analytics and drops
+  // the identity until the next sign-in. Only on leaving: a consent change
+  // re-runs the effect above, which sets the new answer itself.
+  useEffect(
+    () => () => {
+      loadPostHogAfterLoad()
+        .then(({ setAnalyticsConsent }) => setAnalyticsConsent(false))
+        .catch(() => {
+          // Non-critical
+        });
+    },
+    []
+  );
 
   return null;
 }
