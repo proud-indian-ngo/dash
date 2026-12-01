@@ -15,7 +15,7 @@ export function TelemetryPageviews() {
     }
     loadPostHogAfterLoad()
       .then(({ capturePageview, routeIdToTemplate }) =>
-        capturePageview(routeIdToTemplate(routeId))
+        capturePageview(routeIdToTemplate(routeId), pathname)
       )
       .catch(() => {
         // Non-critical

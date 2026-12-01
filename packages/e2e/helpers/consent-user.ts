@@ -8,6 +8,7 @@ import {
   kalakritiEdition,
   kalakritiEditionMembership,
 } from "@pi-dash/db/schema/kalakriti";
+import { consentRecord } from "@pi-dash/db/schema/private/consent";
 import { dataRightsRequest } from "@pi-dash/db/schema/private/data-rights";
 import { team, teamMember } from "@pi-dash/db/schema/team";
 import { teamEvent, teamEventMember } from "@pi-dash/db/schema/team-event";
@@ -28,12 +29,19 @@ import { uuidv7 } from "uuidv7";
  * - `erase`: agreed to everything, with a bank account, a past event they
  *   attended and voted on, an upcoming one, and a Kalakriti volunteer place,
  *   ready to delete their own account.
+ * - `old-analytics`: agreed to everything on the first notice, before the
+ *   analytics wording changed.
  */
 const VOLUNTEERS = {
   erase: {
     email: "e2e-consent-erase@pi-dash.test",
     phone: "+919876500222",
     team: "E2E Consent Erase Team",
+  },
+  "old-analytics": {
+    email: "e2e-consent-old-analytics@pi-dash.test",
+    phone: "+919876500225",
+    team: "E2E Consent Analytics Team",
   },
   "expired-ban": {
     email: "e2e-consent-expired-ban@pi-dash.test",
@@ -254,6 +262,28 @@ async function setup(variant: Variant) {
         });
       }
     }
+  }
+  if (variant === "old-analytics") {
+    // The first notice's version, before analytics named clicks and scrolls.
+    await db.insert(consentRecord).values(
+      (
+        [
+          "account",
+          "age_18_plus",
+          "analytics",
+          "photos",
+          "whatsapp_groups",
+        ] as const
+      ).map((purpose) => ({
+        channel: "sign_up" as const,
+        granted: true,
+        id: uuidv7(),
+        noticeVersion: "2026-12-01",
+        purpose,
+        recordedAt: now,
+        userId,
+      }))
+    );
   }
   if (variant === "expired-ban") {
     await recordConsents({

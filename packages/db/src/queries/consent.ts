@@ -3,6 +3,7 @@ import {
   type ConsentChannel,
   type ConsentPurpose,
   type ConsentState,
+  isCurrentAnswer,
 } from "@pi-dash/shared/consent";
 import { and, desc, eq, inArray } from "drizzle-orm";
 import { uuidv7 } from "uuidv7";
@@ -12,7 +13,10 @@ import { consentRecord } from "../schema/private/consent";
 
 type Executor = Pick<typeof db, "insert" | "select">;
 
-/** Each purpose's latest answer. */
+/**
+ * Each purpose's latest answer, left out when it was given to wording that
+ * has since changed, so that question is asked again.
+ */
 export async function loadConsentState(
   userId: string,
   executor: Executor = db
@@ -27,11 +31,18 @@ export async function loadConsentState(
     .where(eq(consentRecord.userId, userId))
     .orderBy(desc(consentRecord.recordedAt), desc(consentRecord.id));
   const state: ConsentState = {};
+  const seen = new Set<ConsentPurpose>();
   for (const row of rows) {
-    state[row.purpose] ??= {
-      granted: row.granted,
-      noticeVersion: row.noticeVersion,
-    };
+    if (seen.has(row.purpose)) {
+      continue;
+    }
+    seen.add(row.purpose);
+    if (isCurrentAnswer(row.purpose, row.noticeVersion)) {
+      state[row.purpose] = {
+        granted: row.granted,
+        noticeVersion: row.noticeVersion,
+      };
+    }
   }
   return state;
 }
