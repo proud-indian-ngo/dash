@@ -4,7 +4,7 @@ import { Button } from "@pi-dash/design-system/components/ui/button";
 import { ScrollArea } from "@pi-dash/design-system/components/ui/scroll-area";
 import { useEventCallback } from "@pi-dash/design-system/hooks/use-event-callback";
 import { cn } from "@pi-dash/design-system/lib/utils";
-import { format } from "date-fns";
+import { addYears, format } from "date-fns";
 import type { ReactNode } from "react";
 import { useCallback, useEffect, useRef, useState } from "react";
 
@@ -19,6 +19,7 @@ import { getFieldErrorState, useResolvedForm } from "./form-context";
 
 const HOURS = Array.from({ length: 12 }, (_, i) => i + 1);
 const MINUTES = Array.from({ length: 12 }, (_, i) => i * 5);
+const PICKER_YEARS_AHEAD = 10;
 
 function getAmPm(date: Date): "AM" | "PM" {
   return date.getHours() >= 12 ? "PM" : "AM";
@@ -204,6 +205,9 @@ function DateTimePicker({
           captionLayout="dropdown"
           defaultMonth={value}
           disabled={disabledDates.length > 0 ? disabledDates : undefined}
+          // The dropdown otherwise stops at the end of this year, which in
+          // December leaves no way to pick a date in January.
+          endMonth={maxDate ?? addYears(new Date(), PICKER_YEARS_AHEAD)}
           mode="single"
           month={month}
           onMonthChange={setMonth}
