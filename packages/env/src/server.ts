@@ -84,7 +84,12 @@ export const env = createEnv({
       .max(3600)
       .default(120),
     POSTHOG_API_KEY: z.string().min(1).optional(),
+    /** PostHog app host for the private API, not the ingestion host. */
+    POSTHOG_APP_HOST: z.url().default("https://us.posthog.com"),
     POSTHOG_HOST: z.url().default("https://us.i.posthog.com"),
+    /** Personal API key with `person:write`; with POSTHOG_PROJECT_ID it lets account erasure delete the PostHog person. */
+    POSTHOG_PERSONAL_API_KEY: z.string().min(1).optional(),
+    POSTHOG_PROJECT_ID: z.string().regex(/^\d+$/).optional(),
     /**
      * Razorpay key id (rzp_live_… or rzp_test_…). With RAZORPAY_WEBHOOK_SECRET
      * it turns on Payment Page ingestion; its prefix decides live or test mode.

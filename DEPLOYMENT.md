@@ -125,6 +125,7 @@ All optional; ingestion is on only when both `RAZORPAY_KEY_ID` and `RAZORPAY_WEB
 | `APP_RELEASE` | No | Commit SHA on logs and errors. The Docker build reads it from `.git` (also as `VITE_APP_RELEASE`); empty when `.git` is absent |
 | `OTEL_EXPORTER_OTLP_ENDPOINT` | No | OTLP logs endpoint, used only when `POSTHOG_API_KEY` is unset |
 | `POSTHOG_API_KEY`, `POSTHOG_HOST` | No | Server key; exports logs to PostHog over OTLP, taking precedence over `OTEL_EXPORTER_OTLP_ENDPOINT`, and sends server errors to Error Tracking |
+| `POSTHOG_PERSONAL_API_KEY`, `POSTHOG_PROJECT_ID`, `POSTHOG_APP_HOST` | No | Account erasure deletes the PostHog person and events ([PostHog](docs/architecture/observability.md#posthog)); unset skips it. Key: a personal API key with `person:write`, scoped to the project, `386098`. Host defaults to `https://us.posthog.com` |
 | `OTEL_SERVICE_NAME` | No | Service name on server logs |
 | `VITE_POSTHOG_KEY`, `VITE_POSTHOG_HOST` | No | Browser pageviews and exception capture; unset disables them. Turn on **Discard client IP data** in the PostHog project |
 | `POSTHOG_CLI_API_KEY`, `POSTHOG_CLI_PROJECT_ID` | No | Build only: [source map](docs/architecture/observability.md#posthog) upload. Key: a personal API key with `error_tracking:write`, passed as the BuildKit secret `posthog_cli_api_key`; the project is `386098`. Secrets are outside BuildKit's cache key, so a new key or failed upload takes effect on the next new commit; redeploying a built commit shows the step `CACHED` |

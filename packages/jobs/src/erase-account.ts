@@ -17,7 +17,7 @@ import { enqueue } from "./enqueue";
 /**
  * Erases an account (see `eraseAccount`), then, best-effort, takes the
  * person out of their WhatsApp groups, deletes their uploaded avatar and
- * emails the old address. Returns false when the account doesn't exist.
+ * PostHog person, and emails the old address. Returns false when the account doesn't exist.
  */
 export async function eraseAccountAndFollowUp(
   userId: string,
@@ -68,6 +68,7 @@ export async function eraseAccountAndFollowUp(
   // Best-effort and awaited: the account is already erased, so a failure is
   // logged, not thrown.
   try {
+    await enqueue("posthog-delete-person", { userId });
     if (person.phone && groupJids.length > 0) {
       await enqueue("whatsapp-remove-from-all-groups", {
         groupJids,

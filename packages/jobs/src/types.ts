@@ -692,6 +692,10 @@ export interface DeleteR2ObjectPayload {
   r2Key: string;
 }
 
+export interface PostHogDeletePersonPayload {
+  userId: string;
+}
+
 export interface CleanupR2OrphansPayload {
   dryRun?: boolean;
 }
@@ -860,6 +864,7 @@ export interface JobPayloads {
   "notify-vpt-cascade-rejected": NotifyVptCascadeRejectedPayload;
   "notify-vpt-rejected": NotifyVptRejectedPayload;
   "notify-vpt-submitted": NotifyVptSubmittedPayload;
+  "posthog-delete-person": PostHogDeletePersonPayload;
   "process-event-reminders": ProcessEventRemindersPayload;
   "razorpay-reconcile": RazorpayReconcilePayload;
   "razorpay-sync-payment": RazorpaySyncPaymentPayload;

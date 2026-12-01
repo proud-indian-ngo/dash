@@ -113,6 +113,7 @@ import {
   handleNotifyVptRejected,
   handleNotifyVptSubmitted,
 } from "./notify-vendor-payment-transaction";
+import { handlePostHogDeletePerson } from "./posthog-delete-person";
 import { handleProcessEventReminders } from "./process-event-reminders";
 import { handleProcessPostEventReminders } from "./process-post-event-reminders";
 import { handleRemindFeedbackDeadline } from "./remind-feedback-deadline";
@@ -234,6 +235,14 @@ const QUEUE_OVERRIDES: Partial<
     heartbeatSeconds: 60,
     policy: "singleton",
     retryLimit: 0,
+  },
+  // Erasure's PostHog deletion must survive an outage: 1 minute doubling
+  // to 1 hour, then the dead-letter queue. A repeat deletes nothing more.
+  "posthog-delete-person": {
+    retryBackoff: true,
+    retryDelay: 60,
+    retryDelayMax: 60 * 60,
+    retryLimit: 8,
   },
   "razorpay-sync-payment": { policy: "stately" },
   // Keyed by refund ID. A refund whose payment is not imported yet is held
@@ -775,6 +784,11 @@ export async function registerHandlers(boss: PgBoss): Promise<void> {
   await boss.work("immich-delete-album", NOTIFY_POLL, handleImmichDeleteAlbum);
   await boss.work("immich-delete-asset", NOTIFY_POLL, handleImmichDeleteAsset);
   await boss.work("delete-r2-object", NOTIFY_POLL, handleDeleteR2Object);
+  await boss.work(
+    "posthog-delete-person",
+    NOTIFY_POLL,
+    handlePostHogDeletePerson
+  );
   await boss.work(
     "generate-cash-voucher",
     NOTIFY_POLL,
