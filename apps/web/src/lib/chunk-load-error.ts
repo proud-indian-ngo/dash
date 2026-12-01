@@ -1,14 +1,19 @@
 import { log } from "evlog";
 
 // A deploy replaces hashed chunks, so a tab opened on the previous build can
-// request files that no longer exist. A failed module import is remembered
-// for the page's lifetime, so only a full reload recovers.
+// request files that no longer exist. A chunk can also arrive empty or cut off
+// (cached that way, or stubbed by a content blocker), so its importer finds no
+// export: one build never mismatches its own exports. A failed module import
+// is remembered for the page's lifetime, so only a full reload recovers.
 
 export const CHUNK_ERROR_PATTERNS = [
   "Failed to fetch dynamically imported module", // Chromium
   "error loading dynamically imported module", // Firefox
   "Importing a module script failed", // Safari
   "Unable to preload CSS", // Vite preload helper
+  "does not provide an export named", // Chromium, missing export
+  "import not found", // Firefox, missing export
+  "Importing binding name", // Safari, missing export
 ];
 
 const RELOADED_KEY = "pi-dash:chunk-reloaded";
