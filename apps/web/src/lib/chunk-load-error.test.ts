@@ -33,6 +33,9 @@ describe("isChunkLoadError", () => {
     "error loading dynamically imported module: https://x/assets/_app-a.js",
     "Importing a module script failed.",
     "Unable to preload CSS for /assets/index-a.css",
+    "The requested module './stats-a.js' does not provide an export named 'r'",
+    "import not found: r",
+    "Importing binding name 'r' is not found.",
   ])("recognises %s", (message) => {
     expect(isChunkLoadError(new TypeError(message))).toBe(true);
   });
