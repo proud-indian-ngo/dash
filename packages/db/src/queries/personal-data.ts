@@ -1,4 +1,4 @@
-import { desc, eq, sql } from "drizzle-orm";
+import { and, desc, eq, isNull, sql } from "drizzle-orm";
 
 import { db } from "..";
 import {
@@ -212,7 +212,8 @@ export async function loadPersonalData(userId: string) {
         userAgent: session.userAgent,
       })
       .from(session)
-      .where(eq(session.userId, userId))
+      // Sessions an admin opened as them hold the admin's IP and browser.
+      .where(and(eq(session.userId, userId), isNull(session.impersonatedBy)))
       .orderBy(desc(session.createdAt)),
     db
       .select({
