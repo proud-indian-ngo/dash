@@ -239,6 +239,8 @@ Template buttons link to production `APP_URL`, so keep `WHATSAPP_CLOUD_PHONE_NUM
 
 Daily database backups, the nightly R2 backup, what they leave out, and the restore steps are in [backups.md](docs/backups.md).
 
+Who may hold access, reviews, leavers and incident reporting are in the [security policy](docs/security-policy.md).
+
 ## Troubleshooting
 
 ### Clients stuck loading or not syncing
