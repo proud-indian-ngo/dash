@@ -56,7 +56,6 @@ export const RECORD_AUDIT_AREAS = [
   "circular",
   "complianceItem",
   "complianceTemplate",
-  "data_rights",
   "deedVersion",
   "dsc",
   "governance",

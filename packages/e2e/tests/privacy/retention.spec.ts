@@ -31,10 +31,12 @@ test.describe("Retention (super admin)", () => {
       const after = await fixture<Record<string, unknown>>("state");
       expect(after).toEqual({
         audit: {
-          // Past 13 months, a team edit loses its actor's name; a money
-          // entry, and anything newer, keeps it.
+          // Past 13 months, a team edit or an erasure loses its actor's name;
+          // a money entry, and anything newer, keeps it.
+          "old-data_rights.erase": "Name removed",
           "old-reimbursement.approve": "Retention Actor",
           "old-team.update": "Name removed",
+          "recent-data_rights.erase": "Retention Actor",
           "recent-reimbursement.approve": "Retention Actor",
           "recent-team.update": "Retention Actor",
         },

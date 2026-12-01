@@ -8,8 +8,8 @@ import { uuidv7 } from "uuidv7";
 
 /**
  * Old and recent rows either side of each retention cutoff, tagged so a run
- * finds its own: a session, audit entries on a team and on a reimbursement,
- * and closed data requests.
+ * finds its own: a session, audit entries on a team, a reimbursement and an
+ * erasure, and closed data requests.
  */
 const TAG = "e2e-retention";
 const DAY = 24 * 60 * 60 * 1000;
@@ -46,7 +46,11 @@ async function setup() {
       updatedAt: at,
       userId: volunteer.id,
     });
-    for (const action of ["team.update", "reimbursement.approve"]) {
+    for (const action of [
+      "data_rights.erase",
+      "reimbursement.approve",
+      "team.update",
+    ]) {
       await db.insert(auditLog).values({
         action,
         actorName: "Retention Actor",
