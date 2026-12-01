@@ -14,6 +14,7 @@ import type { JobName, JobPayloads } from "./types";
 export type * from "./types";
 
 export const QUEUE_NAMES: JobName[] = [
+  "apply-retention",
   "cleanup-notifications",
   "cleanup-r2-orphans",
   "cleanup-stale-scheduled-recipients",

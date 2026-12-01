@@ -5,6 +5,7 @@ import type {
   LedgerPostPendingPayload,
   LedgerPostSourcePayload,
 } from "../types";
+import { handleApplyRetention } from "./apply-retention";
 import { handleCleanupNotifications } from "./cleanup-notifications";
 import { handleCleanupR2Orphans } from "./cleanup-r2-orphans";
 import { handleCleanupStaleScheduledRecipients } from "./cleanup-stale-scheduled-recipients";
@@ -586,6 +587,11 @@ export async function registerHandlers(boss: PgBoss): Promise<void> {
   );
 
   // Scheduled reminder/cleanup handlers (cron-triggered)
+  await boss.work(
+    "apply-retention",
+    NOTIFY_POLL,
+    withDefaultOutput(handleApplyRetention)
+  );
   await boss.work(
     "cleanup-notifications",
     NOTIFY_POLL,

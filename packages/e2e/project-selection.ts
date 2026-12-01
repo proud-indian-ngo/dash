@@ -88,6 +88,7 @@ export const roleOnlySpecs = {
     "users/responsive-action-menu.spec.ts",
     "vendors/vendor-payment-programme.spec.ts",
     "privacy/data-requests.spec.ts",
+    "privacy/retention.spec.ts",
   ],
   admin: [
     "roles/admin-flows.spec.ts",
