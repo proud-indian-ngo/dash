@@ -103,9 +103,7 @@ describe("withSafeErrors and Error Tracking", () => {
       Promise.reject(error)
     ).catch((caught: unknown) => caught)) as Error;
     await runWithErrorScope("serverFn", () =>
-      captureThrownError(thrown, { route: "postOpeningBalances" }, () =>
-        Promise.resolve(undefined)
-      )
+      captureThrownError(thrown, { route: "postOpeningBalances" })
     );
     return {
       captured: captureException.mock.calls.length === 1,

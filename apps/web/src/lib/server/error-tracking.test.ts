@@ -274,7 +274,6 @@ describe("createErrorTrackingDrain", () => {
 
     expect(captureException).toHaveBeenCalledTimes(1);
     expect(captureException.mock.calls[0]?.[1]).toEqual({
-      distinctId: "user-1",
       properties: {
         $geoip_disable: true,
         environment: "production",
@@ -296,18 +295,13 @@ describe("captureThrownError", () => {
     );
     return { captureException, drain };
   }
-  const userId = () => Promise.resolve("user-1");
 
-  it("reports a thrown defect with its route, user, environment and release", async () => {
+  it("reports a thrown defect with its route, environment and release, and no user", async () => {
     const { captureException } = setUp();
     const error = new Error("connection reset");
 
     await runWithErrorScope("serverFn", () =>
-      captureThrownError(
-        error,
-        { route: "getTeams", traceId: "trace-1" },
-        userId
-      )
+      captureThrownError(error, { route: "getTeams", traceId: "trace-1" })
     );
 
     expect(captureException).toHaveBeenCalledTimes(1);
@@ -316,7 +310,6 @@ describe("captureThrownError", () => {
       stack: error.stack,
     });
     expect(captureException.mock.calls[0]?.[1]).toEqual({
-      distinctId: "user-1",
       properties: {
         $geoip_disable: true,
         environment: "production",
@@ -330,7 +323,6 @@ describe("captureThrownError", () => {
 
   it("skips expected errors, aborts and thrown non-errors", async () => {
     const { captureException } = setUp();
-    const resolveUser = mock(userId);
 
     for (const thrown of [
       new HttpError(400, "Pick a date in this financial year"),
@@ -341,12 +333,11 @@ describe("captureThrownError", () => {
       new Response(null, { status: 307 }),
     ]) {
       await runWithErrorScope("router", () =>
-        captureThrownError(thrown, { route: "/api/jobs" }, resolveUser)
+        captureThrownError(thrown, { route: "/api/jobs" })
       );
     }
 
     expect(captureException).not.toHaveBeenCalled();
-    expect(resolveUser).not.toHaveBeenCalled();
   });
 
   it("reports an upstream API's 401 thrown by a server function", async () => {
@@ -357,7 +348,7 @@ describe("captureThrownError", () => {
     );
 
     await runWithErrorScope("serverFn", () =>
-      captureThrownError(expired, { route: "sendTestMessage" }, userId)
+      captureThrownError(expired, { route: "sendTestMessage" })
     );
 
     expect(captureException).toHaveBeenCalledTimes(1);
@@ -373,11 +364,7 @@ describe("captureThrownError", () => {
       drain({
         event: wideEvent({ error: serverError, path: "/api/financial-export" }),
       });
-      await captureThrownError(
-        error,
-        { route: "/api/financial-export" },
-        userId
-      );
+      captureThrownError(error, { route: "/api/financial-export" });
     });
 
     expect(captureException).toHaveBeenCalledTimes(1);
@@ -391,8 +378,8 @@ describe("captureThrownError", () => {
     await runWithErrorScope("serverFn", async () => {
       // executeAuditedAction logs the finalize failure, then rethrows the original.
       drain({ event: wideEvent({ error: serverError, path: "audit" }) });
-      await captureThrownError(original, { route: "createTeam" }, userId);
-      await captureThrownError(original, { route: "createTeam" }, userId);
+      captureThrownError(original, { route: "createTeam" });
+      captureThrownError(original, { route: "createTeam" });
     });
 
     expect(captureException).toHaveBeenCalledTimes(2);
@@ -401,26 +388,13 @@ describe("captureThrownError", () => {
     });
   });
 
-  it("sends without a user when the lookup fails", async () => {
-    const { captureException } = setUp();
-
-    await runWithErrorScope("router", () =>
-      captureThrownError(new Error("timeout"), { route: "/api/jobs" }, () =>
-        Promise.reject(new Error("pool exhausted"))
-      )
-    );
-
-    expect(captureException).toHaveBeenCalledTimes(1);
-    expect(captureException.mock.calls[0]?.[1]?.distinctId).toBeUndefined();
-  });
-
   it("reports each request's thrown error once", async () => {
     const { captureException } = setUp();
     const error = new Error("timeout");
     const request = () =>
       runWithErrorScope("serverFn", async () => {
-        await captureThrownError(error, { route: "getTeams" }, userId);
-        await captureThrownError(error, { route: "getTeams" }, userId);
+        captureThrownError(error, { route: "getTeams" });
+        captureThrownError(error, { route: "getTeams" });
       });
 
     await Promise.all([request(), request()]);

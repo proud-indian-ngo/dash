@@ -1,4 +1,3 @@
-import { auth } from "@pi-dash/auth";
 import { refusalStatus } from "@pi-dash/observability";
 import { getCurrentTraceId } from "@pi-dash/observability/trace-store";
 import {
@@ -6,7 +5,7 @@ import {
   createMiddleware,
   createStart,
 } from "@tanstack/react-start";
-import { getRequest, setResponseStatus } from "@tanstack/react-start/server";
+import { setResponseStatus } from "@tanstack/react-start/server";
 import { log } from "evlog";
 
 import {
@@ -17,11 +16,6 @@ import {
   validationRefusal,
 } from "@/lib/server/error-tracking";
 
-async function sessionUserId(request: Request): Promise<string | undefined> {
-  const session = await auth.api.getSession({ headers: request.headers });
-  return session?.user.id;
-}
-
 // Start's default when no start instance exists; defining one replaces it.
 const csrf = createCsrfMiddleware({
   filter: (ctx) => ctx.handlerType === "serverFn",
@@ -29,17 +23,15 @@ const csrf = createCsrfMiddleware({
 
 /** Reports what API routes and page requests throw; Start still answers. */
 const reportRequestErrors = createMiddleware().server(
-  ({ handlerType, next, pathname, request }) =>
+  ({ handlerType, next, pathname }) =>
     runWithErrorScope(handlerType, async () => {
       try {
         return await next();
       } catch (error) {
-        // Not awaited: the user lookup must not delay the error response.
-        captureThrownError(
-          error,
-          { route: routeTemplate(pathname), traceId: getCurrentTraceId() },
-          () => sessionUserId(request)
-        );
+        captureThrownError(error, {
+          route: routeTemplate(pathname),
+          traceId: getCurrentTraceId(),
+        });
         throw error;
       }
     })
@@ -74,12 +66,10 @@ const reportFunctionErrors = createMiddleware({ type: "function" }).server(
       if (status !== undefined && status < 500 && isServerFnRequest()) {
         setResponseStatus(status);
       }
-      const request = getRequest();
-      captureThrownError(
-        error,
-        { route: serverFnMeta.name, traceId: getCurrentTraceId() },
-        () => sessionUserId(request)
-      );
+      captureThrownError(error, {
+        route: serverFnMeta.name,
+        traceId: getCurrentTraceId(),
+      });
       throw error;
     }
   }
