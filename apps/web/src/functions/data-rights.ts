@@ -33,7 +33,11 @@ export const logDataRightsRequestFn = createServerFn({ method: "POST" })
       channel: z.enum(dataRightsChannelValues),
       details: z.string().trim().max(DATA_RIGHTS_TEXT_MAX),
       kind: z.enum(dataRightsKindValues),
-      receivedAt: z.coerce.date().max(new Date(Date.now() + 86_400_000)),
+      receivedAt: z.coerce
+        .date()
+        .refine((date) => date.getTime() <= Date.now() + 86_400_000, {
+          message: "The day it came in can't be in the future",
+        }),
       requesterContact: z.string().trim().min(1).max(200),
       requesterName: z.string().trim().min(1).max(200),
     })
