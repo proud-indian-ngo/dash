@@ -1,10 +1,11 @@
 import { getEmailSuppression } from "@pi-dash/db/queries/email-suppression";
 import { renderNotificationEmail } from "@pi-dash/email";
+import { sendEmail } from "@pi-dash/email/mailer";
 import { env } from "@pi-dash/env/server";
 import { DATA_PROTECTION_CONTACT } from "@pi-dash/shared/consent";
 import { whatsappTemplate } from "@pi-dash/whatsapp/template-message";
 
-import { sendNotificationEmail } from "../email";
+import { buildNotificationEmail, sendNotificationEmail } from "../email";
 import { sendMessage } from "../send-message";
 import { TOPICS } from "../topics";
 
@@ -264,7 +265,8 @@ export async function prepareUserDeletedEmail({
 
 /**
  * Warns someone their account will be deleted for inactivity. Sent whatever
- * their notification choices, since it's about the account itself.
+ * their notification choices, since it's about the account itself. False
+ * when their address is suppressed, so the warning can't reach them.
  */
 export async function sendInactivityWarningEmail({
   deleteOn,
@@ -272,9 +274,9 @@ export async function sendInactivityWarningEmail({
 }: {
   deleteOn: string;
   toEmail: string;
-}): Promise<void> {
+}): Promise<boolean> {
   if (await getEmailSuppression(toEmail)) {
-    return;
+    return false;
   }
   const emailHtml = await renderNotificationEmail({
     ctaLabel: "Sign in to keep it",
@@ -285,11 +287,16 @@ export async function sendInactivityWarningEmail({
       `Signing in once keeps it. ${KEPT_RECORDS}`,
     ],
   });
-  await sendNotificationEmail({
-    emailHtml,
-    title: "Your Proud Indian account will be deleted",
-    toEmail,
-  });
+  // Throws when Resend rejects it; skipped only where email isn't set up,
+  // which production doesn't allow.
+  await sendEmail(
+    buildNotificationEmail({
+      emailHtml,
+      title: "Your Proud Indian account will be deleted",
+      toEmail,
+    })
+  );
+  return true;
 }
 
 export async function sendUserDeletedEmail({

@@ -42,7 +42,7 @@ export async function findInactiveAccounts(): Promise<InactiveAccount[]> {
     select u.id, u.email, a.inactivity_warned_at as warned_at,
       greatest(
         a.last_sign_in_at,
-        (select max(s.created_at) from "session" s where s.user_id = u.id),
+        (select max(s.updated_at) from "session" s where s.user_id = u.id),
         u.created_at
       ) as last_active_at
     from "user" u
@@ -51,7 +51,7 @@ export async function findInactiveAccounts(): Promise<InactiveAccount[]> {
       and u.role not in ${excludedRoles}
       and greatest(
         a.last_sign_in_at,
-        (select max(s.created_at) from "session" s where s.user_id = u.id),
+        (select max(s.updated_at) from "session" s where s.user_id = u.id),
         u.created_at
       ) < now() - make_interval(years => ${INACTIVE_ACCOUNT_YEARS})
   `);

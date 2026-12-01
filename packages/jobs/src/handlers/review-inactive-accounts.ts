@@ -36,16 +36,32 @@ export async function handleReviewInactiveAccounts(
   });
   const now = Date.now();
   let warned = 0;
+  let unreachable = 0;
+  const failedUserIds: string[] = [];
+  let lastError: unknown;
   let erased = 0;
   let kept = 0;
   for (const account of await findInactiveAccounts()) {
     // A warning from an earlier spell of inactivity doesn't count.
     const { warnedAt } = account;
     if (!warnedAt || warnedAt <= account.lastActiveAt) {
-      await sendInactivityWarningEmail({
-        deleteOn: formatDay(new Date(now + INACTIVITY_WARNING_DAYS * DAY)),
-        toEmail: account.email,
-      });
+      // The 30 days start only once the warning has gone out. Someone it
+      // can't reach is never erased by this job.
+      let sent: boolean;
+      try {
+        sent = await sendInactivityWarningEmail({
+          deleteOn: formatDay(new Date(now + INACTIVITY_WARNING_DAYS * DAY)),
+          toEmail: account.email,
+        });
+      } catch (error) {
+        failedUserIds.push(account.id);
+        lastError = error;
+        continue;
+      }
+      if (!sent) {
+        unreachable += 1;
+        continue;
+      }
       await markInactivityWarned(account.id);
       warned += 1;
       continue;
@@ -61,6 +77,16 @@ export async function handleReviewInactiveAccounts(
       erased += 1;
     }
   }
-  log.set({ erased, event: "inactive_accounts_reviewed", kept, warned });
+  log.set({
+    erased,
+    event: "inactive_accounts_reviewed",
+    failedUserIds,
+    kept,
+    unreachable,
+    warned,
+  });
+  if (lastError) {
+    log.error(lastError instanceof Error ? lastError : String(lastError));
+  }
   log.emit();
 }
