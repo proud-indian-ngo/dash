@@ -73,7 +73,7 @@ export const DATA_RECIPIENTS = [
   },
   {
     name: "PostHog, in the US",
-    what: "The pages you visit, only if you agreed to share usage statistics.",
+    what: "The pages you visit, and where you click and scroll on them, only if you agreed to share usage statistics.",
   },
 ] as const;
 

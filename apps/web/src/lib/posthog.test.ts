@@ -137,6 +137,34 @@ describe("scrubEvent", () => {
       },
     ]);
   });
+
+  it("keys heatmap data by route template and drops pages it can't place", () => {
+    const scrubbed = scrubEvent(
+      {
+        event: "$$heatmap",
+        properties: {
+          $heatmap_data: {
+            "https://dash.test/somewhere-else": [{ x: 5, y: 6 }],
+            "https://dash.test/teams/42?tab=x": [{ x: 1, y: 2 }],
+            "https://dash.test/teams/7": [{ x: 3, y: 4 }],
+          },
+        },
+        uuid: "3",
+      },
+      "/teams/$id",
+      new Map([
+        ["/teams/42", "/teams/$id"],
+        ["/teams/7", "/teams/$id"],
+      ])
+    );
+
+    expect(scrubbed.properties.$heatmap_data).toEqual({
+      "/teams/$id": [
+        { x: 1, y: 2 },
+        { x: 3, y: 4 },
+      ],
+    });
+  });
 });
 
 /**

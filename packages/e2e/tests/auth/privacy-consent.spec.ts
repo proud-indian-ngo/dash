@@ -13,11 +13,12 @@ const helperPath = path.resolve(
 
 /**
  * `prompt`: no consent on file; `expired-ban`: agreed, ban already expired;
- * `photos`: agreed but never asked about photos, on an event.
+ * `photos`: agreed but never asked about photos, on an event;
+ * `old-analytics`: agreed to everything before the analytics wording changed.
  */
 async function fixture<T>(
   action: "banned" | "cleanup" | "consents" | "setup",
-  volunteer: "expired-ban" | "photos" | "prompt"
+  volunteer: "expired-ban" | "old-analytics" | "photos" | "prompt"
 ) {
   const { stdout } = await execFileAsync(
     "bun",
@@ -151,6 +152,66 @@ test("a volunteer with no consent on file answers the notice, then changes a cho
     });
   } finally {
     await fixture("cleanup", "prompt");
+  }
+});
+
+test("a volunteer who agreed to the old analytics wording is asked again, and only about analytics", async ({
+  page,
+}, testInfo) => {
+  const { email, password } = await fixture<Volunteer>(
+    "setup",
+    "old-analytics"
+  );
+  try {
+    // The older analytics answer no longer counts; the others still do.
+    const before = await fixture("consents", "old-analytics");
+    expect(before).toEqual({
+      account: answer(true),
+      age_18_plus: answer(true),
+      photos: answer(true),
+      whatsapp_groups: answer(true),
+    });
+
+    const signIn = await page.request.post("/api/auth/sign-in/email", {
+      data: { email, password },
+      headers: { "x-forwarded-for": "192.0.2.225" },
+    });
+    expect(signIn.ok()).toBe(true);
+
+    // No trip through the notice: only the analytics question returns.
+    await page.goto("/teams");
+    await expect(page).toHaveURL(/\/teams$/);
+    const question = page.getByRole("complementary", {
+      name: "Usage statistics",
+    });
+    await expect(question).toBeVisible();
+
+    await page.goto("/settings/privacy");
+    await expect(
+      question.getByText(/where you click and scroll on them/)
+    ).toBeVisible();
+    await expect(
+      page.getByRole("switch", { name: "Help improve the dashboard" })
+    ).not.toBeChecked();
+
+    await question.getByRole("button", { name: "Share usage" }).click();
+    await expect(question).toBeHidden();
+    await page.reload();
+    await expect(
+      page.getByRole("switch", { name: "Help improve the dashboard" })
+    ).toBeChecked();
+    const after = await fixture<Record<string, { noticeVersion: string }>>(
+      "consents",
+      "old-analytics"
+    );
+    expect(after).toMatchObject({ analytics: answer(true) });
+    expect(after.analytics?.noticeVersion).not.toBe("2026-12-01");
+    await testInfo.attach("consents.json", {
+      body: JSON.stringify({ after, before }, null, 2),
+      contentType: "application/json",
+    });
+  } finally {
+    await fixture("cleanup", "old-analytics");
   }
 });
 

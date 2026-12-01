@@ -9,6 +9,8 @@ let initialized = false;
 let consented = false;
 let identifiedUserId: string | undefined;
 let currentRouteTemplate: string | undefined;
+// Heatmap data arrives keyed by raw URL; each pathname's template replaces it.
+const routeTemplatesByPath = new Map<string, string>();
 // An error the boundaries already reported must not be reported again on re-render.
 const capturedErrors = new WeakSet<Error>();
 
@@ -67,10 +69,34 @@ function scrubExceptionList(list: unknown) {
   });
 }
 
+/**
+ * Re-keys heatmap points from the raw URL to its route template. Points from
+ * a page whose template isn't known are dropped.
+ */
+function scrubHeatmapData(
+  data: unknown,
+  templatesByPath: ReadonlyMap<string, string>
+): Record<string, unknown[]> {
+  const scrubbed: Record<string, unknown[]> = {};
+  if (!data || typeof data !== "object") {
+    return scrubbed;
+  }
+  for (const [url, points] of Object.entries(data)) {
+    const template = URL.canParse(url)
+      ? templatesByPath.get(new URL(url).pathname)
+      : undefined;
+    if (template && Array.isArray(points)) {
+      scrubbed[template] = [...(scrubbed[template] ?? []), ...points];
+    }
+  }
+  return scrubbed;
+}
+
 /** Drops IP, raw URL and referrer properties; the route template stands in for the URL. */
 export function scrubEvent(
   event: CaptureResult,
-  routeTemplate: string | undefined
+  routeTemplate: string | undefined,
+  templatesByPath: ReadonlyMap<string, string> = new Map()
 ): CaptureResult {
   const properties = scrubProperties(event.properties) ?? {};
   properties.$geoip_disable = true;
@@ -84,6 +110,12 @@ export function scrubEvent(
   }
   if (properties.$exception_list) {
     properties.$exception_list = scrubExceptionList(properties.$exception_list);
+  }
+  if (properties.$heatmap_data) {
+    properties.$heatmap_data = scrubHeatmapData(
+      properties.$heatmap_data,
+      templatesByPath
+    );
   }
   return {
     ...event,
@@ -102,7 +134,7 @@ function beforeSend(event: CaptureResult | null): CaptureResult | null {
   if (IGNORED_LOG_PATTERNS.some((p) => payload.includes(p))) {
     return null;
   }
-  return scrubEvent(event, currentRouteTemplate);
+  return scrubEvent(event, currentRouteTemplate, routeTemplatesByPath);
 }
 
 /** Follows the signed-in person's analytics consent. */
@@ -151,10 +183,14 @@ export function initPostHog(): void {
       capture_unhandled_errors: true,
       capture_unhandled_rejections: true,
     },
+    capture_dead_clicks: false,
     capture_pageleave: false,
     capture_pageview: false,
+    // Session replay would show other people's details on screen.
     disable_session_recording: true,
     disable_surveys: true,
+    // Where people click and scroll, which the analytics consent covers.
+    enable_heatmaps: true,
     persistence: "localStorage+cookie",
     save_campaign_params: false,
     save_referrer: false,
@@ -169,8 +205,14 @@ export function routeIdToTemplate(routeId: string): string {
   return `/${segments.join("/")}`;
 }
 
-export function capturePageview(routeTemplate: string): void {
+export function capturePageview(
+  routeTemplate: string,
+  pathname?: string
+): void {
   currentRouteTemplate = routeTemplate;
+  if (pathname) {
+    routeTemplatesByPath.set(pathname, routeTemplate);
+  }
   initPostHog();
   if (!(initialized && consented)) {
     return;

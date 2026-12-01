@@ -4,10 +4,11 @@ import { MIN_VOLUNTEER_AGE } from "./volunteer-age";
 
 /**
  * Volunteer notice and consent under the DPDP Act (sections 5 and 6, Rule 3).
- * Changing what the notice says means bumping the version: everyone is asked
- * to agree again, and each record names the version that person saw.
+ * Changing what the notice says means bumping the version, and each record
+ * names the version that person saw. Set the changed purposes' entries in
+ * PURPOSE_NOTICE_VERSIONS to the new version: only those are asked again.
  */
-export const CONSENT_NOTICE_VERSION = "2026-12-01";
+export const CONSENT_NOTICE_VERSION = "2026-12-02";
 
 export const PRIVACY_POLICY_URL = "https://proudindian.ngo/privacy/";
 
@@ -26,6 +27,23 @@ export const consentPurposeValues = [
   "photos",
 ] as const;
 export type ConsentPurpose = (typeof consentPurposeValues)[number];
+
+/** The notice version in which each purpose's wording last changed. */
+export const PURPOSE_NOTICE_VERSIONS: Record<ConsentPurpose, string> = {
+  account: "2026-12-01",
+  age_18_plus: "2026-12-01",
+  analytics: "2026-12-02",
+  photos: "2026-12-01",
+  whatsapp_groups: "2026-12-01",
+};
+
+/** Whether an answer was given to the purpose's current wording. Versions are dates, so they compare as strings. */
+export function isCurrentAnswer(
+  purpose: ConsentPurpose,
+  noticeVersion: string
+): boolean {
+  return noticeVersion >= PURPOSE_NOTICE_VERSIONS[purpose];
+}
 
 /** The account and the 18+ declaration are required; these can be refused. */
 export const optionalConsentPurposes = [
@@ -48,7 +66,7 @@ export const OPTIONAL_CONSENT_LABELS: Record<
 > = {
   analytics: {
     description:
-      "Share the pages you visit with our analytics provider, PostHog, in the US, so we can improve the dashboard.",
+      "Share the pages you visit, and where you click and scroll on them, with our analytics provider, PostHog, in the US, so we can improve the dashboard.",
     label: "Help improve the dashboard",
   },
   photos: {
@@ -69,17 +87,17 @@ export const OPTIONAL_CONSENT_LABELS: Record<
  */
 export const AGREEMENT_STATEMENT = `By agreeing, you confirm you're ${MIN_VOLUNTEER_AGE} or older and agree to Proud Indian using your details to run your volunteer account, as described above.`;
 
-/** A person's latest answer for each purpose; a missing purpose was never asked. */
+/**
+ * A person's latest answer for each purpose. A missing purpose was never
+ * asked, or was answered against wording that has since changed.
+ */
 export type ConsentState = Partial<
   Record<ConsentPurpose, { granted: boolean; noticeVersion: string }>
 >;
 
 /** Whether the person still has to agree to the notice in force. */
 export function needsConsent(state: ConsentState): boolean {
-  const account = state.account;
-  return !(
-    account?.granted && account.noticeVersion === CONSENT_NOTICE_VERSION
-  );
+  return !state.account?.granted;
 }
 
 /**
