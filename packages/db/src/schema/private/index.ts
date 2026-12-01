@@ -6,6 +6,7 @@
 export * from "./donation-filings";
 export * from "./email-batch-recipients";
 export * from "./email-message";
+export * from "./account-activity";
 export * from "./consent";
 export * from "./data-rights";
 export * from "./nominee";
