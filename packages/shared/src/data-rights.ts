@@ -47,3 +47,30 @@ export const DATA_RIGHTS_STATUS_LABELS: Record<DataRightsStatus, string> = {
 export const DATA_RIGHTS_TARGET_DAYS = 30;
 
 export const DATA_RIGHTS_TEXT_MAX = 2000;
+
+/**
+ * Who else handles volunteers' data on our behalf, for access requests
+ * (s.11(1)(b)). Keep it in step with the privacy policy's list.
+ */
+export const DATA_RECIPIENTS = [
+  {
+    name: "Our server host in Germany",
+    what: "Everything in the dashboard: it runs the database and the app.",
+  },
+  {
+    name: "Cloudflare R2",
+    what: "Files you upload, such as receipts, photos and your profile picture.",
+  },
+  {
+    name: "Resend",
+    what: "Your email address and the emails we send you.",
+  },
+  {
+    name: "Meta (WhatsApp)",
+    what: "Your phone number and the messages we send you, and the groups you agreed to join.",
+  },
+  {
+    name: "PostHog, in the US",
+    what: "The pages you visit, only if you agreed to share usage statistics.",
+  },
+] as const;

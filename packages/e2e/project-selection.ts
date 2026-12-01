@@ -113,6 +113,7 @@ export const roleOnlySpecs = {
     "reimbursements/payee-signature.spec.ts",
     "reimbursements/reimbursement-create.spec.ts",
     "reimbursements/bank-account-selection.spec.ts",
+    "privacy/download-my-data.spec.ts",
   ],
   unoriented_volunteer: [
     "roles/unoriented-volunteer-flows.spec.ts",
