@@ -1,6 +1,7 @@
 import { env } from "@pi-dash/env/server";
 import { createRequestLogger } from "evlog";
 
+import { createRepeatFilter, toBossError } from "./boss-error";
 import {
   getBossInstance,
   getReadyPromise,
@@ -35,12 +36,20 @@ export async function startWorker(): Promise<void> {
       supervise: true,
     });
 
-    boss.on("error", (error: Error) => {
+    // Repeats within a minute log as warnings, which Error Tracking skips.
+    const isFirstReport = createRepeatFilter(60_000);
+    boss.on("error", (value: unknown) => {
+      const { error, queue, worker } = toBossError(value);
       const errLog = createRequestLogger({
         method: "SYSTEM",
         path: "jobs/error",
       });
-      errLog.error(error instanceof Error ? error : String(error));
+      errLog.set({ queue, worker });
+      if (isFirstReport(error.message)) {
+        errLog.error(error);
+      } else {
+        errLog.warn(`Repeated pg-boss error: ${error.message}`);
+      }
       errLog.emit();
     });
 

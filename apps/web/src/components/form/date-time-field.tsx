@@ -19,6 +19,8 @@ import { getFieldErrorState, useResolvedForm } from "./form-context";
 
 const HOURS = Array.from({ length: 12 }, (_, i) => i + 1);
 const MINUTES = Array.from({ length: 12 }, (_, i) => i * 5);
+// The dropdown caption otherwise ends at December of this year.
+const END_MONTH = new Date(new Date().getFullYear() + 10, 11, 1);
 
 function getAmPm(date: Date): "AM" | "PM" {
   return date.getHours() >= 12 ? "PM" : "AM";
@@ -204,6 +206,7 @@ function DateTimePicker({
           captionLayout="dropdown"
           defaultMonth={value}
           disabled={disabledDates.length > 0 ? disabledDates : undefined}
+          endMonth={END_MONTH}
           mode="single"
           month={month}
           onMonthChange={setMonth}
