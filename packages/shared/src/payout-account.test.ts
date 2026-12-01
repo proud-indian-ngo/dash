@@ -3,6 +3,7 @@ import { describe, expect, it } from "vitest";
 import {
   findDuplicatePayout,
   isValidUpiHandle,
+  maskUpiId,
   normalizePayoutAccount,
   normalizeUpiHandle,
   payoutAccountDetail,
@@ -157,28 +158,40 @@ describe("findDuplicatePayout", () => {
   });
 });
 
+describe("maskUpiId", () => {
+  it("keeps the provider and at most two letters of the handle", () => {
+    expect(maskUpiId("priya@okhdfc")).toBe("pr•••@okhdfc");
+    expect(maskUpiId("abc@ybl")).toBe("a•••@ybl");
+    expect(maskUpiId("ab@ybl")).toBe("•••@ybl");
+  });
+
+  it("keeps the last four digits of a mobile number", () => {
+    expect(maskUpiId("9876543210")).toBe("••••••3210");
+  });
+});
+
 describe("payoutAccountDetail", () => {
-  it("masks the bank account and shows UPI in full", () => {
+  it("shows the bank account and UPI masked", () => {
     expect(
       payoutAccountDetail({
-        accountNumber: "1234567890",
+        accountNumberLast4: "7890",
         ifscCode: "SBIN0001234",
-        upiId: null,
+        upiIdMasked: null,
       })
-    ).toBe("••••7890 · SBIN0001234");
+    ).toBe("•••• 7890 · SBIN0001234");
     expect(
       payoutAccountDetail({
-        accountNumber: null,
+        accountNumberLast4: null,
         ifscCode: null,
-        upiId: "priya@okhdfc",
+        upiIdMasked: "pr•••@okhdfc",
       })
-    ).toBe("UPI priya@okhdfc");
+    ).toBe("UPI pr•••@okhdfc");
     expect(
       payoutAccountDetail({
-        accountNumber: "1234567890",
+        accountNumberLast4: "7890",
         ifscCode: "SBIN0001234",
-        upiId: "priya@okhdfc",
+        upiIdMasked: "pr•••@okhdfc",
       })
-    ).toBe("••••7890 · SBIN0001234 · UPI priya@okhdfc");
+    ).toBe("•••• 7890 · SBIN0001234 · UPI pr•••@okhdfc");
   });
 });

@@ -150,16 +150,22 @@ describe("bank account mutators need bank_accounts.manage_own", () => {
     expect(insert).not.toHaveBeenCalled();
   });
 
-  it("creates with it", async () => {
+  it("creates with it, optimistically holding only the masked UPI ID", async () => {
     const { insert, tx } = bankTx([]);
+    tx.location = "client";
     await bankAccountMutators.create.fn({
       args: createArgs,
       ctx: contextWith(["bank_accounts.manage_own"]),
       tx,
     } as never);
     expect(insert).toHaveBeenCalledWith(
-      expect.objectContaining({ id: "ba-2", userId: "user-1" })
+      expect.objectContaining({
+        id: "ba-2",
+        upiIdMasked: "as•••@okhdfc",
+        userId: "user-1",
+      })
     );
+    expect(JSON.stringify(insert.mock.calls)).not.toContain("asha@okhdfc");
   });
 
   it("refuses delete without it", async () => {

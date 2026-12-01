@@ -2,6 +2,7 @@ import path from "node:path";
 
 import { auth } from "@pi-dash/auth";
 import { db } from "@pi-dash/db";
+import { sealSavedAccount } from "@pi-dash/db/queries/payouts";
 import { user } from "@pi-dash/db/schema/auth";
 import { bankAccount } from "@pi-dash/db/schema/bank-account";
 import { eventUpdate } from "@pi-dash/db/schema/event-update";
@@ -252,15 +253,16 @@ async function ensureBankAccount(userId: string): Promise<void> {
   });
   if (!existing) {
     const now = new Date();
+    const id = uuidv7();
     await db.insert(bankAccount).values({
       accountName: "Test Savings",
-      accountNumber: "1234567890",
       createdAt: now,
-      id: uuidv7(),
+      id,
       ifscCode: "TEST0000001",
       isDefault: true,
       updatedAt: now,
       userId,
+      ...sealSavedAccount(id, { accountNumber: "1234567890", upiId: null }),
     });
     log(`Created bank account for user: ${userId}`);
   }

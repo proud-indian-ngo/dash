@@ -15,12 +15,6 @@ import {
   PAYEE_SIGNATURE_MIME_TYPE,
   payeeSignatureStatement,
 } from "@pi-dash/shared/payee-signature";
-import {
-  clearable,
-  isValidUpiHandle,
-  normalizeUpiHandle,
-  UPI_HANDLE_MESSAGE,
-} from "@pi-dash/shared/payout-account";
 import { defineMutator, type Transaction } from "@rocicorp/zero";
 import { uuidv7 } from "uuidv7";
 import z from "zod";
@@ -34,10 +28,10 @@ import {
 } from "../shared-schemas";
 import {
   assertEligibleClaimant,
-  claimantBankFields,
-  type ClaimantBankFields,
+  claimantBankAccount,
   resolveClaimant,
   userName,
+  writeRequestPayout,
 } from "./claimant";
 import {
   costCentreAfterRecharge,
@@ -147,13 +141,6 @@ export async function readCashVoucherLimit(
 
 export const createSchema = z.object({
   attachments: z.array(attachmentSchema),
-  bankAccountIfscCode: z.string().optional(),
-  bankAccountName: z.string().optional(),
-  bankAccountNumber: z.string().optional(),
-  bankAccountUpiId: z
-    .string()
-    .optional()
-    .refine((v) => !v?.trim() || isValidUpiHandle(v), UPI_HANDLE_MESSAGE),
   ...expenseChargeArgs,
   costCentreId: z.string().optional(),
   eventId: z.string().optional(),
@@ -169,9 +156,11 @@ export const createSchema = z.object({
 });
 
 /**
+ * The payee is one of the claimant's saved accounts, chosen by ID so the
+ * server copies and re-encrypts its details; account numbers never sync.
  * Create takes an optional claimant: finance raises a reimbursement for
  * someone else (`requests.create_for_others`), paid to one of that person's
- * saved bank accounts, chosen by ID so the server copies its details.
+ * saved accounts. Without an account ID the payee is left as it is.
  */
 export const createArgsSchema = createSchema.extend({
   claimantBankAccountId: z.string().optional(),
@@ -179,9 +168,9 @@ export const createArgsSchema = createSchema.extend({
 });
 
 /**
- * Update takes one of the claimant's saved accounts when a
- * `requests.edit_all_statuses` holder corrects the payee on someone else's
- * reimbursement, chosen by ID so the server copies its details.
+ * Update takes one of the claimant's saved accounts when the claimant picks
+ * another, or a `requests.edit_all_statuses` holder corrects the payee on
+ * someone else's reimbursement.
  */
 export const updateArgsSchema = createSchema.extend({
   claimantBankAccountId: z.string().optional(),
@@ -333,35 +322,6 @@ async function lockReimbursement(
   return { status: row.status, voidedAt: row.voidedAt?.getTime() ?? null };
 }
 
-/**
- * Payee bank and UPI details aren't synced: programme leads see the request
- * but not where the claimant is paid. The server writes them in the same
- * transaction; `undefined` leaves a part as it was.
- */
-async function writePayout(
-  tx: Transaction<Schema>,
-  id: string,
-  fields: Partial<ClaimantBankFields>
-) {
-  if (tx.location !== "server") {
-    return;
-  }
-  const set = Object.fromEntries(
-    Object.entries(fields).filter(([, value]) => value !== undefined)
-  );
-  if (Object.keys(set).length === 0) {
-    return;
-  }
-  const [{ reimbursement }, { eq }] = await Promise.all([
-    import("@pi-dash/db/schema/reimbursement"),
-    import("drizzle-orm"),
-  ]);
-  await requireServerTransaction(tx as unknown as LockableKalakritiTx)
-    .update(reimbursement)
-    .set(set)
-    .where(eq(reimbursement.id, id));
-}
-
 const PAYEE_SIGNATURE_FILENAME = "payee-signature.png";
 
 const PAID_TO_CLAIMANT_SIGNATURE_MESSAGE =
@@ -485,17 +445,6 @@ function queueVouchers(
     meta: { mutator, reimbursementId },
   });
 }
-
-const payoutFields = (
-  args: z.infer<typeof createSchema>
-): Partial<ClaimantBankFields> => ({
-  // "" clears a part the newly chosen account doesn't have; undefined
-  // leaves it as it was.
-  bankAccountIfscCode: clearable(args.bankAccountIfscCode),
-  bankAccountName: args.bankAccountName,
-  bankAccountNumber: clearable(args.bankAccountNumber),
-  bankAccountUpiId: clearable(args.bankAccountUpiId, normalizeUpiHandle),
-});
 
 export const reimbursementMutators = {
   approve: defineMutator(
@@ -1026,7 +975,7 @@ export const reimbursementMutators = {
       const previousClaimantId = entity.userId;
       const { title } = entity;
       await assertEligibleClaimant(tx, ctx, args.userId);
-      const bank = await claimantBankFields(
+      const bank = await claimantBankAccount(
         tx,
         args.userId,
         args.bankAccountId,
@@ -1048,7 +997,7 @@ export const reimbursementMutators = {
         userId: args.userId,
         ...(clearsLead ? CLEARED_LEAD_APPROVAL : {}),
       });
-      await writePayout(tx, args.id, bank);
+      await writeRequestPayout(tx, "reimbursement", args.id, bank);
       if (clearsLead) {
         await tx.mutate.reimbursementHistory.insert({
           ...buildHistoryInsert(
@@ -1164,12 +1113,17 @@ export const reimbursementMutators = {
       ctx,
       args.claimantUserId
     );
-    // For someone else, the bank details come from their saved account.
-    const bank = forOthers
-      ? await claimantBankFields(tx, claimantId, args.claimantBankAccountId, {
-          required: true,
-        })
-      : null;
+    // The payee is one of the claimant's saved accounts; someone else's
+    // request must have one.
+    const bank =
+      forOthers || args.claimantBankAccountId
+        ? await claimantBankAccount(
+            tx,
+            claimantId,
+            args.claimantBankAccountId,
+            { required: true }
+          )
+        : undefined;
     const [creatorName, claimantName] = forOthers
       ? await Promise.all([userName(tx, userId), userName(tx, claimantId)])
       : [undefined, undefined];
@@ -1209,7 +1163,9 @@ export const reimbursementMutators = {
       ...charge,
       costCentreId,
     });
-    await writePayout(tx, args.id, bank ?? payoutFields(args));
+    if (bank !== undefined) {
+      await writeRequestPayout(tx, "reimbursement", args.id, bank);
+    }
 
     await insertRelations(
       fk(args.id),
@@ -1709,15 +1665,18 @@ export const reimbursementMutators = {
     });
     // Only the claimant chooses where they're paid; anyone else's edit keeps
     // the stored payout, except a `requests.edit_all_statuses` holder
-    // correcting it to one of the claimant's own saved accounts. `entity` was
-    // read under the row lock, so a concurrent claimant change is seen.
-    if (entity.userId === userId) {
-      await writePayout(tx, args.id, payoutFields(args));
-    } else if (canEditAnyStatus && args.claimantBankAccountId) {
-      await writePayout(
+    // correcting it to one of the claimant's own saved accounts. Without an
+    // account ID the payout stays. `entity` was read under the row lock, so
+    // a concurrent claimant change is seen.
+    if (
+      args.claimantBankAccountId &&
+      (entity.userId === userId || canEditAnyStatus)
+    ) {
+      await writeRequestPayout(
         tx,
+        "reimbursement",
         args.id,
-        await claimantBankFields(
+        await claimantBankAccount(
           tx,
           entity.userId,
           args.claimantBankAccountId,

@@ -30,11 +30,6 @@ import { vendor, vendorPayment, vendorPaymentLineItem } from "../schema/vendor";
  */
 const rupees = (paise: unknown) => Number(paise ?? 0) / 100;
 
-/** Keeps the last four digits, as everywhere else a number is shown. */
-function maskAccountNumber(value: string | null): string | null {
-  return value ? `ending ${value.slice(-4)}` : null;
-}
-
 /**
  * Everything the dashboard holds about one person that they gave or made,
  * for their access request (DPDP s.11). Leaves out secrets (password hashes,
@@ -176,10 +171,10 @@ export async function loadPersonalData(userId: string) {
     db
       .select({
         accountName: bankAccount.accountName,
-        accountNumber: bankAccount.accountNumber,
+        accountNumberLast4: bankAccount.accountNumberLast4,
         ifscCode: bankAccount.ifscCode,
         isDefault: bankAccount.isDefault,
-        upiId: bankAccount.upiId,
+        upiId: bankAccount.upiIdMasked,
       })
       .from(bankAccount)
       .where(eq(bankAccount.userId, userId)),
@@ -242,9 +237,11 @@ export async function loadPersonalData(userId: string) {
       ...row,
       amountRupees: rupees(amountPaise),
     })),
-    bankAccounts: bankAccounts.map((row) => ({
+    // Numbers and UPI IDs are stored encrypted; the export gives the last
+    // four and the masked UPI ID, as everywhere else they are shown.
+    bankAccounts: bankAccounts.map(({ accountNumberLast4, ...row }) => ({
       ...row,
-      accountNumber: maskAccountNumber(row.accountNumber),
+      accountNumber: accountNumberLast4 ? `ending ${accountNumberLast4}` : null,
     })),
     consents,
     dataRequests,

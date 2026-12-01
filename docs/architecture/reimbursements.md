@@ -56,17 +56,17 @@ Adding or replacing the payment screenshot on an approved request is a separate 
 
 People save where they want to be paid in Settings → Bank accounts. An entry holds bank details, a UPI handle, or both.
 
-- `upi_id` is a UPI ID or the mobile number linked to UPI. The rules live in `packages/shared/src/payout-account.ts`, shared by the form and the mutator. Custom 8 or 9 digit UPI numbers are refused because they look like account numbers.
-- Account numbers and UPI handles are each unique per person. Deleting the default promotes the oldest remaining one. Entries can't be edited; delete and add again.
+- The UPI part is a UPI ID or the mobile number linked to UPI. The rules live in `packages/shared/src/payout-account.ts`, shared by the form and the mutator. Custom 8 or 9 digit UPI numbers are refused because they look like account numbers.
+- Account numbers and UPI handles are each unique per person. They are stored encrypted, so the server checks by decrypting the person's other entries under a per-person advisory lock; the form can't. Deleting the default promotes the oldest remaining one. Entries can't be edited; delete and add again.
 - Bank account mutators need `bank_accounts.manage_own` and act only on your own entries; nobody manages another person's. Volunteers and unoriented volunteers hold it by default.
 
 ### What a request stores
 
 A request copies the chosen entry's details. Later changes to the saved entry don't touch existing requests.
 
-- On your own request the form copies the fields. Picking another entry sends every part, and a part the new entry lacks is sent as `""` and cleared. The mutator checks only the UPI format.
-- For someone else, the client sends the entry's ID, and the server copies its details (`claimantBankFields` in `packages/zero/src/mutators/claimant.ts`). The server refuses an entry that isn't the claimant's.
-- Editing changes the payout only for the claimant. Anyone else's edit, even with `requests.edit_all`, keeps the stored details; the form disables the picker for them. The exception is a `requests.edit_all_statuses` holder (by default only `super_admin`), who can correct a claimant's mistake: the picker lists the claimant's saved accounts, and only an account picked by hand is sent, by ID, for the server to copy as at creation. For reimbursements the claimant is read under the row lock, so an edit racing "Change claimant" can't set the new claimant's payout. Advance payments follow the same rule.
+- The client sends the chosen entry's ID (`claimantBankAccountId`), never its details, and the server copies it: it decrypts the entry and encrypts the copy for the request (`claimantBankAccount` and `writeRequestPayout` in `packages/zero/src/mutators/claimant.ts`). The server refuses an entry that isn't the claimant's. Without an ID the payee stays as it was.
+- A new request always sends one. An edit sends one only when the payee changed in the form, so an edit that doesn't touch it keeps it; a stored payee no longer among the saved entries is replaced by the one the picker shows.
+- Editing changes the payout only for the claimant. Anyone else's edit, even with `requests.edit_all`, keeps the stored details; the form disables the picker for them. The exception is a `requests.edit_all_statuses` holder (by default only `super_admin`), who can correct a claimant's mistake: the picker lists the claimant's saved accounts, and only an account picked by hand is sent. For reimbursements the claimant is read under the row lock, so an edit racing "Change claimant" can't set the new claimant's payout. Advance payments follow the same rule.
 
 ### How finance pays
 
@@ -74,9 +74,11 @@ Finance pays outside the dashboard by bank transfer or UPI, whichever suits them
 
 ### Storage, reveal and audit
 
-- Payout details are plain text. A reimbursement's copy is not synced, because programme leads see the request: `getReimbursementPayout` (`apps/web/src/functions/reimbursement-payout.ts`) serves it to the claimant and `requests.view_all` holders, and mutators write it on the server. Advance payments still sync theirs.
-- Saved entries sync to their owner. `bankAccount.bankAccountsForClaimant` also lets `requests.create_for_others` holders read another person's entries.
-- Nothing is encrypted and there is no reveal step, unlike vendor bank accounts. Encrypting payee account numbers on requests is planned under "Data protection" in [finance-and-programmes.md](finance-and-programmes.md).
+- Account numbers and UPI IDs, on saved entries and on requests, are stored only AES-GCM encrypted, each bound to its table, field and row (`encryption-contexts.ts`). Beside them in clear: the account number's last four (none for numbers under eight digits) and the UPI ID with its handle masked (`ra•••@okaxis`, a mobile number's last four). Name and IFSC stay plain. All of it is written and read in `packages/db/src/queries/payouts.ts`, on the server.
+- Encrypted columns never sync; the visible companions do. Saved entries sync to their owner, and `bankAccount.bankAccountsForClaimant` also lets `requests.create_for_others` holders read another person's. An advance payment syncs its payee masked. A reimbursement's isn't synced at all, because programme leads see the request: `getReimbursementPayout` serves it masked to the claimant and `requests.view_all` holders.
+- Saving an entry sends the typed number and UPI ID once, to the server mutator; the optimistic row holds only the masked parts.
+- Full values come only from an audited Reveal (`apps/web/src/functions/reimbursement-payout.ts`): a saved entry by its owner (`bankAccount.reveal`); a request's payee by the claimant and those who pay it, `requests.approve` and `finance.view_sensitive` holders (`reimbursement.bank_account.reveal`, `advancePayment.bank_account.reveal`; `canRevealRequestPayout`). Approvers can copy revealed values.
+- Rows from before encryption are encrypted on start (`encryptLegacyPayouts`, batches of 200, each committed with its plain text nulled; it logs counts per table). Copying or revealing a row the backfill hasn't reached seals it first. Without a key it changes nothing. See [upgrade notes](../upgrade-notes.md#payee-encryption).
 - Audit metadata records only changed field names, never values; see [audit-log.md](audit-log.md).
 
 ## Claim for others

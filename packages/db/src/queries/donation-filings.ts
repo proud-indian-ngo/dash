@@ -7,6 +7,7 @@ import {
   type FilingDrift,
   type FilingPlanRow,
 } from "@pi-dash/shared/donations-return";
+import { visibleTail } from "@pi-dash/shared/encrypted-values";
 import {
   and,
   asc,
@@ -21,7 +22,7 @@ import {
 import { uuidv7 } from "uuidv7";
 
 import { db } from "..";
-import { encryptSecret, revealSecret, visibleTail } from "../encryption";
+import { encryptSecret, revealSecret } from "../encryption";
 import { filingRowIdContext } from "../encryption-contexts";
 import { user } from "../schema/auth";
 import { contribution, contributionRefund } from "../schema/income";

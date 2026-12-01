@@ -37,12 +37,18 @@ import type { RequestType } from "@/lib/reimbursement-types";
 
 import { isSameBankAccount } from "./default-bank-account";
 
+/** The form's current payee, read reactively from form state. */
+interface PayeeValues {
+  bankAccountId?: string;
+  bankAccountIfscCode?: string;
+  bankAccountName?: string;
+  bankAccountNumberLast4?: string;
+  bankAccountUpiIdMasked?: string;
+}
+
 interface StandardReimbursementFieldsProps {
   bankAccountList: BankAccount[];
-  /** The form's current account number, read reactively from form state. */
-  bankAccountNumber: string | undefined;
-  /** The form's current UPI ID, read reactively from form state. */
-  bankAccountUpiId: string | undefined;
+  payee: PayeeValues;
   /** Remounts the bank account picker when the claimant changes. */
   bankAccountsKey?: string;
   bankAccountOptions: { label: string; value: string }[];
@@ -75,22 +81,14 @@ interface StandardReimbursementFieldsProps {
 
 function BankAccountSelect({
   bankAccountList,
-  bankAccountNumber,
-  bankAccountUpiId,
   bankAccountOptions,
   disableBankAccountSelection,
   field,
   onBankAccountSelected,
+  payee,
   submitted,
 }: {
   bankAccountList: BankAccount[];
-  /**
-   * Passed in rather than read with `form.getFieldValue`: the React Compiler
-   * caches that read against the stable `form`, so a default applied by the
-   * form wouldn't show until the account list changed.
-   */
-  bankAccountNumber: string | undefined;
-  bankAccountUpiId: string | undefined;
   bankAccountOptions: { label: string; value: string }[];
   disableBankAccountSelection: boolean;
   field: FormFieldApi<string | undefined>;
@@ -98,13 +96,16 @@ function BankAccountSelect({
     account: BankAccount,
     source: "auto" | "user"
   ) => void;
+  /**
+   * Passed in rather than read with `form.getFieldValue`: the React Compiler
+   * caches that read against the stable `form`, so a default applied by the
+   * form wouldn't show until the account list changed.
+   */
+  payee: PayeeValues;
   submitted: boolean;
 }) {
   const selectedAccountByNumber = bankAccountList.find((account) =>
-    isSameBankAccount(account, {
-      accountNumber: bankAccountNumber,
-      upiId: bankAccountUpiId,
-    })
+    isSameBankAccount(account, payee)
   );
   const selectedAccount =
     selectedAccountByNumber ??
@@ -195,8 +196,6 @@ function BankAccountsSettingsLink() {
 
 export function StandardReimbursementFields({
   bankAccountList,
-  bankAccountNumber,
-  bankAccountUpiId,
   bankAccountOptions,
   bankAccountsKey,
   bankAccountsStatus,
@@ -210,6 +209,7 @@ export function StandardReimbursementFields({
   onBankAccountSelected,
   isEdit,
   onCancel,
+  payee,
   payeeClaimantName,
   requestType,
 }: StandardReimbursementFieldsProps) {
@@ -235,13 +235,12 @@ export function StandardReimbursementFields({
             return (
               <BankAccountSelect
                 bankAccountList={bankAccountList}
-                bankAccountNumber={bankAccountNumber}
-                bankAccountUpiId={bankAccountUpiId}
                 key={bankAccountsKey}
                 bankAccountOptions={bankAccountOptions}
                 disableBankAccountSelection={disableBankAccountSelection}
                 field={field}
                 onBankAccountSelected={onBankAccountSelected}
+                payee={payee}
                 submitted={submitted}
               />
             );

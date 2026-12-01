@@ -19,8 +19,10 @@ import {
 } from "@pi-dash/shared/cash-voucher";
 import { requestCostCentreId } from "@pi-dash/shared/cost-centre";
 import { formatPaise } from "@pi-dash/shared/money";
+import { maskedAccountNumber } from "@pi-dash/shared/payout-account";
 import { mutators } from "@pi-dash/zero/mutators";
 import { useZero } from "@rocicorp/zero/react";
+import { useServerFn } from "@tanstack/react-start";
 import { useState } from "react";
 
 import { AppErrorBoundary } from "@/components/app-error-boundary";
@@ -35,6 +37,10 @@ import { RejectDialog } from "@/components/form/reject-dialog";
 import { VoidDialog } from "@/components/form/void-dialog";
 import { PaidFromBank } from "@/components/income/bank/in-bank-fact";
 import { ChangeClaimantDialog } from "@/components/reimbursements/change-claimant-dialog";
+import {
+  CopyValueButton,
+  usePayeeReveal,
+} from "@/components/reimbursements/payee-reveal";
 import {
   canCollectPayeeSignature,
   PayeeSignatureLine,
@@ -63,6 +69,7 @@ import {
   VoidBadge,
 } from "@/components/shared/void";
 import { useApp } from "@/context/app-context";
+import { revealRequestPayout } from "@/functions/reimbursement-payout";
 import { useCashVoucherLimit } from "@/hooks/use-cash-voucher-limit";
 import { useCostCentres } from "@/hooks/use-cost-centres";
 import { useSoleFinanceApprover } from "@/hooks/use-sole-finance-approver";
@@ -81,6 +88,7 @@ import {
   getMutationResultErrorMessage,
   handleMutationResult,
 } from "@/lib/mutation-result";
+import { canRevealRequestPayout } from "@/lib/payout-access";
 import {
   isReimbursement,
   type ReimbursementDetailData,
@@ -923,37 +931,40 @@ function LineItemsTable({
 interface PayoutFields {
   bankAccountIfscCode?: null | string;
   bankAccountName?: null | string;
-  bankAccountNumber?: null | string;
-  bankAccountUpiId?: null | string;
+  bankAccountNumberLast4?: null | string;
+  bankAccountUpiIdMasked?: null | string;
 }
 
+/** Bank details are present exactly when the IFSC is; numbers show masked. */
 function getBankDetails(payout: PayoutFields) {
   return {
     ifsc: payout.bankAccountIfscCode?.trim() || null,
+    last4: payout.bankAccountNumberLast4?.trim() || null,
     name: payout.bankAccountName?.trim() || null,
-    number: payout.bankAccountNumber?.trim() || null,
-    upi: payout.bankAccountUpiId?.trim() || null,
+    upi: payout.bankAccountUpiIdMasked?.trim() || null,
   };
 }
 
 /** How finance can pay: whichever the claimant saved, their pick when both. */
 function payByLabel(bank: ReturnType<typeof getBankDetails>): string | null {
-  if (bank.number && bank.upi) {
+  if (bank.ifsc && bank.upi) {
     return "Bank transfer or UPI";
   }
   if (bank.upi) {
     return "UPI";
   }
-  return bank.number ? "Bank transfer" : null;
+  return bank.ifsc ? "Bank transfer" : null;
 }
 
 /**
- * Where the claimant is paid. A reimbursement's details aren't synced
- * (programme leads see the request, not the payee), so they load from the
- * server for the claimant and those who see everyone's requests.
+ * Where the claimant is paid, masked. A reimbursement's payee isn't synced
+ * (programme leads see the request, not the payee), so it loads from the
+ * server for the claimant and those who see everyone's requests. The full
+ * account number and UPI ID come from an audited Reveal, for the claimant and
+ * those who pay them; payers can then copy them.
  */
 function BankAccountCard({ request }: { request: RequestDetailData }) {
-  const { hasPermission } = useApp();
+  const { hasPermission, permissions } = useApp();
   const { data: session } = authClient.useSession();
   const isReimbursementRequest = request.type === "reimbursement";
   const canReadPayout =
@@ -961,6 +972,25 @@ function BankAccountCard({ request }: { request: RequestDetailData }) {
     (request.userId === session?.user?.id ||
       hasPermission("requests.view_all"));
   const payout = useReimbursementPayout(request, canReadPayout);
+  const revealPayout = useServerFn(revealRequestPayout);
+  const { button: revealButton, revealed } = usePayeeReveal(
+    () =>
+      revealPayout({
+        data: {
+          id: request.id,
+          type: isReimbursementRequest ? "reimbursement" : "advance_payment",
+        },
+      }),
+    "requestPayout.reveal"
+  );
+  const canReveal =
+    Boolean(session?.user) &&
+    canRevealRequestPayout(
+      permissions,
+      session?.user?.id ?? "",
+      request.userId
+    );
+  const canCopy = hasPermission("requests.approve");
   if (canReadPayout && payout.kind !== "ready") {
     return (
       <DetailsCard title="Paid to">
@@ -986,18 +1016,28 @@ function BankAccountCard({ request }: { request: RequestDetailData }) {
   }
   const bank = getBankDetails(fields);
 
-  if (!(bank.name || bank.number || bank.ifsc || bank.upi)) {
+  if (!(bank.name || bank.ifsc || bank.upi)) {
     return null;
   }
   const payBy = payByLabel(bank);
+  const fullNumber = revealed?.accountNumber ?? null;
+  const fullUpi = revealed?.upiId ?? null;
 
   return (
     <DetailsCard title="Paid to">
       {payBy ? <DetailsRow label="Pay by">{payBy}</DetailsRow> : null}
       {bank.name ? <DetailsRow label="Name">{bank.name}</DetailsRow> : null}
-      {bank.number ? (
+      {bank.ifsc ? (
         <DetailsRow label="Account number">
-          <span className="font-mono">{bank.number}</span>
+          <span className="flex flex-wrap items-center gap-2">
+            <span className="font-mono tabular-nums">
+              {fullNumber ?? maskedAccountNumber(bank.last4)}
+            </span>
+            {fullNumber && canCopy ? (
+              <CopyValueButton label="Account number" value={fullNumber} />
+            ) : null}
+            {canReveal ? revealButton : null}
+          </span>
         </DetailsRow>
       ) : null}
       {bank.ifsc ? (
@@ -1007,7 +1047,13 @@ function BankAccountCard({ request }: { request: RequestDetailData }) {
       ) : null}
       {bank.upi ? (
         <DetailsRow label="UPI ID or number">
-          <span className="font-mono">{bank.upi}</span>
+          <span className="flex flex-wrap items-center gap-2">
+            <span className="font-mono">{fullUpi ?? bank.upi}</span>
+            {fullUpi && canCopy ? (
+              <CopyValueButton label="UPI ID" value={fullUpi} />
+            ) : null}
+            {canReveal && !bank.ifsc ? revealButton : null}
+          </span>
         </DetailsRow>
       ) : null}
     </DetailsCard>

@@ -1,11 +1,7 @@
 import path from "node:path";
 
 import { db } from "@pi-dash/db";
-import {
-  encryptSecret,
-  hasEncryptionKey,
-  visibleTail,
-} from "@pi-dash/db/encryption";
+import { encryptSecret, hasEncryptionKey } from "@pi-dash/db/encryption";
 import { partyIdNumberContext } from "@pi-dash/db/queries/party-private";
 import { appConfig } from "@pi-dash/db/schema/app-config";
 import { orgAccount } from "@pi-dash/db/schema/finance-dimensions";
@@ -13,6 +9,7 @@ import { contribution } from "@pi-dash/db/schema/income";
 import { party, partyRole } from "@pi-dash/db/schema/party";
 import { partyPrivate } from "@pi-dash/db/schema/private/party-private";
 import { getR2Client } from "@pi-dash/jobs/handlers/r2";
+import { visibleTail } from "@pi-dash/shared/encrypted-values";
 import { eq } from "drizzle-orm";
 
 import { removeDonationFilings } from "../donation-filings-reset";

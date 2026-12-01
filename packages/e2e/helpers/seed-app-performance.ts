@@ -78,6 +78,7 @@ export async function seedAppPerformance() {
     await import("@pi-dash/db/schema/auth");
   const { whatsappGroup } = await import("@pi-dash/db/schema/whatsapp-group");
   const { bankAccount } = await import("@pi-dash/db/schema/bank-account");
+  const { sealSavedAccount } = await import("@pi-dash/db/queries/payouts");
   const { appConfig } = await import("@pi-dash/db/schema/app-config");
   const { team, teamMember } = await import("@pi-dash/db/schema/team");
   const { teamEvent, teamEventMember } =
@@ -223,11 +224,15 @@ export async function seedAppPerformance() {
         .values(
           Array.from({ length }, (_, offset) => {
             const index = start + offset;
+            const accountId = id(130_000 + index);
             return {
-              id: id(130_000 + index),
+              id: accountId,
               userId: preferenceUsers[Math.floor(index / 2)]!,
               accountName: "Synthetic performance account",
-              accountNumber: `00002191${String(index).padStart(5, "0")}`,
+              ...sealSavedAccount(accountId, {
+                accountNumber: `00002191${String(index).padStart(5, "0")}`,
+                upiId: null,
+              }),
               ifscCode: "TEST0000001",
               isDefault: false,
               createdAt: now,

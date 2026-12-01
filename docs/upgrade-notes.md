@@ -84,3 +84,11 @@ The next posting run reposts every expense posting (rules version 3).
 ## Lead approval
 
 Lead approval keeps already-pending requests with finance. Unsyncing payee bank columns rebuilds the replica; clients reload ([details](#zero-cache)).
+
+## Payee encryption
+
+`0203_encrypt_payee_details` adds encrypted columns for saved bank accounts' and requests' account numbers and UPI IDs and keeps the plain-text ones for this release. Unsyncing the plain-text columns rebuilds the replica; clients reload ([details](../DEPLOYMENT.md#zero-cache)).
+
+- Production needs `DATA_ENCRYPTION_KEY` (env validation refuses to start without it). Without a key, nothing is encrypted, people can't save bank accounts and payees show empty.
+- On start, each server encrypts every row still in plain text and nulls it, in committed batches, then logs `payee.encrypt_legacy` with the rows encrypted and `remaining` per table (`bank_account`, `reimbursement`, `advance_payment`), never values. A failed run keeps its batches; the next start finishes.
+- A later release drops `bank_account.account_number`, `bank_account.upi_id` and both requests' `bank_account_number` and `bank_account_upi_id`, with their unique indexes, and tightens `bank_account_payout_chk` to the encrypted columns. Ship it only once production logs show `remaining` at zero for every table. The development seed (`scripts/seed.ts`, `helpers/seed-dev-data.ts`) still writes those columns and must move to `sealSavedAccount` and `sealRequestPayout` then.

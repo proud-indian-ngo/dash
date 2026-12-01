@@ -153,7 +153,7 @@ FCRA activation is its own gate before any foreign contribution; until then ever
 
 Follows the trust's DPDP compliance guide, with DPDP obligations from about 12 May 2027.
 
-- Encrypted and never synced: party ID numbers, party bank account numbers, receipt snapshot IDs, filing-row donor IDs. Planned: `org_account` bank details, payee account numbers on requests.
+- Encrypted and never synced: party ID numbers, party bank account numbers, receipt snapshot IDs, filing-row donor IDs, and payee account numbers and UPI IDs on saved accounts and requests ([reimbursements](reimbursements.md#storage-reveal-and-audit)). Planned: `org_account` bank details.
 - Retention classes, held per record: financial evidence ten years from the end of the tax year; import payloads months (built: 30 days unimported, 180 days after a run); money-related audit rows ten years, others thirteen months. Only `import_row` carries the retention columns today.
 - Expiry runs as a privileged process, never through product mutations, and preserves the append-only books.
 - `collection_event` records the basis and notice per collection. Receipt processing (section 7(a)) and statutory disclosure (7(d)) don't authorise fundraising messages; that needs its own consent.

@@ -1,4 +1,5 @@
 import { db } from "@pi-dash/db";
+import { sealRequestPayout } from "@pi-dash/db/queries/payouts";
 import { user } from "@pi-dash/db/schema/auth";
 import { programme } from "@pi-dash/db/schema/finance-dimensions";
 import {
@@ -65,7 +66,10 @@ async function addClaim(
   const now = new Date();
   await db.insert(reimbursement).values({
     bankAccountName: "Test Super Admin",
-    bankAccountNumber: "123456789012",
+    ...sealRequestPayout("reimbursement", id, {
+      accountNumber: "123456789012",
+      upiId: null,
+    }),
     chargedProgrammeId: programmeId,
     chargedTo: "programme",
     costCentreId: COST_CENTRE_IDS.bangalore,

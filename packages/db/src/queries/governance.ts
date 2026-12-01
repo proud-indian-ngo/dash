@@ -1,3 +1,4 @@
+import { visibleTail } from "@pi-dash/shared/encrypted-values";
 import {
   DEED_VERSION_1,
   type GovernanceDocumentFormat,
@@ -7,7 +8,7 @@ import { and, desc, eq, inArray, isNull, lte, ne } from "drizzle-orm";
 import { uuidv7 } from "uuidv7";
 
 import { db } from "..";
-import { encryptSecret, revealSecret, visibleTail } from "../encryption";
+import { encryptSecret, revealSecret } from "../encryption";
 import {
   trusteeAadhaarContext,
   trusteePanContext,

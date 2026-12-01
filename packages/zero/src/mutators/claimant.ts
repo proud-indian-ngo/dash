@@ -2,24 +2,13 @@ import type { Transaction } from "@rocicorp/zero";
 
 import { type Context, requirePrivateUserLoader } from "../context";
 import { assertHasPermission } from "../permissions";
-import { type Schema, zql } from "../schema";
+import { type BankAccount, type Schema, zql } from "../schema";
+import {
+  type LockableKalakritiTx,
+  requireServerTransaction,
+} from "./kalakriti-row-locks";
 
 type Tx = Transaction<Schema>;
-
-/** Payee details (bank, UPI or both) copied onto a reimbursement from a saved account. */
-export interface ClaimantBankFields {
-  bankAccountIfscCode: null | string;
-  bankAccountName: null | string;
-  bankAccountNumber: null | string;
-  bankAccountUpiId: null | string;
-}
-
-const NO_BANK_FIELDS: ClaimantBankFields = {
-  bankAccountIfscCode: null,
-  bankAccountName: null,
-  bankAccountNumber: null,
-  bankAccountUpiId: null,
-};
 
 export const CHOOSE_CLAIMANT_ACCOUNT_MESSAGE =
   "Choose one of the claimant's saved bank accounts or UPI";
@@ -61,19 +50,19 @@ export async function assertEligibleClaimant(
 }
 
 /**
- * The claimant's saved bank account to pay, copied onto the request. It must
+ * The claimant's saved account to pay, or null to clear the payee. It must
  * belong to the claimant: the server refuses any other account. When no
- * account is chosen the details are cleared, unless the claimant has saved
+ * account is chosen the payee is cleared, unless the claimant has saved
  * accounts (then one must be chosen) or `required` is set (then they need
  * one). The client can't see someone else's accounts unless it loaded them,
- * so it writes what it can and the server decides.
+ * so it returns what it can and the server decides.
  */
-export async function claimantBankFields(
+export async function claimantBankAccount(
   tx: Tx,
   claimantId: string,
   bankAccountId: null | string | undefined,
   options: { required: boolean }
-): Promise<ClaimantBankFields> {
+): Promise<BankAccount | null> {
   const isServer = tx.location === "server";
   if (bankAccountId) {
     const account = await tx.run(
@@ -82,18 +71,10 @@ export async function claimantBankFields(
         .where("userId", claimantId)
         .one()
     );
-    if (account) {
-      return {
-        bankAccountIfscCode: account.ifscCode,
-        bankAccountName: account.accountName,
-        bankAccountNumber: account.accountNumber,
-        bankAccountUpiId: account.upiId ?? null,
-      };
-    }
-    if (isServer) {
+    if (!account && isServer) {
       throw new Error(CHOOSE_CLAIMANT_ACCOUNT_MESSAGE);
     }
-    return NO_BANK_FIELDS;
+    return account ?? null;
   }
   if (isServer) {
     const accounts = await tx.run(
@@ -106,7 +87,43 @@ export async function claimantBankFields(
       throw new Error(CLAIMANT_HAS_NO_ACCOUNT_MESSAGE);
     }
   }
-  return NO_BANK_FIELDS;
+  return null;
+}
+
+/**
+ * Copies a saved account onto a request as its payee, or clears the payee
+ * (`account` null). Account numbers and UPI IDs never sync, so the server
+ * decrypts the saved account and encrypts the copy for the request. The
+ * client writes only what syncs: an advance payment's name, IFSC, last four
+ * and masked UPI ID. A reimbursement syncs no payee at all, because
+ * programme leads see the request but not where the claimant is paid.
+ */
+export async function writeRequestPayout(
+  tx: Tx,
+  table: "advancePayment" | "reimbursement",
+  requestId: string,
+  account: BankAccount | null
+): Promise<void> {
+  if (tx.location === "server") {
+    const { writeRequestPayout: write } =
+      await import("@pi-dash/db/queries/payouts");
+    await write(
+      requireServerTransaction(tx as unknown as LockableKalakritiTx),
+      table === "advancePayment" ? "advance_payment" : "reimbursement",
+      requestId,
+      account ? { accountId: account.id, userId: account.userId } : null
+    );
+    return;
+  }
+  if (table === "advancePayment") {
+    await tx.mutate.advancePayment.update({
+      bankAccountIfscCode: account?.ifscCode ?? null,
+      bankAccountName: account?.accountName ?? null,
+      bankAccountNumberLast4: account?.accountNumberLast4 ?? null,
+      bankAccountUpiIdMasked: account?.upiIdMasked ?? null,
+      id: requestId,
+    });
+  }
 }
 
 /** A user's display name for history notes and notifications. */

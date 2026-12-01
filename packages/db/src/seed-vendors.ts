@@ -1,7 +1,8 @@
+import { visibleTail } from "@pi-dash/shared/encrypted-values";
 import { eq } from "drizzle-orm";
 import { uuidv7 } from "uuidv7";
 
-import { encryptSecret, hasEncryptionKey, visibleTail } from "./encryption";
+import { encryptSecret, hasEncryptionKey } from "./encryption";
 import { db } from "./index";
 import { partyIdNumberContext } from "./queries/party-private";
 import { accountNumberContext } from "./queries/vendor-party";

@@ -1,10 +1,6 @@
 import { describe, expect, it } from "bun:test";
 
-import {
-  bankAccountSchema,
-  createBankAccountSchema,
-  IFSC_PATTERN,
-} from "./banking-schema";
+import { bankAccountSchema, IFSC_PATTERN } from "./banking-schema";
 
 describe("IFSC_PATTERN", () => {
   it("matches valid IFSC codes", () => {
@@ -42,8 +38,8 @@ describe("bankAccountSchema", () => {
     ifscCode: "SBIN0001234",
     upiId: "",
   };
-  const pathsOf = (value: typeof valid, schema = bankAccountSchema) => {
-    const result = schema.safeParse(value);
+  const pathsOf = (value: typeof valid) => {
+    const result = bankAccountSchema.safeParse(value);
     return result.success
       ? []
       : result.error.issues.map((issue) => issue.path.join("."));
@@ -83,18 +79,5 @@ describe("bankAccountSchema", () => {
 
   it("rejects a UPI value that is neither an ID nor a number", () => {
     expect(pathsOf({ ...valid, upiId: "not upi" })).toEqual(["upiId"]);
-  });
-
-  it("refuses a number or UPI ID already saved", () => {
-    const schema = createBankAccountSchema([
-      { accountNumber: "1234567890", upiId: "john@ybl" },
-    ]);
-    expect(pathsOf(valid, schema)).toEqual(["accountNumber"]);
-    expect(
-      pathsOf(
-        { ...valid, accountNumber: "", ifscCode: "", upiId: "JOHN@YBL" },
-        schema
-      )
-    ).toEqual(["upiId"]);
   });
 });

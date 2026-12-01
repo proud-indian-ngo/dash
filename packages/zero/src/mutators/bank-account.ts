@@ -1,5 +1,6 @@
+import { visibleTail } from "@pi-dash/shared/encrypted-values";
 import {
-  findDuplicatePayout,
+  maskUpiId,
   normalizePayoutAccount,
   payoutAccountFields,
   refinePayoutAccount,
@@ -10,6 +11,10 @@ import z from "zod";
 import "../context";
 import { assertHasPermission } from "../permissions";
 import { zql } from "../schema";
+import {
+  type LockableKalakritiTx,
+  requireServerTransaction,
+} from "./kalakriti-row-locks";
 
 /** Bank details (number and IFSC), a UPI ID or number, or both. */
 export const createBankAccountArgs = z
@@ -21,20 +26,43 @@ export const createBankAccountArgs = z
  * `bank_accounts.manage_own` to create, delete or change the default.
  */
 export const bankAccountMutators = {
+  /**
+   * The account number and UPI ID arrive in clear once, here. The server
+   * encrypts them (and refuses one already saved); the client's optimistic
+   * row holds only the last four and the masked UPI ID, which is all that
+   * syncs.
+   */
   create: defineMutator(createBankAccountArgs, async ({ tx, ctx, args }) => {
     assertHasPermission(ctx, "bank_accounts.manage_own");
     const account = normalizePayoutAccount(args);
     const existing = await tx.run(zql.bankAccount.where("userId", ctx.userId));
-    const duplicate = findDuplicatePayout(existing, account);
-    if (duplicate) {
-      throw new Error(duplicate.message);
+    const isDefault = existing.length === 0;
+    if (tx.location === "server") {
+      const { insertSavedAccount } =
+        await import("@pi-dash/db/queries/payouts");
+      await insertSavedAccount(
+        requireServerTransaction(tx as unknown as LockableKalakritiTx),
+        {
+          account,
+          id: args.id,
+          isDefault,
+          now: new Date(),
+          userId: ctx.userId,
+        }
+      );
+      return;
     }
     await tx.mutate.bankAccount.insert({
-      ...account,
+      accountName: account.accountName,
+      accountNumberLast4: account.accountNumber
+        ? visibleTail(account.accountNumber)
+        : null,
       createdAt: Date.now(),
       id: args.id,
-      isDefault: existing.length === 0,
+      ifscCode: account.ifscCode,
+      isDefault,
       updatedAt: Date.now(),
+      upiIdMasked: account.upiId ? maskUpiId(account.upiId) : null,
       userId: ctx.userId,
     });
   }),

@@ -137,6 +137,12 @@ export function normalizePayoutAccount(
   };
 }
 
+/** The server's refusals of an account already saved, shown as written. */
+export const DUPLICATE_PAYOUT_MESSAGES = {
+  accountNumber: "This account number is already saved",
+  upiId: "This UPI ID or number is already saved",
+} as const;
+
 /**
  * Why a new account can't be saved next to the person's others: the same
  * account number or UPI ID is already there. Null when it can.
@@ -154,54 +160,56 @@ export function findDuplicatePayout(
   ) {
     return {
       field: "accountNumber",
-      message: "This account number is already saved",
+      message: DUPLICATE_PAYOUT_MESSAGES.accountNumber,
     };
   }
   if (account.upiId && existing.some((a) => a.upiId === account.upiId)) {
-    return {
-      field: "upiId",
-      message: "This UPI ID or number is already saved",
-    };
+    return { field: "upiId", message: DUPLICATE_PAYOUT_MESSAGES.upiId };
   }
   return null;
 }
 
-/** The last four digits, or the whole number when shorter. */
-export function maskedAccountNumber(accountNumber: string): string {
-  return `••••${accountNumber.length >= 4 ? accountNumber.slice(-4) : accountNumber}`;
+/*
+ * Account numbers and UPI IDs are stored encrypted, beside visible
+ * companions: the account number's last four (`visibleTail`) and the UPI ID
+ * with its handle masked. Bank details are present exactly when the IFSC is.
+ */
+
+/** A masked account number from its stored last four; none for short numbers. */
+export function maskedAccountNumber(last4: string | null): string {
+  return `•••• ${last4 ?? ""}`.trim();
 }
 
 /**
- * A short label for a saved account: the masked number and IFSC, then the
- * whole UPI ID or number (the payee recognises it, and it is short).
+ * A UPI ID with the handle masked and the provider kept, so the payee still
+ * recognises it (`ra•••@okaxis`); a mobile number keeps its last four.
+ */
+export function maskUpiId(upiId: string): string {
+  const at = upiId.lastIndexOf("@");
+  if (at === -1) {
+    return `••••••${upiId.slice(-4)}`;
+  }
+  const handle = upiId.slice(0, at);
+  return `${handle.slice(0, Math.min(2, handle.length - 2))}•••${upiId.slice(at)}`;
+}
+
+/**
+ * A short label for a saved account or a request's payout: the masked
+ * number and IFSC, then the masked UPI ID or number.
  */
 export function payoutAccountDetail(account: {
-  accountNumber: string | null;
+  accountNumberLast4: string | null;
   ifscCode: string | null;
-  upiId?: string | null;
+  upiIdMasked: string | null;
 }): string {
   const parts: string[] = [];
-  if (account.accountNumber) {
+  if (account.ifscCode) {
     parts.push(
-      `${maskedAccountNumber(account.accountNumber)} · ${account.ifscCode ?? ""}`
+      `${maskedAccountNumber(account.accountNumberLast4)} · ${account.ifscCode}`
     );
   }
-  if (account.upiId) {
-    parts.push(`UPI ${account.upiId}`);
+  if (account.upiIdMasked) {
+    parts.push(`UPI ${account.upiIdMasked}`);
   }
   return parts.join(" · ");
-}
-
-/**
- * A copied payout field on a request update: "" clears it (the chosen
- * account doesn't have it), undefined leaves it unchanged.
- */
-export function clearable(
-  value: string | undefined,
-  normalize: (v: string) => string = (v) => v.trim()
-): string | null | undefined {
-  if (value === undefined) {
-    return undefined;
-  }
-  return value.trim() ? normalize(value) : null;
 }

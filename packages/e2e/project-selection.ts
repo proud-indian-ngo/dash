@@ -58,6 +58,7 @@ export const roleOnlySpecs = {
     "kalakriti/student-registration.spec.ts",
     "kalakriti/volunteer-assignment.spec.ts",
     "reimbursements/cash-voucher.spec.ts",
+    "reimbursements/payee-encryption.spec.ts",
     "reimbursements/reimbursement-unhappy-paths.spec.ts",
     "settings/expense-categories.spec.ts",
     "settings/notification-preferences.spec.ts",

@@ -1,4 +1,18 @@
-import { describe, expect, it } from "bun:test";
+import { beforeEach, describe, expect, it, mock } from "bun:test";
+
+// The real copy decrypts the saved account and re-encrypts it for the
+// request; here it records which saved account each request is paid from.
+const payoutWrites: unknown[] = [];
+mock.module("@pi-dash/db/queries/payouts", () => ({
+  writeRequestPayout: async (
+    _tx: unknown,
+    table: string,
+    requestId: string,
+    source: { accountId: string; userId: string } | null
+  ) => {
+    payoutWrites.push({ requestId, source, table });
+  },
+}));
 
 import {
   matchesScope,
@@ -13,13 +27,6 @@ import { reimbursementMutators } from "../reimbursement";
 type Row = Record<string, unknown>;
 
 const UNALLOCATED = "01930000-0000-7000-8000-000000000009";
-
-const STORED_PAYOUT = {
-  bankAccountIfscCode: "SBIN0001234",
-  bankAccountName: "Ravi Kumar",
-  bankAccountNumber: "111122223333",
-  bankAccountUpiId: null,
-};
 
 function createDb(seed: Partial<Record<string, Row[]>> = {}) {
   const tables: Record<string, Row[]> = {
@@ -156,13 +163,6 @@ const superAdminCtx = {
   userId: "asha",
 };
 
-const otherAccount = {
-  bankAccountIfscCode: "ICIC0001111",
-  bankAccountName: "Asha",
-  bankAccountNumber: "999988887777",
-  bankAccountUpiId: "",
-};
-
 const request = (overrides: Row = {}): Row => ({
   chargedProgrammeId: UNALLOCATED,
   chargedProjectId: null,
@@ -172,7 +172,6 @@ const request = (overrides: Row = {}): Row => ({
   status: "pending",
   title: "Centre rent",
   userId: "ravi",
-  ...STORED_PAYOUT,
   ...overrides,
 });
 
@@ -193,27 +192,28 @@ const advanceArgs = {
   title: "Centre rent",
 };
 
+beforeEach(() => {
+  payoutWrites.length = 0;
+});
+
+const copied = (table: string, accountId: string, userId = "ravi") => [
+  { requestId: "r-1", source: { accountId, userId }, table },
+];
+
 describe("who changes a reimbursement's payout", () => {
-  it("lets the claimant pick another account", async () => {
+  it("lets the claimant pick another of their accounts", async () => {
     const db = createDb({ reimbursement: [request()] });
     await run(reimbursementMutators.update, db, claimantCtx, {
       ...reimbursementArgs,
-      bankAccountName: "Ravi K (HDFC)",
-      bankAccountNumber: "444455556666",
+      claimantBankAccountId: "acct-ravi-2",
     });
-    expect(db.tables.reimbursement?.[0]).toMatchObject({
-      bankAccountName: "Ravi K (HDFC)",
-      bankAccountNumber: "444455556666",
-    });
+    expect(payoutWrites).toEqual(copied("reimbursement", "acct-ravi-2"));
   });
 
-  it("keeps the stored payout when finance sends their own account", async () => {
+  it("keeps the stored payout on an edit without an account", async () => {
     const db = createDb({ reimbursement: [request()] });
-    await run(reimbursementMutators.update, db, financeAdminCtx, {
-      ...reimbursementArgs,
-      ...otherAccount,
-    });
-    expect(db.tables.reimbursement?.[0]).toMatchObject(STORED_PAYOUT);
+    await run(reimbursementMutators.update, db, claimantCtx, reimbursementArgs);
+    expect(payoutWrites).toEqual([]);
   });
 
   it("ignores a claimant account from someone without edit_all_statuses", async () => {
@@ -222,7 +222,7 @@ describe("who changes a reimbursement's payout", () => {
       ...reimbursementArgs,
       claimantBankAccountId: "acct-ravi-2",
     });
-    expect(db.tables.reimbursement?.[0]).toMatchObject(STORED_PAYOUT);
+    expect(payoutWrites).toEqual([]);
   });
 
   it("lets a super admin correct it to another of the claimant's accounts", async () => {
@@ -231,52 +231,51 @@ describe("who changes a reimbursement's payout", () => {
     });
     await run(reimbursementMutators.update, db, superAdminCtx, {
       ...reimbursementArgs,
-      ...otherAccount,
       claimantBankAccountId: "acct-ravi-2",
     });
-    expect(db.tables.reimbursement?.[0]).toMatchObject({
-      bankAccountIfscCode: "HDFC0004321",
-      bankAccountName: "Ravi K (HDFC)",
-      bankAccountNumber: "444455556666",
-      bankAccountUpiId: null,
-    });
+    expect(payoutWrites).toEqual(copied("reimbursement", "acct-ravi-2"));
   });
 
-  it("refuses a super admin's pick of an account that isn't the claimant's", async () => {
-    const db = createDb({ reimbursement: [request()] });
-    await expect(
-      run(reimbursementMutators.update, db, superAdminCtx, {
-        ...reimbursementArgs,
-        claimantBankAccountId: "acct-asha",
-      })
-    ).rejects.toThrow(CHOOSE_CLAIMANT_ACCOUNT_MESSAGE);
-    expect(db.tables.reimbursement?.[0]).toMatchObject(STORED_PAYOUT);
+  it("refuses a pick of an account that isn't the claimant's", async () => {
+    for (const ctx of [claimantCtx, superAdminCtx]) {
+      const db = createDb({ reimbursement: [request()] });
+      await expect(
+        run(reimbursementMutators.update, db, ctx, {
+          ...reimbursementArgs,
+          claimantBankAccountId: "acct-asha",
+        })
+      ).rejects.toThrow(CHOOSE_CLAIMANT_ACCOUNT_MESSAGE);
+    }
+    expect(payoutWrites).toEqual([]);
   });
 });
 
 describe("who changes an advance payment's payout", () => {
-  it("keeps the stored payout when finance sends their own account", async () => {
+  it("lets the owner pick another of their accounts", async () => {
+    const db = createDb({ advancePayment: [request()] });
+    await run(advancePaymentMutators.update, db, claimantCtx, {
+      ...advanceArgs,
+      claimantBankAccountId: "acct-ravi-2",
+    });
+    expect(payoutWrites).toEqual(copied("advance_payment", "acct-ravi-2"));
+  });
+
+  it("ignores an account from someone without edit_all_statuses", async () => {
     const db = createDb({ advancePayment: [request()] });
     await run(advancePaymentMutators.update, db, financeAdminCtx, {
       ...advanceArgs,
-      ...otherAccount,
+      claimantBankAccountId: "acct-ravi-2",
     });
-    expect(db.tables.advancePayment?.[0]).toMatchObject(STORED_PAYOUT);
+    expect(payoutWrites).toEqual([]);
   });
 
   it("lets a super admin correct it to another of the owner's accounts", async () => {
     const db = createDb({ advancePayment: [request()] });
     await run(advancePaymentMutators.update, db, superAdminCtx, {
       ...advanceArgs,
-      ...otherAccount,
       claimantBankAccountId: "acct-ravi-2",
     });
-    expect(db.tables.advancePayment?.[0]).toMatchObject({
-      bankAccountIfscCode: "HDFC0004321",
-      bankAccountName: "Ravi K (HDFC)",
-      bankAccountNumber: "444455556666",
-      bankAccountUpiId: null,
-    });
+    expect(payoutWrites).toEqual(copied("advance_payment", "acct-ravi-2"));
   });
 
   it("refuses a super admin's pick of an account that isn't the owner's", async () => {
@@ -287,6 +286,6 @@ describe("who changes an advance payment's payout", () => {
         claimantBankAccountId: "acct-asha",
       })
     ).rejects.toThrow(CHOOSE_CLAIMANT_ACCOUNT_MESSAGE);
-    expect(db.tables.advancePayment?.[0]).toMatchObject(STORED_PAYOUT);
+    expect(payoutWrites).toEqual([]);
   });
 });

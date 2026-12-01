@@ -22,7 +22,7 @@ Copy `.env.sample` to `.env` locally. In production, web is a Dokploy Applicatio
 | `BETTER_AUTH_SECRET` | Yes | Session secret |
 | `BETTER_AUTH_URL` | Yes | Auth base URL and base of the public events feed's `signUpUrl`. The website accepts only `https://dash.proudindian.ngo/` links, so production must use that origin |
 | `CORS_ORIGIN` | Yes | Usually `BETTER_AUTH_URL` |
-| `DATA_ENCRYPTION_KEY` | Prod | `openssl rand -base64 32`. Also keys import hashes and receipt QR links. Never change it once data exists. Scripts that write encrypted values must use the production key |
+| `DATA_ENCRYPTION_KEY` | Prod | `openssl rand -base64 32`. Encrypts PANs and bank and UPI details, payees' included (without it nobody can save a payout account). Also keys import hashes and receipt QR links. Never change it once data exists. Scripts that write encrypted values must use the production key |
 | `COOKIE_DOMAIN` | No | Cross-subdomain cookie domain |
 | `ADMIN_EMAIL`, `ADMIN_PASSWORD` | No | Account for `bun run auth:seed-admin` |
 | `TURNSTILE_SECRET_KEY`, `VITE_TURNSTILE_SITE_KEY` | Prod | [Turnstile](docs/architecture/auth.md#bot-checks) keys |

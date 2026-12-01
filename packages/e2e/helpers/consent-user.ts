@@ -1,6 +1,7 @@
 import { auth } from "@pi-dash/auth";
 import { db } from "@pi-dash/db";
 import { loadConsentState, recordConsents } from "@pi-dash/db/queries/consent";
+import { sealSavedAccount } from "@pi-dash/db/queries/payouts";
 import { account, session, user } from "@pi-dash/db/schema/auth";
 import { bankAccount } from "@pi-dash/db/schema/bank-account";
 import { eventRsvpPoll, eventRsvpVote } from "@pi-dash/db/schema/event-rsvp";
@@ -178,15 +179,19 @@ async function setup(variant: Variant) {
       channel: "sign_up",
       userId,
     });
+    const accountId = uuidv7();
     await db.insert(bankAccount).values({
       accountName: "E2E Erase Savings",
-      accountNumber: "123456789012",
       createdAt: now,
-      id: uuidv7(),
+      id: accountId,
       ifscCode: "HDFC0001234",
       isDefault: true,
       updatedAt: now,
       userId,
+      ...sealSavedAccount(accountId, {
+        accountNumber: "123456789012",
+        upiId: null,
+      }),
     });
     const hour = 60 * 60 * 1000;
     for (const [offset, attendance] of [

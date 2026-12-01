@@ -1,9 +1,3 @@
-import {
-  clearable,
-  isValidUpiHandle,
-  normalizeUpiHandle,
-  UPI_HANDLE_MESSAGE,
-} from "@pi-dash/shared/payout-account";
 import { defineMutator } from "@rocicorp/zero";
 import z from "zod";
 
@@ -14,7 +8,7 @@ import {
   mutatorAttachmentSchema as attachmentSchema,
   mutatorLineItemSchema as lineItemSchema,
 } from "../shared-schemas";
-import { type ClaimantBankFields, claimantBankFields } from "./claimant";
+import { claimantBankAccount, writeRequestPayout } from "./claimant";
 import { pickCostCentreId } from "./cost-centre-pick";
 import { assertNewRecord } from "./creation-invariant";
 import { assertNotOwnRequest } from "./lead-approval";
@@ -45,38 +39,20 @@ const advancePaymentApprovalKeyPrefixes = (id: string) => [
 
 export const createSchema = z.object({
   attachments: z.array(attachmentSchema),
-  bankAccountIfscCode: z.string().optional(),
-  bankAccountName: z.string().optional(),
-  bankAccountNumber: z.string().optional(),
-  bankAccountUpiId: z
-    .string()
-    .optional()
-    .refine((v) => !v?.trim() || isValidUpiHandle(v), UPI_HANDLE_MESSAGE),
+  /**
+   * One of the owner's saved accounts, chosen by ID so the server copies and
+   * re-encrypts its details; without one the payee is left as it is. On
+   * update it also lets a `requests.edit_all_statuses` holder correct the
+   * payee on someone else's advance payment.
+   */
+  claimantBankAccountId: z.string().optional(),
   costCentreId: z.string().optional(),
   id: z.string(),
   lineItems: z.array(lineItemSchema),
   title: z.string().min(1),
 });
 
-/**
- * Update takes one of the owner's saved accounts when a
- * `requests.edit_all_statuses` holder corrects the payee on someone else's
- * advance payment, chosen by ID so the server copies its details.
- */
-export const updateArgsSchema = createSchema.extend({
-  claimantBankAccountId: z.string().optional(),
-});
-
 const fk = (id: string) => ({ advancePaymentId: id });
-
-const entityFields = (args: z.infer<typeof createSchema>) => ({
-  // "" clears a part the newly chosen account doesn't have; undefined
-  // leaves it as it was.
-  bankAccountIfscCode: clearable(args.bankAccountIfscCode),
-  bankAccountName: args.bankAccountName,
-  bankAccountNumber: clearable(args.bankAccountNumber),
-  bankAccountUpiId: clearable(args.bankAccountUpiId, normalizeUpiHandle),
-});
 
 export const advancePaymentMutators = {
   approve: defineMutator(
@@ -189,9 +165,18 @@ export const advancePaymentMutators = {
       title: args.title,
       updatedAt: now,
       userId,
-      ...entityFields(args),
       costCentreId: await pickCostCentreId(tx, args.costCentreId),
     });
+    if (args.claimantBankAccountId) {
+      await writeRequestPayout(
+        tx,
+        "advancePayment",
+        args.id,
+        await claimantBankAccount(tx, userId, args.claimantBankAccountId, {
+          required: true,
+        })
+      );
+    }
 
     await insertRelations(
       fk(args.id),
@@ -388,7 +373,7 @@ export const advancePaymentMutators = {
     }
   ),
 
-  update: defineMutator(updateArgsSchema, async ({ tx, ctx, args }) => {
+  update: defineMutator(createSchema, async ({ tx, ctx, args }) => {
     assertIsLoggedIn(ctx);
     const { userId } = ctx;
     const canEditAnyStatus = can(ctx, "requests.edit_all_statuses");
@@ -403,20 +388,6 @@ export const advancePaymentMutators = {
       can(ctx, "requests.edit_own")
     );
 
-    // Only the owner chooses where they're paid (the owner never changes),
-    // except a `requests.edit_all_statuses` holder correcting it to one of
-    // the owner's own saved accounts.
-    let payout: Partial<ClaimantBankFields> = {};
-    if (entity.userId === userId) {
-      payout = entityFields(args);
-    } else if (canEditAnyStatus && args.claimantBankAccountId) {
-      payout = await claimantBankFields(
-        tx,
-        entity.userId,
-        args.claimantBankAccountId,
-        { required: true }
-      );
-    }
     const now = Date.now();
 
     await tx.mutate.advancePayment.update({
@@ -428,8 +399,26 @@ export const advancePaymentMutators = {
       id: args.id,
       title: args.title,
       updatedAt: now,
-      ...payout,
     });
+    // Only the owner chooses where they're paid (the owner never changes),
+    // except a `requests.edit_all_statuses` holder correcting it to one of
+    // the owner's own saved accounts. Without an account ID it stays.
+    if (
+      args.claimantBankAccountId &&
+      (entity.userId === userId || canEditAnyStatus)
+    ) {
+      await writeRequestPayout(
+        tx,
+        "advancePayment",
+        args.id,
+        await claimantBankAccount(
+          tx,
+          entity.userId,
+          args.claimantBankAccountId,
+          { required: true }
+        )
+      );
+    }
 
     await replaceRelations(
       fk(args.id),
