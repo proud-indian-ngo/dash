@@ -11,6 +11,7 @@ import { useState } from "react";
 import { toast } from "sonner";
 
 import { ConsentNotice } from "@/components/privacy/consent-notice";
+import { DeleteMyAccount } from "@/components/privacy/delete-my-account";
 import { DownloadMyData } from "@/components/privacy/download-my-data";
 import { setConsentFn } from "@/functions/consent";
 import { invalidateAuthCache } from "@/lib/auth-cache";
@@ -81,6 +82,7 @@ export function PrivacySection({ consents }: { consents: ConsentState }) {
         ))}
       </div>
       <DownloadMyData />
+      <DeleteMyAccount />
     </div>
   );
 }
