@@ -1,6 +1,6 @@
 {
-  "id": "f28eb66c-1571-4e6c-a89b-81974c367755",
-  "prevId": "6aafd113-14fa-450d-96ac-367b86db2a4a",
+  "id": "445f173c-de76-4a13-b788-62d3bcf87568",
+  "prevId": "9e3596c0-51df-43f2-b7d4-9a4f3f47cc68",
   "version": "7",
   "dialect": "postgresql",
   "tables": {
@@ -17540,6 +17540,13 @@
           "type": "text",
           "primaryKey": false,
           "notNull": true
+        },
+        "requires_two_factor": {
+          "name": "requires_two_factor",
+          "type": "boolean",
+          "primaryKey": false,
+          "notNull": true,
+          "default": false
         },
         "updated_at": {
           "name": "updated_at",
