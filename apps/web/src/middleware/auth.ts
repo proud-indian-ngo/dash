@@ -10,7 +10,7 @@ export const authMiddleware = createMiddleware().server(
     return next({
       context: {
         headers: request.headers,
-        session: session && withTwoFactorGate(session),
+        session: session && (await withTwoFactorGate(session)),
       },
     });
   }

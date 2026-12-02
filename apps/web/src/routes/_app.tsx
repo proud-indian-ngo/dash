@@ -47,6 +47,7 @@ export const Route = createFileRoute("/_app")({
       policiesPending,
       session,
       twoFactorPending,
+      twoFactorRequired,
     } = await getCachedAuth();
 
     if (!session) {
@@ -80,6 +81,7 @@ export const Route = createFileRoute("/_app")({
       permissions,
       photosAsked,
       session,
+      twoFactorRequired,
     };
   },
   component: AppLayout,

@@ -4,6 +4,7 @@ import { ADMIN_TIER_ROLES } from "@pi-dash/db/permissions";
 import { recordSignIn } from "@pi-dash/db/queries/account-activity";
 import { recordConsents } from "@pi-dash/db/queries/consent";
 import { isAuthEmailBlocked } from "@pi-dash/db/queries/email-suppression";
+import { roleRequiresTwoFactor } from "@pi-dash/db/queries/two-factor-roles";
 // biome-ignore lint/performance/noNamespaceImport: intentional
 import * as schema from "@pi-dash/db/schema/auth";
 // biome-ignore lint/performance/noNamespaceImport: intentional
@@ -429,9 +430,9 @@ async function refuseAdminTwoFactorDisable(
     return;
   }
   const session = await getSessionFromCtx(ctx);
-  if (session && ADMIN_TIER_ROLES.has(session.user.role ?? "")) {
+  if (session && (await roleRequiresTwoFactor(session.user.role ?? ""))) {
     throw new APIError("FORBIDDEN", {
-      message: "Admins must keep two-factor authentication on.",
+      message: "Your role requires two-factor authentication.",
     });
   }
 }

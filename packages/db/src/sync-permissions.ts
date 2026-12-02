@@ -3,6 +3,8 @@ import { and, eq, inArray, ne, notInArray, sql } from "drizzle-orm";
 import { db } from ".";
 import {
   ADMIN_PERMISSIONS,
+  ADMIN_TIER_ROLES,
+  ALWAYS_TWO_FACTOR_ROLE,
   EXTERNAL_USER_PERMISSIONS,
   FINANCE_ADMIN_PERMISSIONS,
   PERMISSIONS,
@@ -18,7 +20,7 @@ import { permission, role, rolePermission } from "./schema/permission";
  *
  * 1. Upserts all permissions from the PERMISSIONS constant
  * 2. Removes stale permissions (and their rolePermission rows via cascade)
- * 3. Ensures all system roles exist
+ * 3. Ensures all system roles exist, and that super_admin requires two-factor
  * 4. Deterministically syncs admin-tier and external-user permissions
  * 5. Adds required volunteer baseline permissions without removing manual grants
  */
@@ -81,10 +83,17 @@ export async function syncPermissions(): Promise<void> {
           id: systemRole.id,
           isSystem: systemRole.isSystem,
           name: systemRole.name,
+          // New admin tiers start out requiring two-factor; a super_admin
+          // can change the others later in Settings > Roles.
+          requiresTwoFactor: ADMIN_TIER_ROLES.has(systemRole.id),
         })
         .onConflictDoNothing();
     })
   );
+  await db
+    .update(role)
+    .set({ requiresTwoFactor: true })
+    .where(eq(role.id, ALWAYS_TWO_FACTOR_ROLE));
 
   // Deterministically sync permissions for the three admin-tier roles
   await Promise.all(

@@ -31,8 +31,11 @@ async function activeAccount(userId: string) {
     .from(user)
     .where(eq(user.id, userId))
     .limit(1);
-  // An admin tier without two-factor acts with no permissions here too.
-  return row && !row.banned ? withTwoFactorGate({ user: row }).user : null;
+  // A role that requires two-factor acts with no permissions here too until
+  // its holder turns it on.
+  return row && !row.banned
+    ? (await withTwoFactorGate({ user: row })).user
+    : null;
 }
 
 const NO_ACCOUNT: AccountToolResult = {

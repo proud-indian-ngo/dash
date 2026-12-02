@@ -1,6 +1,9 @@
 import { ArrowDown01Icon, ArrowLeft01Icon } from "@hugeicons/core-free-icons";
 import { HugeiconsIcon } from "@hugeicons/react";
-import { ADMIN_TIER_ROLES } from "@pi-dash/db/permissions";
+import {
+  ADMIN_TIER_ROLES,
+  ALWAYS_TWO_FACTOR_ROLE,
+} from "@pi-dash/db/permissions";
 import {
   Card,
   CardContent,
@@ -15,6 +18,7 @@ import {
   CollapsibleTrigger,
 } from "@pi-dash/design-system/components/ui/collapsible";
 import { Label } from "@pi-dash/design-system/components/ui/label";
+import { Switch } from "@pi-dash/design-system/components/ui/switch";
 import { useEventCallback } from "@pi-dash/design-system/hooks/use-event-callback";
 import { useIsMobile } from "@pi-dash/design-system/hooks/use-mobile";
 import { env } from "@pi-dash/env/web";
@@ -30,13 +34,16 @@ import { FormLayout } from "@/components/form/form-layout";
 import { InputField } from "@/components/form/input-field";
 import { TextareaField } from "@/components/form/textarea-field";
 import { SaveBar } from "@/components/settings/settings-ui";
+import { ConfirmDialog } from "@/components/shared/confirm-dialog";
 import { RecordNotFound } from "@/components/shared/not-found-state";
 import { PageHeader } from "@/components/shared/page-header";
 import { DetailPageSkeleton } from "@/components/shared/page-skeleton";
 import { Tag } from "@/components/shared/status-badge";
+import { useApp } from "@/context/app-context";
 import {
   getAllPermissions,
   getRoleById,
+  setRoleTwoFactor,
   updateRole,
 } from "@/functions/role-admin";
 import { useRecordTitle } from "@/hooks/use-record-title";
@@ -56,6 +63,7 @@ interface RoleData {
   isSystem: boolean;
   name: string;
   permissionIds: string[];
+  requiresTwoFactor: boolean;
 }
 
 type PermissionGroups = Record<
@@ -172,6 +180,94 @@ function symmetricDifferenceSize(
     }
   }
   return count;
+}
+
+/**
+ * Whether the role's holders must use two-factor. It saves on its own, apart
+ * from the role form, since system roles' other fields are read-only.
+ */
+function RoleTwoFactorCard({
+  onChange,
+  role,
+}: {
+  onChange: (required: boolean) => void;
+  role: RoleData;
+}) {
+  const { hasPermission } = useApp();
+  const setRoleTwoFactorFn = useServerFn(setRoleTwoFactor);
+  const [confirmOpen, setConfirmOpen] = useState(false);
+  const [saving, setSaving] = useState(false);
+  const locked = role.id === ALWAYS_TWO_FACTOR_ROLE;
+  const canChange = hasPermission("settings.role_two_factor") && !locked;
+
+  const save = useEventCallback(async (required: boolean) => {
+    setSaving(true);
+    const saved = required
+      ? "Two-factor is now required"
+      : "Two-factor is now optional";
+    try {
+      await setRoleTwoFactorFn({ data: { required, roleId: role.id } });
+      onChange(required);
+      toast.success(saved);
+    } catch (error) {
+      log.error({
+        action: "setRoleTwoFactor",
+        component: "RoleTwoFactorCard",
+        error: error instanceof Error ? error.message : String(error),
+        roleId: role.id,
+      });
+      toast.error(getErrorMessage(error));
+    }
+    setSaving(false);
+    setConfirmOpen(false);
+  });
+
+  let description =
+    "People with this role must set up an authenticator app before they can use the dashboard.";
+  if (locked) {
+    description = "Super admins always need two-factor authentication.";
+  } else if (!hasPermission("settings.role_two_factor")) {
+    description = `${description} Only a super admin can change this.`;
+  }
+
+  return (
+    <Card>
+      <CardContent>
+        <div className="flex items-center justify-between gap-6">
+          <div className="min-w-0 flex-1">
+            <Label className="text-sm font-medium" htmlFor="role-two-factor">
+              Require two-factor authentication
+            </Label>
+            <p className="text-muted-foreground mt-0.5 text-sm">
+              {description}
+            </p>
+          </div>
+          <Switch
+            checked={role.requiresTwoFactor}
+            disabled={!canChange || saving}
+            id="role-two-factor"
+            onCheckedChange={(next) => {
+              if (next) {
+                setConfirmOpen(true);
+              } else {
+                save(false);
+              }
+            }}
+          />
+        </div>
+      </CardContent>
+      <ConfirmDialog
+        confirmLabel="Require two-factor"
+        description="Everyone with this role who hasn't set it up is sent to set it up before they can do anything else in the dashboard."
+        loading={saving}
+        loadingLabel="Saving..."
+        onConfirm={() => save(true)}
+        onOpenChange={setConfirmOpen}
+        open={confirmOpen}
+        title={`Require two-factor for ${role.name}?`}
+      />
+    </Card>
+  );
 }
 
 function RoleEditPage() {
@@ -335,9 +431,19 @@ function RoleEditPage() {
       />
       {isSystemRole ? (
         <div className="border-border bg-muted/50 text-muted-foreground mt-4 rounded-md border p-3 text-sm">
-          This system role cannot be modified.
+          This system role's name and permissions are managed in code.
         </div>
       ) : null}
+      <div className="mt-6">
+        <RoleTwoFactorCard
+          onChange={(required) =>
+            setRoleData((prev) =>
+              prev ? { ...prev, requiresTwoFactor: required } : prev
+            )
+          }
+          role={roleData}
+        />
+      </div>
       <FormLayout className="mt-6 space-y-6" form={form} key={formKey}>
         <Card>
           <CardHeader>

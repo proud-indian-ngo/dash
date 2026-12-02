@@ -42,7 +42,7 @@ export async function requireSession(
     log.emit();
     return { error: Response.json({ error: "Unauthorized" }, { status: 401 }) };
   }
-  return { session: withTwoFactorGate(session) };
+  return { session: await withTwoFactorGate(session) };
 }
 
 export async function buildSessionContext(session: {

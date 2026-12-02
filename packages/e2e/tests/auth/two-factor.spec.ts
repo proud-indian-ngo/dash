@@ -19,6 +19,7 @@ const helperPath = path.resolve(
 
 type Person =
   | "backup"
+  | "custom"
   | "inactive"
   | "oauth"
   | "optional"
@@ -400,5 +401,68 @@ test.describe("Two-factor authentication", () => {
       isActive: true,
       sessions: 1,
     });
+  });
+
+  test("a super_admin requires two-factor for a role, and its holders must enrol", async ({
+    browser,
+    page,
+  }) => {
+    test.slow();
+    const holder = await fixture<Fixture>("setup", "custom");
+    const superAdmin = await browser.newContext({
+      storageState: path.resolve(
+        import.meta.dirname,
+        "../../.auth/super_admin.json"
+      ),
+    });
+    try {
+      const rolePage = await superAdmin.newPage();
+
+      // Super admin's own requirement is locked on.
+      await rolePage.goto("/settings/roles/super_admin");
+      const lockedSwitch = rolePage.getByRole("switch", {
+        name: "Require two-factor authentication",
+      });
+      await expect(lockedSwitch).toBeChecked();
+      await expect(lockedSwitch).toBeDisabled();
+
+      await rolePage.goto("/settings/roles/e2e_2fa_custom");
+      const roleSwitch = rolePage.getByRole("switch", {
+        name: "Require two-factor authentication",
+      });
+      await expect(roleSwitch).not.toBeChecked();
+      await roleSwitch.click();
+      await rolePage
+        .getByRole("alertdialog")
+        .getByRole("button", { name: "Require two-factor" })
+        .click();
+      await expect(
+        rolePage
+          .locator("[data-sonner-toast]")
+          .filter({ hasText: "Two-factor is now required" })
+      ).toBeVisible();
+      await expect(roleSwitch).toBeChecked();
+    } finally {
+      await superAdmin.close();
+    }
+
+    const state = await fixture<FixtureState>("state", "custom");
+    expect(state.audits).toContainEqual(
+      expect.objectContaining({
+        action: "role.two_factor.update",
+        actorRole: "super_admin",
+        outcome: "success",
+        targetId: "e2e_2fa_custom",
+      })
+    );
+
+    await submitPassword(page, holder, "/login?redirect=%2Fsettings%2Faccount");
+    await page.waitForURL(/\/two-factor-setup/);
+    await enrol(page, holder.password);
+    await page.waitForURL("/settings/account");
+    // The role requires it, so Settings offers no way to turn it off.
+    await expect(
+      page.getByRole("button", { exact: true, name: "Turn off" })
+    ).toHaveCount(0);
   });
 });

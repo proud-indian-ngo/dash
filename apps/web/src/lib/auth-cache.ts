@@ -42,6 +42,7 @@ const SIGNED_OUT = {
   policiesPending: false,
   session: null,
   twoFactorPending: false,
+  twoFactorRequired: false,
 };
 
 function pickAuth(result: AuthResult) {
@@ -54,6 +55,7 @@ function pickAuth(result: AuthResult) {
     policiesPending: result.policiesPending,
     session: result.session,
     twoFactorPending: result.twoFactorPending,
+    twoFactorRequired: result.twoFactorRequired,
   };
 }
 

@@ -1,6 +1,6 @@
-import { ADMIN_TIER_ROLES } from "@pi-dash/db/permissions";
 import { Button } from "@pi-dash/design-system/components/ui/button";
 import { useForm } from "@tanstack/react-form";
+import { useRouteContext } from "@tanstack/react-router";
 import { useState } from "react";
 import { toast } from "sonner";
 import z from "zod";
@@ -53,12 +53,12 @@ function DisableTwoFactorForm({ onClose }: { onClose: () => void }) {
   );
 }
 
-/** Settings > Account: two-factor is optional, except for admin tiers. */
+/** Settings > Account: two-factor is optional unless the role requires it. */
 export function TwoFactorCard() {
   const { data: session } = authClient.useSession();
   const [mode, setMode] = useState<"disable" | "enable" | null>(null);
   const enabled = session?.user.twoFactorEnabled === true;
-  const required = ADMIN_TIER_ROLES.has(session?.user.role ?? "");
+  const { twoFactorRequired: required } = useRouteContext({ from: "/_app" });
 
   let action = null;
   if (!enabled && mode === null) {
@@ -81,7 +81,7 @@ export function TwoFactorCard() {
         <SettingsRow
           description={
             required
-              ? "Required for admin accounts: a code from the app at every log in."
+              ? "Required for your role: a code from the app at every log in."
               : "Ask for a code from the app at every log in."
           }
           title="Authenticator app"

@@ -13,8 +13,8 @@ import { ZeroInit } from "@/components/zero-init";
 import { getCachedAuth, invalidateAuthCache } from "@/lib/auth-cache";
 import { signOut } from "@/lib/sign-out";
 
-// Outside the app layout, so its guard (which sends admins here until they
-// turn on two-factor) never runs.
+// Outside the app layout, so its guard (which sends people whose role
+// requires two-factor here until they turn it on) never runs.
 // biome-ignore assist/source/useSortedKeys: TanStack Router option order preserves route type inference.
 export const Route = createFileRoute("/two-factor-setup")({
   validateSearch: z.object({ redirect: z.string().optional() }),
@@ -74,9 +74,8 @@ function TwoFactorSetupPage() {
             Turn on two-factor authentication
           </h1>
           <p className="text-muted-foreground text-sm">
-            Admin accounts can change money, people and permissions, so they
-            need a code from an authenticator app as well as a password. Set it
-            up to open the dashboard.
+            Your role needs a code from an authenticator app as well as a
+            password. Set it up to open the dashboard.
           </p>
         </div>
         <TwoFactorEnrolment
