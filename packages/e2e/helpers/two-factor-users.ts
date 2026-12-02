@@ -1,9 +1,10 @@
 import { auth } from "@pi-dash/auth";
 import { db } from "@pi-dash/db";
 import { auditLog } from "@pi-dash/db/schema/audit-log";
-import { user } from "@pi-dash/db/schema/auth";
+import { session, user } from "@pi-dash/db/schema/auth";
 import { ensureCurrentConsent } from "@pi-dash/db/seed-consent";
-import { and, desc, eq } from "drizzle-orm";
+import { createEmailVerificationToken } from "better-auth/api";
+import { and, count, desc, eq } from "drizzle-orm";
 
 import { enableTwoFactor } from "./two-factor-seed";
 
@@ -17,16 +18,37 @@ import { enableTwoFactor } from "./two-factor-seed";
  * - `optional`: a volunteer who turns it on in Settings.
  * - `reset`: an admin with two-factor whose phone is lost.
  * - `oauth`: a volunteer with two-factor who connects an assistant.
+ * - `unverified`: an admin with two-factor whose email is unverified again.
+ * - `inactive`: a deactivated volunteer with two-factor.
  */
-const PEOPLE = {
+type Person =
+  | "backup"
+  | "inactive"
+  | "oauth"
+  | "optional"
+  | "pending"
+  | "reset"
+  | "totp"
+  | "unverified";
+
+const PEOPLE: Record<
+  Person,
+  {
+    emailVerified?: boolean;
+    isActive?: boolean;
+    role: string;
+    twoFactor: boolean;
+  }
+> = {
   backup: { role: "volunteer", twoFactor: true },
+  inactive: { isActive: false, role: "volunteer", twoFactor: true },
   oauth: { role: "volunteer", twoFactor: true },
   optional: { role: "volunteer", twoFactor: false },
   pending: { role: "super_admin", twoFactor: false },
   reset: { role: "admin", twoFactor: true },
   totp: { role: "volunteer", twoFactor: true },
-} as const;
-type Person = keyof typeof PEOPLE;
+  unverified: { emailVerified: false, role: "admin", twoFactor: true },
+};
 
 const PASSWORD = "E2E-two-factor-password-1";
 const BACKUP_CODES = ["e2eB1-aaaaa", "e2eB2-bbbbb"];
@@ -40,21 +62,39 @@ async function setup(person: Person) {
     body: { email, name: `E2E Two-Factor ${person}`, password: PASSWORD },
   });
   const userId = created.user.id;
+  const { emailVerified = true, isActive = true, role } = PEOPLE[person];
   await db
     .update(user)
-    .set({ emailVerified: true, role: PEOPLE[person].role })
+    .set({ emailVerified, isActive, role })
     .where(eq(user.id, userId));
   await ensureCurrentConsent(userId);
   if (PEOPLE[person].twoFactor) {
     await enableTwoFactor(userId, { backupCodes: BACKUP_CODES });
   }
-  return { backupCodes: BACKUP_CODES, email, password: PASSWORD, userId };
+  const secret = process.env.BETTER_AUTH_SECRET;
+  if (!secret) {
+    throw new Error(
+      "BETTER_AUTH_SECRET is required to sign verification links"
+    );
+  }
+  return {
+    backupCodes: BACKUP_CODES,
+    email,
+    password: PASSWORD,
+    userId,
+    verificationToken: await createEmailVerificationToken(secret, email),
+  };
 }
 
-/** The person's two-factor flag and the audit rows naming them. */
+/** The person's account flags, session count and the audit rows naming them. */
 async function state(person: Person) {
   const [row] = await db
-    .select({ id: user.id, twoFactorEnabled: user.twoFactorEnabled })
+    .select({
+      emailVerified: user.emailVerified,
+      id: user.id,
+      isActive: user.isActive,
+      twoFactorEnabled: user.twoFactorEnabled,
+    })
     .from(user)
     .where(eq(user.email, emailOf(person)));
   if (!row) {
@@ -70,7 +110,17 @@ async function state(person: Person) {
     .from(auditLog)
     .where(and(eq(auditLog.targetType, "user"), eq(auditLog.targetId, row.id)))
     .orderBy(desc(auditLog.attemptedAt));
-  return { audits, twoFactorEnabled: row.twoFactorEnabled };
+  const [sessions] = await db
+    .select({ total: count() })
+    .from(session)
+    .where(eq(session.userId, row.id));
+  return {
+    audits,
+    emailVerified: row.emailVerified,
+    isActive: row.isActive,
+    sessions: sessions?.total ?? 0,
+    twoFactorEnabled: row.twoFactorEnabled,
+  };
 }
 
 const [action, personArg] = process.argv.slice(2);

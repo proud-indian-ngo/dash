@@ -19,13 +19,14 @@ import {
 } from "@pi-dash/shared/consent";
 import { TURNSTILE_ACTIONS } from "@pi-dash/shared/turnstile";
 import { MIN_VOLUNTEER_AGE_MESSAGE } from "@pi-dash/shared/volunteer-age";
-import { betterAuth } from "better-auth";
+import { type BetterAuthPlugin, betterAuth } from "better-auth";
 import { drizzleAdapter } from "better-auth/adapters/drizzle";
 import {
   APIError,
   createAuthMiddleware,
   getSessionFromCtx,
 } from "better-auth/api";
+import { deleteSessionCookie } from "better-auth/cookies";
 import { admin, captcha, jwt, twoFactor } from "better-auth/plugins";
 import { adminAc, userAc } from "better-auth/plugins/admin/access";
 import { tanstackStartCookies } from "better-auth/tanstack-start";
@@ -435,6 +436,58 @@ async function refuseAdminTwoFactorDisable(
   }
 }
 
+const SIGN_IN_PATHS = new Set([
+  "/sign-in/email",
+  "/two-factor/verify-backup-code",
+  "/two-factor/verify-totp",
+]);
+const SESSION_START_PATHS = new Set([...SIGN_IN_PATHS, "/verify-email"]);
+
+/**
+ * Sign-in side effects, run after twoFactor() has dropped a session that
+ * still needs its second step. A verification link proves only the inbox,
+ * so it never signs in an account with two-factor on.
+ */
+const signInFollowUp = {
+  hooks: {
+    after: [
+      {
+        handler: createAuthMiddleware(async (ctx) => {
+          const newSession = ctx.context.newSession;
+          if (!newSession) {
+            return;
+          }
+          if (
+            ctx.path === "/verify-email" &&
+            (newSession.user as { twoFactorEnabled?: boolean | null })
+              .twoFactorEnabled
+          ) {
+            deleteSessionCookie(ctx, true);
+            await ctx.context.internalAdapter.deleteSession(
+              newSession.session.token
+            );
+            ctx.context.setNewSession(null);
+            return;
+          }
+          const userId = newSession.user.id;
+          withFireAndForgetLog(
+            { hook: "afterSessionStart", userId },
+            async () => {
+              await recordSignIn(userId);
+            }
+          );
+          if (SIGN_IN_PATHS.has(ctx.path)) {
+            await handleAfterSignIn(ctx);
+          }
+        }),
+        matcher: (context: { path?: string }) =>
+          SESSION_START_PATHS.has(context.path ?? ""),
+      },
+    ],
+  },
+  id: "sign-in-follow-up",
+} satisfies BetterAuthPlugin;
+
 /** The page a verification email links to; it verifies on a button press. */
 export function verifyEmailPageUrl(token: string, redirect?: string): string {
   return `${env.BETTER_AUTH_URL}/verify-email?token=${token}${
@@ -470,10 +523,14 @@ export const auth = betterAuth({
     session: {
       create: {
         // biome-ignore lint/suspicious/useAwait: better-auth requires async return type
-        after: async (session) => {
+        after: async (session, context) => {
           // The inactivity rule counts real sign-ins, not an admin's
-          // impersonation.
-          if (session.impersonatedBy) {
+          // impersonation. Sign-in paths record in signInFollowUp, once the
+          // second step has passed.
+          if (
+            session.impersonatedBy ||
+            SESSION_START_PATHS.has(context?.path ?? "")
+          ) {
             return;
           }
           withFireAndForgetLog(
@@ -578,14 +635,7 @@ export const auth = betterAuth({
     after: createAuthMiddleware(async (ctx) => {
       if (ctx.path === "/sign-up/email") {
         await handleAfterSignUp(ctx);
-        return;
       }
-
-      if (ctx.path !== "/sign-in/email") {
-        return;
-      }
-
-      await handleAfterSignIn(ctx);
     }),
     before: createAuthMiddleware(async (ctx) => {
       rejectClientCallbackUrls(ctx);
@@ -629,6 +679,8 @@ export const auth = betterAuth({
     // (two-factor-gate.ts). Before mcp(), so a sign-in that still needs its
     // second step drops the session before the OAuth flow could use it.
     twoFactor({ issuer: "Proud Indian" }),
+    // After twoFactor(), so it sees only sessions that survive the second step.
+    signInFollowUp,
     // Signs the access tokens assistants get when someone connects their
     // account (assistants.md).
     jwt(),

@@ -17,13 +17,22 @@ const helperPath = path.resolve(
   "../../helpers/two-factor-users.ts"
 );
 
-type Person = "backup" | "oauth" | "optional" | "pending" | "reset" | "totp";
+type Person =
+  | "backup"
+  | "inactive"
+  | "oauth"
+  | "optional"
+  | "pending"
+  | "reset"
+  | "totp"
+  | "unverified";
 
 interface Fixture {
   backupCodes: string[];
   email: string;
   password: string;
   userId: string;
+  verificationToken: string;
 }
 
 interface FixtureState {
@@ -33,6 +42,9 @@ interface FixtureState {
     outcome: string;
     targetId: string | null;
   }[];
+  emailVerified: boolean;
+  isActive: boolean;
+  sessions: number;
   twoFactorEnabled: boolean;
 }
 
@@ -344,5 +356,49 @@ test.describe("Two-factor authentication", () => {
     await expect(
       page.getByText(`Signed in as ${volunteer.email}`)
     ).toBeVisible();
+  });
+
+  test("a verification link does not sign in an account with two-factor", async ({
+    page,
+  }) => {
+    const admin = await fixture<Fixture>("setup", "unverified");
+
+    await page.goto(`/verify-email?token=${admin.verificationToken}`);
+    await page.getByRole("button", { name: "Confirm email" }).click();
+    await page.waitForURL(/\/login\?.*status=email-verified/);
+    expect(await fixture<FixtureState>("state", "unverified")).toMatchObject({
+      emailVerified: true,
+      sessions: 0,
+    });
+    const current = await page.request.get("/api/auth/get-session");
+    expect(await current.json()).toBeNull();
+
+    // Signing in still asks for the code.
+    await submitPassword(page, admin);
+    await expect(challengeHeading(page)).toBeVisible();
+  });
+
+  test("a deactivated account comes back only after the code step", async ({
+    page,
+  }) => {
+    const volunteer = await fixture<Fixture>("setup", "inactive");
+
+    await submitPassword(page, volunteer);
+    await expect(challengeHeading(page)).toBeVisible();
+    expect(await fixture<FixtureState>("state", "inactive")).toMatchObject({
+      isActive: false,
+      sessions: 0,
+    });
+
+    await page.getByLabel("Authentication code").fill(totpCode());
+    await page.getByRole("button", { name: "Verify and log in" }).click();
+    await page.waitForURL("/");
+    await expect(
+      page.getByRole("heading", { name: "Dashboard" })
+    ).toBeVisible();
+    expect(await fixture<FixtureState>("state", "inactive")).toMatchObject({
+      isActive: true,
+      sessions: 1,
+    });
   });
 });
