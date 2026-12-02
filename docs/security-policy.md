@@ -5,7 +5,7 @@ How Proud Indian keeps the personal data in the dashboard and its services safe.
 ## Access
 
 - Give each person the least access their work needs. Admin roles (`super_admin`, `admin`, `finance_admin`) and infrastructure accounts go only to people whose work needs them, with the security lead's agreement.
-- Every admin role signs in with an authenticator app as a second factor; the dashboard enforces it. Use a second factor on every infrastructure account that offers one.
+- Every admin role signs in with an authenticator app as a second factor; the dashboard enforces it. Keep `admin` and `finance_admin` required in Settings > Roles (`super_admin` always is), and require it for any custom role that can see personal data in bulk or move money. Use a second factor on every infrastructure account that offers one.
 - Use your own account. Don't share passwords, dashboard sessions or provider logins; where a provider has only one login, keep it in a password manager the security lead controls.
 - Before getting an admin role, a person agrees in writing to keep what they see confidential, to use it only for Proud Indian's work, and to follow this page.
 
