@@ -14,6 +14,16 @@ import { createRequestLogger } from "evlog";
 
 import { enqueue } from "./enqueue";
 
+function logFollowUpFailure(
+  error: unknown,
+  fields: { reason: string; userId: string }
+): void {
+  const log = createRequestLogger({ method: "JOB", path: "erase-account" });
+  log.set(fields);
+  log.error(error instanceof Error ? error : String(error));
+  log.emit();
+}
+
 /**
  * Erases an account (see `eraseAccount`), then, best-effort, takes the
  * person out of their WhatsApp groups, deletes their uploaded avatar and
@@ -66,9 +76,14 @@ export async function eraseAccountAndFollowUp(
       })
     : null;
   // Best-effort and awaited: the account is already erased, so a failure is
-  // logged, not thrown.
+  // logged, not thrown. PostHog goes on its own so a failure there doesn't
+  // skip the rest.
   try {
     await enqueue("posthog-delete-person", { userId });
+  } catch (error) {
+    logFollowUpFailure(error, { reason, userId });
+  }
+  try {
     if (person.phone && groupJids.length > 0) {
       await enqueue("whatsapp-remove-from-all-groups", {
         groupJids,
@@ -85,10 +100,7 @@ export async function eraseAccountAndFollowUp(
       await sendUserDeletedEmail(email);
     }
   } catch (error) {
-    const log = createRequestLogger({ method: "JOB", path: "erase-account" });
-    log.set({ reason, userId });
-    log.error(error instanceof Error ? error : String(error));
-    log.emit();
+    logFollowUpFailure(error, { reason, userId });
   }
   return true;
 }

@@ -20,6 +20,20 @@ async function fixture<T>(action: "cleanup" | "erased" | "setup") {
   return JSON.parse(stdout.trim()) as T;
 }
 
+async function posthogDeletion<T>(action: "queued" | "user-id", arg: string) {
+  const { stdout } = await execFileAsync(
+    "bun",
+    [
+      "run",
+      path.resolve(import.meta.dirname, "../../helpers/posthog-deletion.ts"),
+      action,
+      arg,
+    ],
+    { env: process.env }
+  );
+  return JSON.parse(stdout.trim()) as T;
+}
+
 interface Volunteer {
   email: string;
   groupJid: string;
@@ -48,6 +62,10 @@ test("a volunteer deletes their own account: scrubbed, signed out and out of the
       headers: { "x-forwarded-for": "192.0.2.222" },
     });
     expect(signIn.ok()).toBe(true);
+    const { id } = await posthogDeletion<{ id: string }>(
+      "user-id",
+      volunteer.email
+    );
 
     await page.goto("/settings/privacy");
     await page.getByRole("button", { name: "Delete my account" }).click();
@@ -87,6 +105,8 @@ test("a volunteer deletes their own account: scrubbed, signed out and out of the
         phone: null,
       },
     });
+
+    expect(await posthogDeletion("queued", id)).toEqual({ total: 1 });
 
     // The old password no longer signs in.
     const again = await page.request.post("/api/auth/sign-in/email", {
