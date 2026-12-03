@@ -12,12 +12,12 @@ const helperPath = path.resolve(
 );
 
 /**
- * `prompt`: no consent on file; `expired-ban`: agreed, ban already expired;
+ * `prompt`: no consent on file, in the orientation group; `expired-ban`: agreed, ban already expired;
  * `photos`: agreed but never asked about photos, on an event;
  * `old-analytics`: agreed to everything before the analytics wording changed.
  */
 async function fixture<T>(
-  action: "banned" | "cleanup" | "consents" | "setup",
+  action: "banned" | "cleanup" | "consents" | "default-group-jobs" | "setup",
   volunteer: "expired-ban" | "old-analytics" | "photos" | "prompt"
 ) {
   const { stdout } = await execFileAsync(
@@ -32,6 +32,7 @@ interface Volunteer {
   email: string;
   eventId?: string;
   groupJid: string;
+  orientationJid?: string;
   password: string;
   phone: string;
 }
@@ -54,10 +55,8 @@ const answer = (granted: boolean) => ({
 test("a volunteer with no consent on file answers the notice, then changes a choice in Settings", async ({
   page,
 }, testInfo) => {
-  const { groupJid, phone, ...volunteer } = await fixture<Volunteer>(
-    "setup",
-    "prompt"
-  );
+  const { groupJid, orientationJid, phone, ...volunteer } =
+    await fixture<Volunteer>("setup", "prompt");
   try {
     const signIn = await page.request.post("/api/auth/sign-in/email", {
       data: volunteer,
@@ -101,6 +100,16 @@ test("a volunteer with no consent on file answers the notice, then changes a cho
       age_18_plus: answer(true),
       whatsapp_groups: answer(true),
     });
+
+    // A yes adds them to their default group but never takes them out of
+    // the orientation group, where admins and hosts stay on purpose.
+    await expect
+      .poll(() => fixture<string[]>("default-group-jobs", "prompt"), {
+        timeout: 20_000,
+      })
+      .toEqual(["completed"]);
+    const orientationRemovals = await gowa("removals", orientationJid ?? "");
+    expect(orientationRemovals).not.toContain(phone.replace("+", ""));
 
     // Analytics is asked once, on the dashboard, until it is answered.
     const question = page.getByRole("complementary", {
@@ -147,7 +156,11 @@ test("a volunteer with no consent on file answers the notice, then changes a cho
       )
       .toContain(phone.replace("+", ""));
     await testInfo.attach("consents.json", {
-      body: JSON.stringify({ agreed, removed, withdrawn }, null, 2),
+      body: JSON.stringify(
+        { agreed, orientationRemovals, removed, withdrawn },
+        null,
+        2
+      ),
       contentType: "application/json",
     });
   } finally {

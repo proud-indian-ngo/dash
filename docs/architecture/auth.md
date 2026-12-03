@@ -100,6 +100,8 @@ Admin-tier and technical roles can't be edited, and system roles or roles with u
 
 New sign-ups get `unoriented_volunteer` and join the orientation WhatsApp group. An admin orients a volunteer by changing their role to `volunteer`, and the orientation job moves them to the all-volunteers group. Kalakriti enrolment or responsibility ([roster and orientation](kalakriti-registration.md#volunteer-roster-and-orientation)) and being marked present at an event ([attendance](teams-and-events.md#attendance)) also promote, with the same transaction and post-commit effects. Nothing demotes automatically.
 
+Only a promotion takes someone out of the orientation group. Admins and orientation hosts stay in it on purpose, so a path that merely puts someone in their default group, such as a yes to WhatsApp groups, passes `joinOnly`.
+
 ## Data rights
 
 The DPDP Act lets people see, correct and erase their data, name a nominee and complain (s.11 to 14). Rule 14(3) caps our answer at 90 days, which the privacy policy publishes; we aim for 30.

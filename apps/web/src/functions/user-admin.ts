@@ -426,6 +426,7 @@ export const updateUserAdmin = createServerFn({ method: "POST" })
             async () => {
               await enqueue("whatsapp-manage-orientation", {
                 isOriented: whatsappSyncPlan.isOriented,
+                joinOnly: !whatsappSyncPlan.promoted,
                 userId: data.userId,
               });
             }

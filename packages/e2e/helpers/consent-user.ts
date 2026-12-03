@@ -2,6 +2,7 @@ import { auth } from "@pi-dash/auth";
 import { db } from "@pi-dash/db";
 import { loadConsentState, recordConsents } from "@pi-dash/db/queries/consent";
 import { sealSavedAccount } from "@pi-dash/db/queries/payouts";
+import { appConfig } from "@pi-dash/db/schema/app-config";
 import { account, session, user } from "@pi-dash/db/schema/auth";
 import { bankAccount } from "@pi-dash/db/schema/bank-account";
 import { eventRsvpPoll, eventRsvpVote } from "@pi-dash/db/schema/event-rsvp";
@@ -14,7 +15,7 @@ import { dataRightsRequest } from "@pi-dash/db/schema/private/data-rights";
 import { team, teamMember } from "@pi-dash/db/schema/team";
 import { teamEvent, teamEventMember } from "@pi-dash/db/schema/team-event";
 import { whatsappGroup } from "@pi-dash/db/schema/whatsapp-group";
-import { and, eq, inArray } from "drizzle-orm";
+import { and, eq, inArray, sql } from "drizzle-orm";
 import { uuidv7 } from "uuidv7";
 
 /**
@@ -22,7 +23,8 @@ import { uuidv7 } from "uuidv7";
  * run in parallel. Setup recreates them each run.
  *
  * - `prompt`: no consent on file, like everyone who signed up before the
- *   notice existed.
+ *   notice existed, and already in the orientation group (as admins and
+ *   orientation hosts are).
  * - `expired-ban`: agreed to everything, under a temporary ban that has
  *   already expired, so their next sign-in lifts it.
  * - `photos`: agreed to everything but never asked about photos, and a
@@ -64,6 +66,8 @@ type Variant = keyof typeof VOLUNTEERS;
 const PASSWORD = "E2E-consent-password-1";
 // Unique to this fixture: editions are one per year.
 const ERASE_EDITION_YEAR = 2198;
+const ORIENTATION_GROUP = "E2E Consent Orientation";
+const ORIENTATION_CONFIG_KEY = "orientation_group_id";
 
 /** An erased volunteer keeps no email, but the request log still names them. */
 function erasedUserIds(email: string) {
@@ -88,6 +92,23 @@ async function cleanup(variant: Variant) {
     .where(eq(dataRightsRequest.requesterContact, volunteer.email));
   await db.delete(team).where(eq(team.name, volunteer.team));
   await db.delete(whatsappGroup).where(eq(whatsappGroup.name, volunteer.team));
+  if (variant === "prompt") {
+    await db.delete(appConfig).where(
+      and(
+        eq(appConfig.key, ORIENTATION_CONFIG_KEY),
+        inArray(
+          appConfig.value,
+          db
+            .select({ id: sql<string>`${whatsappGroup.id}::text` })
+            .from(whatsappGroup)
+            .where(eq(whatsappGroup.name, ORIENTATION_GROUP))
+        )
+      )
+    );
+    await db
+      .delete(whatsappGroup)
+      .where(eq(whatsappGroup.name, ORIENTATION_GROUP));
+  }
 }
 
 async function setup(variant: Variant) {
@@ -137,6 +158,30 @@ async function setup(variant: Variant) {
     userId,
   });
   let eventId: string | undefined;
+  let orientationJid: string | undefined;
+  if (variant === "prompt") {
+    // The dashboard's orientation group, so a yes can be seen not to leave it.
+    orientationJid = `e2e-orientation-${now.getTime()}@g.us`;
+    const orientationId = uuidv7();
+    await db.insert(whatsappGroup).values({
+      createdAt: now,
+      id: orientationId,
+      jid: orientationJid,
+      name: ORIENTATION_GROUP,
+      updatedAt: now,
+    });
+    await db
+      .insert(appConfig)
+      .values({
+        key: ORIENTATION_CONFIG_KEY,
+        updatedAt: now,
+        value: orientationId,
+      })
+      .onConflictDoUpdate({
+        set: { updatedAt: now, value: orientationId },
+        target: appConfig.key,
+      });
+  }
   if (variant === "photos") {
     await recordConsents({
       answers: {
@@ -315,9 +360,25 @@ async function setup(variant: Variant) {
     email: volunteer.email,
     eventId,
     groupJid,
+    orientationJid,
     password: PASSWORD,
     phone: volunteer.phone,
   };
+}
+
+/**
+ * The states of the volunteer's default-group jobs as an oriented volunteer
+ * (an unoriented one may run when the account is created).
+ */
+async function defaultGroupJobs(variant: Variant) {
+  const rows = await db.execute<{ state: string }>(
+    sql`select j.state from pgboss.job j
+        join "user" u on u.id = j.data->>'userId'
+        where j.name = 'whatsapp-manage-orientation'
+          and j.data->>'isOriented' = 'true'
+          and u.email = ${VOLUNTEERS[variant].email}`
+  );
+  return rows.map((row) => row.state);
 }
 
 async function consents(variant: Variant) {
@@ -429,6 +490,8 @@ if (action === "setup") {
   result = await consents(variant);
 } else if (action === "erased") {
   result = await erased(variant);
+} else if (action === "default-group-jobs") {
+  result = await defaultGroupJobs(variant);
 } else if (action === "banned") {
   result = await banned(variant);
 } else if (action === "cleanup") {
