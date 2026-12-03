@@ -3,6 +3,28 @@ import { beforeEach, describe, expect, it, mock } from "bun:test";
 const enqueue = mock();
 mock.module("@pi-dash/jobs/enqueue", () => ({ enqueue }));
 
+// The real copy decrypts the saved account and re-encrypts it for the
+// request; here it records which saved account the request is paid from.
+mock.module("@pi-dash/db/queries/payouts", () => ({
+  writeRequestPayout: async (
+    tx: {
+      update: () => {
+        set: (values: Record<string, unknown>) => {
+          where: () => Promise<void>;
+        };
+      };
+    },
+    _table: string,
+    _requestId: string,
+    source: { accountId: string } | null
+  ) => {
+    await tx
+      .update()
+      .set({ payoutAccountId: source?.accountId ?? null })
+      .where();
+  },
+}));
+
 import type { AsyncTask } from "../../context";
 import {
   matchesScope,
@@ -152,9 +174,6 @@ const volunteerCtx = () => context("ravi", ["requests.create"]);
 
 const createArgs = {
   attachments: [],
-  bankAccountIfscCode: "ICIC0000001",
-  bankAccountName: "Asha's own account",
-  bankAccountNumber: "000000000001",
   chargedTo: "organisation",
   expenseDate: Date.parse("2026-09-01"),
   id: "r-1",
@@ -190,11 +209,9 @@ describe("reimbursement.create for someone else", () => {
       tx: db.tx,
     } as never);
     const [row] = db.rows("reimbursement");
-    expect(row).toMatchObject({
-      bankAccountNumber: "000000000001",
-      createdBy: "ravi",
-      userId: "ravi",
-    });
+    expect(row).toMatchObject({ createdBy: "ravi", userId: "ravi" });
+    // No account chosen: the payee is left as it is.
+    expect(row).not.toHaveProperty("payoutAccountId");
     expect(db.rows("reimbursementHistory")[0]?.note).toBeNull();
     await runTasks(ctx.asyncTasks);
     expect(enqueue.mock.calls.map(([name]) => name)).toEqual([
@@ -250,10 +267,8 @@ describe("reimbursement.create for someone else", () => {
     } as never);
 
     expect(db.rows("reimbursement")[0]).toMatchObject({
-      bankAccountIfscCode: "SBIN0001234",
-      bankAccountName: "Ravi Kumar",
-      bankAccountNumber: "111122223333",
       createdBy: "asha",
+      payoutAccountId: "acct-ravi",
       userId: "ravi",
     });
     expect(db.rows("reimbursementHistory")[0]).toMatchObject({
@@ -299,7 +314,7 @@ describe("reimbursement.create for someone else", () => {
       createdBy: "asha",
       userId: "ravi",
     });
-    expect(db.rows("reimbursement")[0]?.bankAccountNumber).toBeUndefined();
+    expect(db.rows("reimbursement")[0]).not.toHaveProperty("payoutAccountId");
   });
 
   it("refuses a bank account that isn't the claimant's", async () => {
@@ -351,11 +366,9 @@ function seededRequest(
     {
       reimbursement: [
         {
-          bankAccountIfscCode: "SBIN0001234",
-          bankAccountName: "Ravi Kumar",
-          bankAccountNumber: "111122223333",
           createdBy: "asha",
           id: "r-1",
+          payoutAccountId: "acct-ravi",
           rejectionReason: status === "rejected" ? "Duplicate" : null,
           status,
           title: "Travel",
@@ -405,10 +418,8 @@ describe("reimbursement.changeClaimant", () => {
       } as never);
 
       expect(db.rows("reimbursement")[0]).toMatchObject({
-        bankAccountIfscCode: "HDFC0001234",
-        bankAccountName: "Meena S",
-        bankAccountNumber: "999988887777",
         createdBy: "asha",
+        payoutAccountId: "acct-meena",
         status,
         userId: "meena",
       });
@@ -550,7 +561,7 @@ describe("reimbursement.changeClaimant", () => {
         tx: db.tx,
       } as never)
     ).rejects.toThrow(CHOOSE_CLAIMANT_ACCOUNT_MESSAGE);
-    expect(db.rows("reimbursement")[0]?.bankAccountNumber).toBe("111122223333");
+    expect(db.rows("reimbursement")[0]?.payoutAccountId).toBe("acct-ravi");
   });
 
   it("requires choosing an account when the new claimant has one", async () => {
@@ -572,9 +583,7 @@ describe("reimbursement.changeClaimant", () => {
       tx: db.tx,
     } as never);
     expect(db.rows("reimbursement")[0]).toMatchObject({
-      bankAccountIfscCode: null,
-      bankAccountName: null,
-      bankAccountNumber: null,
+      payoutAccountId: null,
       userId: "nobank",
     });
   });

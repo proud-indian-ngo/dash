@@ -6,10 +6,11 @@ import { and, eq, isNull, ne, or } from "drizzle-orm";
 /**
  * Puts a test user's bank accounts back to the seed: removes every other
  * account and makes the seeded one (number ending 7890, see
- * helpers/seed/core.ts) the default. Run with Bun as a script because
+ * helpers/seed/core.ts) the default. Numbers are stored encrypted, so the
+ * seeded one is found by its last four. Run with Bun as a script because
  * Playwright's Node runner cannot load `@pi-dash/db`. Prints one JSON value.
  */
-const SEED_ACCOUNT_NUMBER = "1234567890";
+const SEED_ACCOUNT_LAST4 = "7890";
 
 const [email = ""] = process.argv.slice(2);
 const [owner] = await db
@@ -26,8 +27,8 @@ const removed = await db.transaction(async (tx) => {
       and(
         eq(bankAccount.userId, owner.id),
         or(
-          isNull(bankAccount.accountNumber),
-          ne(bankAccount.accountNumber, SEED_ACCOUNT_NUMBER)
+          isNull(bankAccount.accountNumberLast4),
+          ne(bankAccount.accountNumberLast4, SEED_ACCOUNT_LAST4)
         )
       )
     )
@@ -38,7 +39,7 @@ const removed = await db.transaction(async (tx) => {
     .where(
       and(
         eq(bankAccount.userId, owner.id),
-        eq(bankAccount.accountNumber, SEED_ACCOUNT_NUMBER)
+        eq(bankAccount.accountNumberLast4, SEED_ACCOUNT_LAST4)
       )
     )
     .returning({ id: bankAccount.id });

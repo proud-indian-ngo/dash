@@ -189,6 +189,10 @@ function ReimbursementFormInner({
 
   // Set once the person picks an account in this form.
   const bankAccountPickedByUser = useRef(false);
+  // Set once an edit's payee changes: the person picked an account, or the
+  // picker replaced a stored payee that is no longer listed. A correction
+  // of someone else's payee counts only the person's pick.
+  const payeeChanged = useRef(false);
 
   const form = useForm({
     defaultValues,
@@ -196,23 +200,14 @@ function ReimbursementFormInner({
       const value = requestFormSchema.parse(rawValue);
       const id = entityId;
       const typeLabel = REQUEST_TYPE_LABELS[value.type];
-      // A correction is sent only when an account was picked here, never
-      // for one the picker filled in on its own.
-      let payee: "claimantAccount" | "keep" | "send" = "send";
-      if (payeeUserId) {
-        payee = bankAccountPickedByUser.current ? "claimantAccount" : "keep";
-      } else if (disableBankAccountSelection) {
-        payee = "keep";
-      }
       const mutation = buildMutation(
         zero,
         value,
         id,
         existingId,
-        bankAccountList,
         voucherLimitPaise,
         forOthers ? claimantId : undefined,
-        payee
+        !isEdit || payeeChanged.current
       );
 
       const mutatorNameMap = {
@@ -243,14 +238,23 @@ function ReimbursementFormInner({
     fields: ReturnType<typeof bankAccountFormFields>,
     options?: { dontUpdateMeta: boolean; dontValidate: boolean }
   ) {
+    form.setFieldValue("bankAccountId", fields.bankAccountId, options);
     form.setFieldValue("bankAccountName", fields.bankAccountName, options);
-    form.setFieldValue("bankAccountNumber", fields.bankAccountNumber, options);
+    form.setFieldValue(
+      "bankAccountNumberLast4",
+      fields.bankAccountNumberLast4,
+      options
+    );
     form.setFieldValue(
       "bankAccountIfscCode",
       fields.bankAccountIfscCode,
       options
     );
-    form.setFieldValue("bankAccountUpiId", fields.bankAccountUpiId, options);
+    form.setFieldValue(
+      "bankAccountUpiIdMasked",
+      fields.bankAccountUpiIdMasked,
+      options
+    );
   }
 
   // A new request follows the (claimant's) default account as it syncs in
@@ -264,12 +268,7 @@ function ReimbursementFormInner({
       !(
         defaultBankAccount &&
         shouldApplyDefaultBankAccount({
-          current: {
-            accountName: form.getFieldValue("bankAccountName"),
-            accountNumber: form.getFieldValue("bankAccountNumber"),
-            ifscCode: form.getFieldValue("bankAccountIfscCode"),
-            upiId: form.getFieldValue("bankAccountUpiId"),
-          },
+          currentId: form.getFieldValue("bankAccountId"),
           defaultAccount: defaultBankAccount,
           enabled: followsDefaultBankAccount,
           pickedByUser: bankAccountPickedByUser.current,
@@ -294,13 +293,19 @@ function ReimbursementFormInner({
   const stableSelector0 = useEventCallback(
     (state: {
       values: {
-        bankAccountNumber?: string;
-        bankAccountUpiId?: string;
+        bankAccountId?: string;
+        bankAccountIfscCode?: string;
+        bankAccountName?: string;
+        bankAccountNumberLast4?: string;
+        bankAccountUpiIdMasked?: string;
         chargedTo?: string;
       };
     }) => ({
-      bankAccountNumber: state.values.bankAccountNumber,
-      bankAccountUpiId: state.values.bankAccountUpiId,
+      bankAccountId: state.values.bankAccountId,
+      bankAccountIfscCode: state.values.bankAccountIfscCode,
+      bankAccountName: state.values.bankAccountName,
+      bankAccountNumberLast4: state.values.bankAccountNumberLast4,
+      bankAccountUpiIdMasked: state.values.bankAccountUpiIdMasked,
       chargedTo: state.values.chargedTo,
     })
   );
@@ -310,6 +315,9 @@ function ReimbursementFormInner({
     (account: BankAccount, source: "auto" | "user") => {
       if (source === "user") {
         bankAccountPickedByUser.current = true;
+      }
+      if (source === "user" || !(payeeUserId || disableBankAccountSelection)) {
+        payeeChanged.current = true;
       }
       setBankAccountFields(bankAccountFormFields(account));
     }
@@ -321,10 +329,11 @@ function ReimbursementFormInner({
       return;
     }
     setBankAccountFields({
+      bankAccountId: "",
       bankAccountIfscCode: "",
       bankAccountName: "",
-      bankAccountNumber: "",
-      bankAccountUpiId: "",
+      bankAccountNumberLast4: "",
+      bankAccountUpiIdMasked: "",
     });
     bankAccountPickedByUser.current = false;
     setClaimantId(nextId);
@@ -341,14 +350,13 @@ function ReimbursementFormInner({
         />
       ) : null}
       <form.Subscribe selector={stableSelector0}>
-        {({ bankAccountNumber, bankAccountUpiId, chargedTo }) => {
+        {({ chargedTo, ...payee }) => {
           // On an event, the claim takes the event's city: no picker.
           const showsCity = cityOptions.length > 1 && chargedTo !== "event";
           return (
             <StandardReimbursementFields
               bankAccountList={bankAccountList}
-              bankAccountNumber={bankAccountNumber}
-              bankAccountUpiId={bankAccountUpiId}
+              payee={payee}
               bankAccountsKey={claimantId}
               claimantName={claimantName}
               bankAccountOptions={bankAccountOptions}

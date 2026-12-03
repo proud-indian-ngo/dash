@@ -1422,6 +1422,13 @@
       "when": 1796117769081,
       "tag": "0202_account_activity_backfill",
       "breakpoints": true
+    },
+    {
+      "idx": 203,
+      "version": "7",
+      "when": 1796150980070,
+      "tag": "0203_encrypt_payee_details",
+      "breakpoints": true
     }
   ]
 }

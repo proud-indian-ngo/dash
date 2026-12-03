@@ -17,11 +17,14 @@ import type { RequestType } from "@/lib/reimbursement-types";
 
 const baseFields = {
   attachments: z.array(attachmentSchema),
+  /** The saved account the payee is copied from; the server copies by ID. */
+  bankAccountId: z.string().optional(),
+  // The payee as it shows: a saved account has bank details, UPI or both,
+  // and its number and UPI ID only masked. The picker fills these.
   bankAccountIfscCode: z.string().optional(),
   bankAccountName: z.string().min(1, "Choose a bank account or UPI"),
-  // A saved account has bank details, UPI or both; the picker fills these.
-  bankAccountNumber: z.string().optional(),
-  bankAccountUpiId: z.string().optional(),
+  bankAccountNumberLast4: z.string().optional(),
+  bankAccountUpiIdMasked: z.string().optional(),
   /** Asked only without an event, when there is a choice (`refineRequestCity`). */
   costCentreId: z.string().optional(),
   eventId: z.string().optional(),
@@ -97,10 +100,11 @@ export type RequestFormValues = z.infer<typeof requestFormSchema>;
 export function getDefaultValues(type: RequestType): RequestFormValues {
   const base = {
     attachments: [] as RequestFormValues["attachments"],
+    bankAccountId: "",
     bankAccountIfscCode: "",
     bankAccountName: "",
-    bankAccountNumber: "",
-    bankAccountUpiId: "",
+    bankAccountNumberLast4: "",
+    bankAccountUpiIdMasked: "",
     costCentreId: undefined as string | undefined,
     lineItems: [newLineItem()],
     title: "",

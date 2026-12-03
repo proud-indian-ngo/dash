@@ -69,12 +69,6 @@ describe("finance-private encryption", () => {
     expect(() => short.encryptSecret("x", CTX)).toThrow("32 bytes");
   });
 
-  it("shows a tail only for values long enough to stay masked", async () => {
-    const m = await load(KEY);
-    expect(m.visibleTail("ABCDE1234F")).toBe("234F");
-    expect(m.visibleTail("1234567")).toBeNull();
-  });
-
   it("reveals a value written under another key as unreadable, not as a crash", async () => {
     const m = await load(KEY);
     const other = m.encryptSecretWith(Buffer.alloc(32, 9), "ABCDE1234F", CTX);

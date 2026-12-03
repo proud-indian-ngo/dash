@@ -45,16 +45,18 @@ async function acquire(lockDir: string): Promise<void> {
  * or change the default account (in any spec) take turns per user, so one
  * test's Set default can't flip another's mid-test. The lock is a directory,
  * which only one process can create; it is per server and project, since
- * each project signs in as its own user. Returns the release, to call after
- * the test's cleanup.
+ * each project signs in as its own user. A test acting on another role's
+ * user names that role's project as `owner`. Returns the release, to call
+ * after the test's cleanup.
  */
 export async function lockBankAccounts(
-  testInfo: TestInfo
+  testInfo: TestInfo,
+  owner = testInfo.project.name
 ): Promise<() => Promise<void>> {
   const server = new URL(testInfo.project.use.baseURL ?? "http://local").port;
   const lockDir = path.join(
     tmpdir(),
-    `pi-dash-e2e-bank-default-${server}-${testInfo.project.name}`
+    `pi-dash-e2e-bank-default-${server}-${owner}`
   );
   await acquire(lockDir);
   return async () => {

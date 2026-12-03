@@ -126,8 +126,6 @@ const args = {
   attachments: [
     { id: "attachment", type: "url", url: "https://example.com/receipt" },
   ],
-  bankAccountName: "New payee",
-  bankAccountNumber: "9999999999",
   chargedTo: "organisation",
   expenseDate: Date.UTC(2026, 8, 1),
   id: "request",

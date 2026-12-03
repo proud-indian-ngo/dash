@@ -59,7 +59,14 @@ test.describe("Banking settings — bank account management", () => {
 
     const accounts = dialog.locator("[data-slot='settings-list-item']");
     await expect(accounts).toHaveCount(1, { timeout: 10_000 });
-    await expect(accounts.getByText(/••••7890/)).toBeVisible();
+    await expect(accounts.getByText(/•••• 7890/)).toBeVisible();
+    // The owner reveals the full number (an audited reveal), then hides it.
+    await accounts.getByRole("button", { name: "Reveal" }).click();
+    await expect(
+      accounts.getByText(/^1234567890 · TEST0000001$/)
+    ).toBeVisible();
+    await accounts.getByRole("button", { name: "Hide" }).click();
+    await expect(accounts.getByText(/•••• 7890/)).toBeVisible();
     await expect(
       accounts.locator('[data-slot="tag"]').getByText("Default", {
         exact: true,
@@ -114,9 +121,12 @@ test.describe("Banking settings — bank account management", () => {
     const upiRow = dialog
       .locator("[data-slot='settings-list-item']")
       .filter({ hasText: upiName });
-    await expect(upiRow.getByText(`UPI ${handle}`)).toBeVisible({
+    // Synced masked: the provider shows, the handle doesn't.
+    await expect(upiRow.getByText("UPI e2•••@okhdfc")).toBeVisible({
       timeout: 10_000,
     });
+    await upiRow.getByRole("button", { name: "Reveal" }).click();
+    await expect(upiRow.getByText(`UPI ${handle}`)).toBeVisible();
 
     // Both on one account.
     const bothName = `E2E Both ${Date.now()}`;
@@ -133,17 +143,18 @@ test.describe("Banking settings — bank account management", () => {
       .filter({ hasText: bothName });
     await expect(
       bothRow.getByText(
-        `••••${bothNumber.slice(-4)} · TEST0000004 · UPI ${mobile}`
+        `•••• ${bothNumber.slice(-4)} · TEST0000004 · UPI ••••••${mobile.slice(-4)}`
       )
     ).toBeVisible({ timeout: 10_000 });
 
-    // The same UPI ID can't be saved twice.
+    // The same UPI ID can't be saved twice. Saved IDs sync only masked, so
+    // the server refuses it.
     await dialog.getByLabel("Account name").fill(`E2E Dup ${Date.now()}`);
     await handleInput.fill(handle.toUpperCase());
-    await handleInput.blur();
+    await dialog.getByRole("button", { name: "Add account" }).click();
     await expect(
-      dialog.getByText("This UPI ID or number is already saved")
-    ).toBeVisible();
+      page.getByText("This UPI ID or number is already saved")
+    ).toBeVisible({ timeout: 15_000 });
   });
 
   test("sets a bank account as default", async ({ page }) => {

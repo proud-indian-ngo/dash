@@ -19,7 +19,7 @@ function accountCard(
 ) {
   return dialog
     .locator("[data-slot='settings-list-item']")
-    .filter({ hasText: `••••${lastFour}` });
+    .filter({ hasText: `•••• ${lastFour}` });
 }
 
 async function selectBankAccountOption(
@@ -151,15 +151,22 @@ async function submitClaim(
   await reimbursements.waitForDetail(title);
 }
 
+/**
+ * The request shows the payee's number masked; the claimant reveals it in
+ * full (an audited reveal) to check which account it is.
+ */
 async function expectPaidTo(
   page: import("@playwright/test").Page,
   accountNumber: string
 ): Promise<void> {
+  const paidTo = page.getByRole("region", { name: "Paid to" });
   await expect(
-    page
-      .getByRole("region", { name: "Paid to" })
-      .getByText(accountNumber, { exact: true })
+    paidTo.getByText(`•••• ${accountNumber.slice(-4)}`, { exact: true })
   ).toBeVisible({ timeout: 15_000 });
+  await paidTo.getByRole("button", { name: "Reveal" }).click();
+  await expect(paidTo.getByText(accountNumber, { exact: true })).toBeVisible({
+    timeout: 15_000,
+  });
 }
 
 test.describe("Bank account selection with duplicate names", () => {
@@ -259,6 +266,7 @@ test.describe("Bank account selection with duplicate names", () => {
 
 test.describe("Reimbursement paid by UPI", () => {
   let upiId = "";
+  let upiName = "";
   let release: (() => Promise<void>) | undefined;
 
   test.beforeEach(async ({ page: _page }, testInfo) => {
@@ -272,7 +280,7 @@ test.describe("Reimbursement paid by UPI", () => {
         const dialog = await navigateToBanking(page);
         const card = dialog
           .locator("[data-slot='settings-list-item']")
-          .filter({ hasText: upiId });
+          .filter({ hasText: upiName });
         if (await card.isVisible({ timeout: 5000 }).catch(() => false)) {
           await card.getByRole("button", { name: "Delete account" }).click();
           const confirm = page.getByRole("alertdialog");
@@ -293,9 +301,10 @@ test.describe("Reimbursement paid by UPI", () => {
     page,
   }) => {
     upiId = `e2e.${Date.now()}${randomInt(0, 1000)}@okhdfc`;
+    upiName = `E2E UPI payee ${Date.now()}`;
 
     const dialog = await navigateToBanking(page);
-    await dialog.getByLabel("Account name").fill("E2E UPI payee");
+    await dialog.getByLabel("Account name").fill(upiName);
     await dialog.getByLabel("UPI ID or mobile number").fill(upiId);
     await dialog.getByRole("button", { name: "Add account" }).click();
     await expect(page.getByText("UPI added")).toBeVisible({ timeout: 15_000 });
@@ -308,10 +317,14 @@ test.describe("Reimbursement paid by UPI", () => {
     await expect(bankAccountGroup.getByRole("combobox")).toBeVisible({
       timeout: 15_000,
     });
-    await selectBankAccountOption(bankAccountGroup, upiId);
+    await selectBankAccountOption(bankAccountGroup, upiName);
     await submitClaim(reimbursements, "UPI");
 
     const paidTo = page.getByRole("region", { name: "Paid to" });
+    await expect(paidTo.getByText("e2•••@okhdfc", { exact: true })).toBeVisible(
+      { timeout: 15_000 }
+    );
+    await paidTo.getByRole("button", { name: "Reveal" }).click();
     await expect(paidTo.getByText(upiId, { exact: true })).toBeVisible({
       timeout: 15_000,
     });

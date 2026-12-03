@@ -1,5 +1,8 @@
 import { EncryptedValueUnreadableError } from "@pi-dash/db/encryption";
-import { unreadableValueMessage } from "@pi-dash/shared/encrypted-values";
+import {
+  type RevealedValue,
+  unreadableValueMessage,
+} from "@pi-dash/shared/encrypted-values";
 import { createRequestLogger } from "evlog";
 
 /**
@@ -15,7 +18,7 @@ export async function mapUnreadableValue<T>(
     /** IDs naming the record; never values. */
     ids: Record<string, string>;
     path: string;
-    what: "account number" | "ID number" | "PAN or Aadhaar reference";
+    what: RevealedValue;
   },
   reveal: () => Promise<T>
 ): Promise<T> {

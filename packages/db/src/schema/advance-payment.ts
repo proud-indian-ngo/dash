@@ -33,9 +33,19 @@ export const advancePayment = pgTable(
     approvalScreenshotKey: text("approval_screenshot_key"),
     bankAccountIfscCode: text("bank_account_ifsc_code"),
     bankAccountName: text("bank_account_name"),
+    /** Plain text from before encryption; see `bankAccount.accountNumber`. */
     bankAccountNumber: text("bank_account_number"),
-    /** The payee's UPI ID or number, copied with the bank details; finance pays by either. */
+    /** Encrypted copy of the payee's account number (`requestPayoutContext`). */
+    bankAccountNumberEncrypted: text("bank_account_number_encrypted"),
+    bankAccountNumberLast4: text("bank_account_number_last4"),
+    /** Plain text from before encryption; see `bankAccount.accountNumber`. */
     bankAccountUpiId: text("bank_account_upi_id"),
+    /**
+     * The payee's UPI ID or number, copied with the bank details and
+     * encrypted; finance pays by either.
+     */
+    bankAccountUpiIdEncrypted: text("bank_account_upi_id_encrypted"),
+    bankAccountUpiIdMasked: text("bank_account_upi_id_masked"),
     /** Cost centre ("City") of the advance; null on older ones without a city. */
     costCentreId: uuid("cost_centre_id").references(() => costCentre.id, {
       onDelete: "restrict",

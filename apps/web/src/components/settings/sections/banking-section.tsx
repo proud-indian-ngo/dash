@@ -2,18 +2,24 @@ import { Delete02Icon } from "@hugeicons/core-free-icons";
 import { HugeiconsIcon } from "@hugeicons/react";
 import { Button } from "@pi-dash/design-system/components/ui/button";
 import { useEventCallback } from "@pi-dash/design-system/hooks/use-event-callback";
-import { payoutAccountDetail } from "@pi-dash/shared/payout-account";
+import {
+  DUPLICATE_PAYOUT_MESSAGES,
+  payoutAccountDetail,
+} from "@pi-dash/shared/payout-account";
 import { mutators } from "@pi-dash/zero/mutators";
 import { queries } from "@pi-dash/zero/queries";
 import type { BankAccount } from "@pi-dash/zero/schema";
 import { useQuery, useZero } from "@rocicorp/zero/react";
 import { useForm } from "@tanstack/react-form";
+import { useServerFn } from "@tanstack/react-start";
 import { useState } from "react";
+import { toast } from "sonner";
 import { uuidv7 } from "uuidv7";
 
 import { FormActions } from "@/components/form/form-actions";
 import { FormLayout } from "@/components/form/form-layout";
 import { InputField } from "@/components/form/input-field";
+import { usePayeeReveal } from "@/components/reimbursements/payee-reveal";
 import {
   SettingsCard,
   SettingsListItem,
@@ -21,11 +27,15 @@ import {
 import { ConfirmDialog } from "@/components/shared/confirm-dialog";
 import { Tag } from "@/components/shared/status-badge";
 import { useApp } from "@/context/app-context";
-import { handleMutationResult } from "@/lib/mutation-result";
+import { revealBankAccount } from "@/functions/reimbursement-payout";
+import {
+  getMutationResultErrorMessage,
+  handleMutationResult,
+} from "@/lib/mutation-result";
 
 import {
   type BankAccountFormValues,
-  createBankAccountSchema,
+  bankAccountSchema,
 } from "./banking-schema";
 
 function BankAccountListRow({
@@ -41,6 +51,21 @@ function BankAccountListRow({
 }) {
   const handleSetDefault = useEventCallback(() => onSetDefault(account.id));
   const handleDelete = useEventCallback(() => onDelete(account.id));
+  const reveal = useServerFn(revealBankAccount);
+  const { button: revealButton, revealed } = usePayeeReveal(
+    () => reveal({ data: { id: account.id } }),
+    "bankAccount.reveal"
+  );
+  const detail = revealed
+    ? [
+        revealed.accountNumber
+          ? `${revealed.accountNumber} · ${account.ifscCode ?? ""}`
+          : null,
+        revealed.upiId ? `UPI ${revealed.upiId}` : null,
+      ]
+        .filter(Boolean)
+        .join(" · ")
+    : payoutAccountDetail(account);
 
   return (
     <SettingsListItem
@@ -74,8 +99,9 @@ function BankAccountListRow({
         ) : undefined
       }
       detail={
-        <span className="font-mono tabular-nums">
-          {payoutAccountDetail(account)}
+        <span className="flex flex-wrap items-center gap-2">
+          <span className="font-mono tabular-nums">{detail}</span>
+          {revealButton}
         </span>
       }
     >
@@ -105,8 +131,6 @@ export function BankingSection() {
   const [deleteTarget, setDeleteTarget] = useState<string | null>(null);
 
   const accountList = accounts ?? [];
-  // Refuses a number or UPI ID already saved, before the server does.
-  const schema = createBankAccountSchema(accountList);
   const form = useForm({
     defaultValues: {
       accountName: "",
@@ -131,15 +155,26 @@ export function BankingSection() {
         entityId: id,
         errorMsg: "Couldn't add the account",
         mutation: "bankAccount.create",
+        showErrorToast: false,
         successMsg: `${label} added`,
       });
       if (res.type !== "error") {
         form.reset();
+        return;
       }
+      // Saved numbers sync only masked, so the server alone spots one
+      // already saved; say so.
+      const reason = getMutationResultErrorMessage(res.error, "");
+      toast.error(
+        "Couldn't add the account",
+        Object.values<string>(DUPLICATE_PAYOUT_MESSAGES).includes(reason)
+          ? { description: reason }
+          : undefined
+      );
     },
     validators: {
-      onChange: schema,
-      onSubmit: schema,
+      onChange: bankAccountSchema,
+      onSubmit: bankAccountSchema,
     },
   });
 

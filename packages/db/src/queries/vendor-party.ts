@@ -1,13 +1,9 @@
+import { visibleTail } from "@pi-dash/shared/encrypted-values";
 import { and, desc, eq, ne, or } from "drizzle-orm";
 import { uuidv7 } from "uuidv7";
 
 import { db } from "..";
-import {
-  revealSecret,
-  encryptSecret,
-  hasEncryptionKey,
-  visibleTail,
-} from "../encryption";
+import { revealSecret, encryptSecret, hasEncryptionKey } from "../encryption";
 import { accountNumberContext } from "../encryption-contexts";
 import {
   PartyConflictError,

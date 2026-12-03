@@ -120,11 +120,6 @@ export function revealSecret(stored: string, context: string): string {
   }
 }
 
-/** The tail shown in clear beside an encrypted value; short values are not shown at all. */
-export function visibleTail(value: string): string | null {
-  return value.length >= 8 ? value.slice(-4) : null;
-}
-
 const derivedKeys = new Map<string, Buffer>();
 
 /**

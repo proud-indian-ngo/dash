@@ -128,8 +128,8 @@ function buildInitialValues(
   payout: ReimbursementPayout | null
 ) {
   const { data: request, type: requestType, expenseDate } = resolved;
-  // A reimbursement's payee details load from the server; an advance
-  // payment still carries its own.
+  // A reimbursement's payee loads from the server; an advance payment syncs
+  // its own. Both are masked: the picker matches them to a saved account.
   const bank = payout ?? ("bankAccountName" in request ? request : null);
 
   return {
@@ -142,8 +142,8 @@ function buildInitialValues(
       ? {
           bankAccountIfscCode: bank.bankAccountIfscCode ?? undefined,
           bankAccountName: bank.bankAccountName ?? undefined,
-          bankAccountNumber: bank.bankAccountNumber ?? undefined,
-          bankAccountUpiId: bank.bankAccountUpiId ?? undefined,
+          bankAccountNumberLast4: bank.bankAccountNumberLast4 ?? undefined,
+          bankAccountUpiIdMasked: bank.bankAccountUpiIdMasked ?? undefined,
         }
       : {}),
     ...("eventId" in request ? { eventId: request.eventId ?? undefined } : {}),

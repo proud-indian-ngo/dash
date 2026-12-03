@@ -6,16 +6,12 @@ import {
   type PartyFillField,
   type PartyIdType,
 } from "@pi-dash/shared/constants";
+import { visibleTail } from "@pi-dash/shared/encrypted-values";
 import { and, eq, exists, inArray, notInArray, or, sql } from "drizzle-orm";
 import { uuidv7 } from "uuidv7";
 
 import { db } from "..";
-import {
-  revealSecret,
-  encryptSecret,
-  hasEncryptionKey,
-  visibleTail,
-} from "../encryption";
+import { revealSecret, encryptSecret, hasEncryptionKey } from "../encryption";
 import { partyIdNumberContext } from "../encryption-contexts";
 import {
   buildFillSave,

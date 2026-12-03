@@ -6,8 +6,8 @@ describe("payoutStateFor", () => {
   const payout = {
     bankAccountIfscCode: null,
     bankAccountName: "A",
-    bankAccountNumber: "1",
-    bankAccountUpiId: null,
+    bankAccountNumberLast4: "1234",
+    bankAccountUpiIdMasked: null,
   };
 
   it("shows the loaded request's details", () => {
