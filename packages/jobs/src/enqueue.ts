@@ -100,6 +100,7 @@ export const QUEUE_NAMES: JobName[] = [
   "notify-vpt-cascade-rejected",
   "notify-vpt-rejected",
   "notify-vpt-submitted",
+  "posthog-delete-person",
   "process-event-reminders",
   "process-post-event-reminders",
   "razorpay-reconcile",

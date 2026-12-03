@@ -1,7 +1,26 @@
+import { execFile } from "node:child_process";
+import path from "node:path";
+import { promisify } from "node:util";
+
 import { type Page, request as playwrightRequest } from "@playwright/test";
 
 import { expect, test, waitForZeroReady } from "../../fixtures/test";
 import { ListPage } from "../../pages/list-page";
+
+const execFileAsync = promisify(execFile);
+const posthogHelper = path.resolve(
+  import.meta.dirname,
+  "../../helpers/posthog-deletion.ts"
+);
+
+async function posthogDeletion<T>(action: "queued" | "user-id", arg: string) {
+  const { stdout } = await execFileAsync(
+    "bun",
+    ["run", posthogHelper, action, arg],
+    { env: process.env }
+  );
+  return JSON.parse(stdout.trim()) as T;
+}
 
 test.describe("User destructive actions (admin)", () => {
   test.describe.configure({ mode: "serial" });
@@ -99,6 +118,7 @@ test.describe("User destructive actions (admin)", () => {
   test("delete user removes them from the list", async ({ page }) => {
     test.slow();
     const email = await createThrowawayUser(page, "delete");
+    const { id } = await posthogDeletion<{ id: string }>("user-id", email);
     await searchAndOpenAction(page, email, "Delete");
 
     const alertDialog = page.getByRole("alertdialog");
@@ -110,6 +130,9 @@ test.describe("User destructive actions (admin)", () => {
 
     // Verify user no longer appears
     await expect(page.getByText(email)).toBeHidden({ timeout: 10_000 });
+
+    // Their analytics go too.
+    expect(await posthogDeletion("queued", id)).toEqual({ total: 1 });
   });
 
   test("ban user changes their status", async ({ page }) => {

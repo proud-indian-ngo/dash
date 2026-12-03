@@ -30,9 +30,7 @@ async function failure(fetchImpl: typeof fetch) {
     (error: Error) => userFacingError(error)
   );
   await runWithErrorScope("serverFn", () =>
-    captureThrownError(thrown, { route: "startDscSigningFn" }, () =>
-      Promise.resolve(undefined)
-    )
+    captureThrownError(thrown, { route: "startDscSigningFn" })
   );
   return {
     captured: captureException.mock.calls.length === 1,

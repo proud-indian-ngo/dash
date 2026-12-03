@@ -635,6 +635,20 @@ export const deleteUserAdmin = createServerFn({ method: "POST" })
 
         // Best-effort: the account is already deleted.
         try {
+          await enqueue("posthog-delete-person", { userId: data.userId });
+        } catch (caughtError) {
+          const log = createRequestLogger({
+            method: "POST",
+            path: "deleteUser:posthogDeletion",
+          });
+          log.set({ userId: data.userId });
+          log.error(
+            caughtError instanceof Error ? caughtError : String(caughtError)
+          );
+          log.emit();
+        }
+
+        try {
           if (phone && groupJids.length > 0) {
             await enqueue("whatsapp-remove-from-all-groups", {
               groupJids,

@@ -1,7 +1,7 @@
 import { AsyncLocalStorage } from "node:async_hooks";
 
 import { refusalStatus } from "@pi-dash/observability";
-import { type DrainContext, log, type WideEvent } from "evlog";
+import type { DrainContext, WideEvent } from "evlog";
 import type { PostHog } from "posthog-node";
 
 import { HttpError } from "@/lib/http-error";
@@ -211,10 +211,10 @@ export function createErrorTrackingDrain(
     if (!(error && markReported(error))) {
       return;
     }
-    const userId = typeof event.userId === "string" ? event.userId : undefined;
-    // Without a user, posthog-node sends a personless event.
+    // Personless: errors are reported whether or not the person agreed to
+    // share usage with PostHog, so they carry no user. The trace ID links
+    // the report to the request's own logs.
     client.captureException(scrubError(error), {
-      distinctId: userId,
       properties: {
         $geoip_disable: true,
         environment: config.environment,
@@ -245,31 +245,16 @@ export function isServerFnRequest(): boolean {
   return requestScope.getStore()?.handlerType === "serverFn";
 }
 
-let userLookupFailed = false;
-
-function withoutUser(error: unknown): undefined {
-  if (!userLookupFailed) {
-    userLookupFailed = true;
-    log.warn({
-      action: "errorTrackingUserLookup",
-      error: error instanceof Error ? error.message : String(error),
-    });
-  }
-  return undefined;
-}
-
 /**
  * Reports an error a server function or API route threw, unless it is
  * expected or its request already reported it, usually because the handler
- * passed it to `log.error()` before rethrowing. The scope is updated before
- * the first await, so callers need not wait: the user is looked up only when
- * the error is reported, and a failed lookup sends the error without one.
+ * passed it to `log.error()` before rethrowing. Like the drain, it sends no
+ * user.
  */
-export async function captureThrownError(
+export function captureThrownError(
   error: unknown,
-  properties: { route: string; traceId?: string },
-  resolveUserId: () => Promise<string | undefined>
-): Promise<void> {
+  properties: { route: string; traceId?: string }
+): void {
   const tracker = shared[TRACKER_KEY] as
     | { client: ErrorTrackingClient; config: ErrorTrackingConfig }
     | undefined;
@@ -280,9 +265,7 @@ export async function captureThrownError(
   ) {
     return;
   }
-  const userId = await resolveUserId().catch(withoutUser);
   tracker.client.captureException(scrubError(error), {
-    distinctId: userId,
     properties: {
       $geoip_disable: true,
       environment: tracker.config.environment,
