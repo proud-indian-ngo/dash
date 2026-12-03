@@ -97,6 +97,8 @@ const AUDITED_SERVER_FUNCTIONS = [
   "saveVendor",
   "setUserBanAdmin",
   "setUserPasswordAdmin",
+  "setRoleTwoFactor",
+  "resetUserTwoFactorAdmin",
   "submitDonationFiling",
   "syncRazorpayNow",
   "triggerEventInterestExpiry",

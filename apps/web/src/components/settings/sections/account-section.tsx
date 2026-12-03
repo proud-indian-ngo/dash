@@ -6,6 +6,7 @@ import { CheckboxField } from "@/components/form/checkbox-field";
 import { FormActions } from "@/components/form/form-actions";
 import { FormLayout } from "@/components/form/form-layout";
 import { InputField } from "@/components/form/input-field";
+import { TwoFactorCard } from "@/components/settings/sections/two-factor-card";
 import { SettingsCard, SettingsRow } from "@/components/settings/settings-ui";
 import { StatusBadge } from "@/components/shared/status-badge";
 import { authClient } from "@/lib/auth-client";
@@ -68,6 +69,8 @@ export function AccountSection() {
           </StatusBadge>
         </SettingsRow>
       </SettingsCard>
+
+      <TwoFactorCard />
 
       <FormLayout className="flex max-w-md flex-col gap-4" form={form}>
         <h2 className="text-sm font-medium">Change password</h2>

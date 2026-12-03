@@ -4,6 +4,7 @@ import type { Page } from "@playwright/test";
 import dotenv from "dotenv";
 
 import { expect, test } from "../../fixtures/test";
+import { enterTotpOnLoginPage } from "../../helpers/two-factor";
 
 dotenv.config({
   path: path.resolve(import.meta.dirname, "../../.env.test"),
@@ -152,6 +153,7 @@ test.describe("Sidebar log out", () => {
       .getByLabel("Password")
       .fill(process.env.SUPER_ADMIN_PASSWORD ?? "TestSuperAdmin123!");
     await page.getByRole("button", { name: "Log in" }).click();
+    await enterTotpOnLoginPage(page);
     await page.waitForURL("/");
     await expect(
       page.getByRole("heading", { name: "Dashboard" })

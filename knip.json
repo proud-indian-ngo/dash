@@ -75,6 +75,7 @@
         "helpers/mcp-oauth.ts",
         "helpers/mcp-sign-up.ts",
         "helpers/consent-user.ts",
+        "helpers/two-factor-users.ts",
         "helpers/retention.ts",
         "helpers/inactive-user.ts",
         "helpers/public-events-feed.ts",

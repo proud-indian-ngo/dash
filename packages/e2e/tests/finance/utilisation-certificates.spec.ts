@@ -17,6 +17,7 @@ import {
   type TestSigner,
   testSigner,
 } from "../../helpers/dsc-helper";
+import { signInWithApi } from "../../helpers/two-factor";
 import {
   fixture,
   newCertificate,
@@ -126,10 +127,11 @@ async function asRole<T>(
   const signer = SIGNERS[role];
   const context = await browser.newContext();
   try {
-    const signIn = await context.request.post("/api/auth/sign-in/email", {
-      data: { email: signer.email, password: signer.password },
-      headers: { "x-forwarded-for": signer.address },
-    });
+    const signIn = await signInWithApi(
+      context.request,
+      { email: signer.email, password: signer.password },
+      { "x-forwarded-for": signer.address }
+    );
     expect(signIn.status(), `sign in as ${role}`).toBe(200);
     return await run(await context.newPage());
   } finally {

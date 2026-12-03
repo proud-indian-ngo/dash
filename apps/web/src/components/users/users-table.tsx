@@ -3,6 +3,7 @@ import {
   Edit02Icon,
   Key01Icon,
   NotificationIcon,
+  ShieldKeyIcon,
   UserBlock01Icon,
   UserCheck01Icon,
 } from "@hugeicons/core-free-icons";
@@ -37,10 +38,17 @@ import {
 import { UserNotificationsForm } from "@/components/users/user-notifications-form";
 import { searchUser } from "@/components/users/user-search";
 import { createUserColumns } from "@/components/users/user-table-columns";
+import { useApp } from "@/context/app-context";
 import type { AdminUser } from "@/functions/user-admin-reads";
 import { authClient } from "@/lib/auth-client";
 
-type RowFormKind = "ban" | "delete" | "edit" | "notifications" | "password";
+type RowFormKind =
+  | "ban"
+  | "delete"
+  | "edit"
+  | "notifications"
+  | "password"
+  | "two-factor";
 type RowFormAction = {
   kind: RowFormKind;
   userId: string;
@@ -57,6 +65,7 @@ interface UsersTableProps {
   ) => Promise<void>;
   onDelete: (userId: string) => Promise<void>;
   onDetailOpenChange?: (open: boolean) => void;
+  onResetTwoFactor: (userId: string) => Promise<void>;
   onRowClick?: (user: AdminUser) => void;
   onSetPassword: (userId: string, newPassword: string) => Promise<void>;
   onUnbanUser: (userId: string) => Promise<void>;
@@ -84,10 +93,30 @@ interface UserRowActionDialogsProps {
   ) => Promise<void>;
   onCloseForm: (kind: RowFormKind) => void;
   onDelete: () => Promise<void>;
+  onResetTwoFactor: () => Promise<void>;
   onSetPassword: (userId: string, newPassword: string) => Promise<void>;
   onUpdateUser: (value: EditUserFormValues) => Promise<void>;
   roleOptions?: { label: string; value: string }[];
   user: AdminUser;
+}
+
+/** A super_admin's action for a lost phone, offered while 2FA is on. */
+function useResetTwoFactorAction(
+  user: AdminUser,
+  onOpenForm: (kind: RowFormKind) => void
+) {
+  const { hasPermission } = useApp();
+  if (!(user.twoFactorEnabled && hasPermission("users.reset_two_factor"))) {
+    return [];
+  }
+  return [
+    {
+      icon: ShieldKeyIcon,
+      id: "reset-two-factor",
+      label: "Reset two-factor",
+      onSelect: () => onOpenForm("two-factor"),
+    },
+  ];
 }
 
 interface UserRowActionsProps {
@@ -148,6 +177,7 @@ function UserActionsMenu({
   const stableOnClick6 = useEventCallback(() => {
     onOpenForm("delete");
   });
+  const resetTwoFactorActions = useResetTwoFactorAction(user, onOpenForm);
 
   return (
     <ResponsiveActionMenu
@@ -167,6 +197,7 @@ function UserActionsMenu({
           label: "Reset password",
           onSelect: stableOnClick2,
         },
+        ...resetTwoFactorActions,
         {
           id: "notifications",
           icon: NotificationIcon,
@@ -245,6 +276,9 @@ function UserSheetActions({
     onSetBanningUserId(user.id);
     await onUnbanUser(user.id).finally(() => onSetBanningUserId(null));
   });
+  const resetTwoFactorActions = useResetTwoFactorAction(user, (kind) =>
+    onOpenForm(user.id, kind)
+  );
 
   return (
     <>
@@ -267,6 +301,7 @@ function UserSheetActions({
       <PageHeaderMenu
         actions={[
           ...(isSelf ? [] : contactActions(user)),
+          ...resetTwoFactorActions,
           {
             icon: NotificationIcon,
             id: "notifications",
@@ -329,6 +364,7 @@ function UserRowActionDialogs({
   onBanUser,
   onCloseForm,
   onDelete,
+  onResetTwoFactor,
   onSetPassword,
   onUpdateUser,
   roleOptions,
@@ -346,6 +382,13 @@ function UserRowActionDialogs({
     activeRowForm?.userId === user.id && activeRowForm.kind === "ban";
   const isNotificationsOpen =
     activeRowForm?.userId === user.id && activeRowForm.kind === "notifications";
+  const isTwoFactorOpen =
+    activeRowForm?.userId === user.id && activeRowForm.kind === "two-factor";
+  const [isResettingTwoFactor, setIsResettingTwoFactor] = useState(false);
+  const handleResetTwoFactor = useEventCallback(async () => {
+    setIsResettingTwoFactor(true);
+    await onResetTwoFactor().finally(() => setIsResettingTwoFactor(false));
+  });
   const stableOnOpenChange7 = useEventCallback((open: boolean) => {
     if (!open) {
       onCloseForm("edit");
@@ -476,6 +519,21 @@ function UserRowActionDialogs({
         open={isDeleteOpen && !isSelf}
         title="Delete user"
       />
+
+      <ConfirmDialog
+        confirmLabel="Reset two-factor"
+        description={`${user.name} will be logged out everywhere, and their authenticator app and backup codes will stop working. They can set up two-factor again at their next log in; admin accounts must.`}
+        loading={isResettingTwoFactor}
+        loadingLabel="Resetting..."
+        onConfirm={handleResetTwoFactor}
+        onOpenChange={(open) => {
+          if (!open) {
+            onCloseForm("two-factor");
+          }
+        }}
+        open={isTwoFactorOpen}
+        title={`Reset two-factor for ${user.name}`}
+      />
     </>
   );
 }
@@ -486,6 +544,7 @@ export function UsersTable({
   onBanUser,
   onDelete,
   onDetailOpenChange,
+  onResetTwoFactor,
   onRowClick,
   onSetPassword,
   onUnbanUser,
@@ -551,6 +610,14 @@ export function UsersTable({
       setActiveRowForm(null);
     }
   );
+
+  const handleDialogResetTwoFactor = useEventCallback(async () => {
+    if (activeRowForm === null) {
+      return;
+    }
+    await onResetTwoFactor(activeRowForm.userId);
+    setActiveRowForm(null);
+  });
 
   const handleFilteredDataChange = useEventCallback((filtered: AdminUser[]) => {
     if (activeRowForm && !filtered.some((u) => u.id === activeRowForm.userId)) {
@@ -632,6 +699,7 @@ export function UsersTable({
           onBanUser={handleDialogBan}
           onCloseForm={closeForm}
           onDelete={handleDialogDelete}
+          onResetTwoFactor={handleDialogResetTwoFactor}
           onSetPassword={handleDialogSetPassword}
           onUpdateUser={handleDialogUpdateUser}
           roleOptions={roleOptions}

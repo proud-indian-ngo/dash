@@ -1,6 +1,8 @@
+import { TWO_FACTOR_PENDING_ROLE } from "@pi-dash/auth/two-factor-gate";
 import { loadConsentState } from "@pi-dash/db/queries/consent";
 import { hasOutstandingPolicies } from "@pi-dash/db/queries/policies";
 import { resolvePermissions } from "@pi-dash/db/queries/resolve-permissions";
+import { roleRequiresTwoFactor } from "@pi-dash/db/queries/two-factor-roles";
 import { type ConsentState, needsConsent } from "@pi-dash/shared/consent";
 import { todayInKolkata } from "@pi-dash/shared/income";
 import { createServerFn } from "@tanstack/react-start";
@@ -22,11 +24,13 @@ export const getAuth = createServerFn({ method: "GET" })
       // The policy register's "everyone" and the volunteer notice leave out
       // Kalakriti's external accounts.
       const isExternal = role === "external_user";
-      const [permissions, policiesPending, consents] = await Promise.all([
-        resolvePermissions(role),
-        isExternal ? false : hasOutstandingPolicies(userId, todayInKolkata()),
-        isExternal ? ({} as ConsentState) : loadConsentState(userId),
-      ]);
+      const [permissions, policiesPending, consents, twoFactorRequired] =
+        await Promise.all([
+          resolvePermissions(role),
+          isExternal ? false : hasOutstandingPolicies(userId, todayInKolkata()),
+          isExternal ? ({} as ConsentState) : loadConsentState(userId),
+          roleRequiresTwoFactor(role),
+        ]);
       return {
         analyticsAsked: isExternal || consents.analytics !== undefined,
         analyticsConsent: consents.analytics?.granted === true,
@@ -35,6 +39,10 @@ export const getAuth = createServerFn({ method: "GET" })
         permissions,
         policiesPending,
         session: context.session,
+        // authMiddleware swapped the role of an admin tier without 2FA.
+        twoFactorPending: role === TWO_FACTOR_PENDING_ROLE,
+        // The role requires it (Settings > Roles), so it can't be turned off.
+        twoFactorRequired,
       };
     } catch (error) {
       const log = createRequestLogger();

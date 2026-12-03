@@ -32,6 +32,7 @@ import { getRoleOptions } from "@/functions/role-admin";
 import {
   createUserAdmin,
   deleteUserAdmin,
+  resetUserTwoFactorAdmin,
   setUserBanAdmin,
   setUserPasswordAdmin,
   updateUserAdmin,
@@ -67,6 +68,7 @@ function UsersRouteComponent() {
   const setUserBan = useServerFn(setUserBanAdmin);
   const setPassword = useServerFn(setUserPasswordAdmin);
   const deleteUser = useServerFn(deleteUserAdmin);
+  const resetTwoFactor = useServerFn(resetUserTwoFactorAdmin);
   const loadUsers = useServerFn(getAdminUsers);
   const [initialUsers] = useState(() => getCachedAdminUsers(usersCacheKey));
   const [allUsers, setAllUsers] = useState<AdminUser[]>(initialUsers ?? []);
@@ -241,6 +243,24 @@ function UsersRouteComponent() {
     }
   );
 
+  const handleResetTwoFactor = useEventCallback(async (userId: string) => {
+    try {
+      await resetTwoFactor({ data: { userId } });
+      invalidateAdminUsersListCache();
+      await refreshUsers();
+      toast.success("Two-factor reset");
+    } catch (error) {
+      log.error({
+        action: "resetTwoFactor",
+        component: "UsersRoute",
+        error: error instanceof Error ? error.message : String(error),
+        userId,
+      });
+      toast.error(getErrorMessage(error));
+      throw error;
+    }
+  });
+
   const handleDeleteUser = useEventCallback(async (userId: string) => {
     try {
       await deleteUser({
@@ -384,6 +404,7 @@ function UsersRouteComponent() {
                 onBanUser={handleBanUser}
                 onDelete={handleDeleteUser}
                 onDetailOpenChange={stableOnOpenChange2}
+                onResetTwoFactor={handleResetTwoFactor}
                 onRowClick={stableOnRowClick0}
                 onSetPassword={handleResetPassword}
                 onUnbanUser={handleUnbanUser}

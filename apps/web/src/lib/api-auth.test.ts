@@ -22,6 +22,8 @@ const syntheticAuth = betterAuth({
   user: {
     additionalFields: {
       role: { type: "string", defaultValue: "super_admin", input: false },
+      // Admin tiers without two-factor hold no permissions (two-factor-gate).
+      twoFactorEnabled: { type: "boolean", defaultValue: true, input: false },
     },
   },
   rateLimit: { enabled: false },

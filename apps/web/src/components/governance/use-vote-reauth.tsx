@@ -20,10 +20,14 @@ import { useApp } from "@/context/app-context";
 import { useTurnstile } from "@/hooks/use-turnstile";
 import { authClient } from "@/lib/auth-client";
 
+/** A six-digit code is from the authenticator app; anything else is a backup code. */
+const TOTP_CODE = /^\d{6}$/;
+
 /**
  * Voting and signing need a sign-in from the last 10 minutes. `runVote`
  * runs the action; when the server asks for a fresh sign-in, it asks for
- * the password, signs in again and runs the action once more.
+ * the password (and a two-factor code when the account has it), signs in
+ * again and runs the action once more.
  */
 export function useVoteReauth(): {
   dialog: ReactNode;
@@ -32,6 +36,8 @@ export function useVoteReauth(): {
   const { user } = useApp();
   const [open, setOpen] = useState(false);
   const [password, setPassword] = useState("");
+  const [code, setCode] = useState("");
+  const [needsCode, setNeedsCode] = useState(false);
   const [pending, setPending] = useState(false);
   const resolver = useRef<((ok: boolean) => void) | null>(null);
   const turnstile = useTurnstile(TURNSTILE_ACTIONS["/sign-in/email"]);
@@ -40,6 +46,8 @@ export function useVoteReauth(): {
     new Promise<boolean>((resolve) => {
       resolver.current = resolve;
       setPassword("");
+      setCode("");
+      setNeedsCode(false);
       setOpen(true);
     });
 
@@ -53,11 +61,33 @@ export function useVoteReauth(): {
     async (event: React.FormEvent<HTMLFormElement>) => {
       event.preventDefault();
       setPending(true);
+      if (needsCode) {
+        const trimmed = code.trim();
+        const verified = TOTP_CODE.test(trimmed)
+          ? await authClient.twoFactor.verifyTotp({ code: trimmed })
+          : await authClient.twoFactor.verifyBackupCode({ code: trimmed });
+        setPending(false);
+        if (verified.error) {
+          log.error({
+            action: "vote.reauth.twoFactor",
+            component: "useVoteReauth",
+            error: verified.error.message ?? "verification failed",
+          });
+          toast.error("That code didn't work.");
+          return;
+        }
+        finish(true);
+        return;
+      }
       const result = await authClient.signIn.email(
         { email: user.email, password },
         { headers: turnstile.takeHeaders() }
       );
       setPending(false);
+      if (result.data && "twoFactorRedirect" in result.data) {
+        setNeedsCode(true);
+        return;
+      }
       if (result.error) {
         log.error({
           action: "vote.reauth",
@@ -100,23 +130,37 @@ export function useVoteReauth(): {
         <DialogHeader>
           <DialogTitle>Confirm it's you</DialogTitle>
           <DialogDescription>
-            Enter your password to vote or sign. This keeps a shared or
-            unattended laptop from casting your vote.
+            {needsCode
+              ? "Enter the 6-digit code from your authenticator app, or a backup code."
+              : "Enter your password to vote or sign. This keeps a shared or unattended laptop from casting your vote."}
           </DialogDescription>
         </DialogHeader>
         <form className="flex flex-col gap-4" onSubmit={handleSubmit}>
-          <div className="flex flex-col gap-1.5">
-            <Label htmlFor="vote-reauth-password">Password</Label>
-            <Input
-              autoComplete="current-password"
-              autoFocus
-              id="vote-reauth-password"
-              onChange={(e) => setPassword(e.target.value)}
-              type="password"
-              value={password}
-            />
-          </div>
-          {turnstile.widget}
+          {needsCode ? (
+            <div className="flex flex-col gap-1.5">
+              <Label htmlFor="vote-reauth-code">Authentication code</Label>
+              <Input
+                autoComplete="one-time-code"
+                autoFocus
+                id="vote-reauth-code"
+                onChange={(e) => setCode(e.target.value)}
+                value={code}
+              />
+            </div>
+          ) : (
+            <div className="flex flex-col gap-1.5">
+              <Label htmlFor="vote-reauth-password">Password</Label>
+              <Input
+                autoComplete="current-password"
+                autoFocus
+                id="vote-reauth-password"
+                onChange={(e) => setPassword(e.target.value)}
+                type="password"
+                value={password}
+              />
+            </div>
+          )}
+          {needsCode ? null : turnstile.widget}
           <DialogFooter>
             <Button
               onClick={() => finish(false)}
@@ -125,7 +169,10 @@ export function useVoteReauth(): {
             >
               Cancel
             </Button>
-            <Button disabled={pending || !password} type="submit">
+            <Button
+              disabled={pending || !(needsCode ? code.trim() : password)}
+              type="submit"
+            >
               {pending ? "Checking..." : "Continue"}
             </Button>
           </DialogFooter>

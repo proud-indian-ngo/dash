@@ -18,6 +18,13 @@ import * as z from "zod";
 
 const FAILED = "Verification failed. The link may have expired.";
 
+function signInHref(landing: string, eventRedirect: boolean): string {
+  return `/login?${new URLSearchParams({
+    ...(eventRedirect && { redirect: landing }),
+    status: "email-verified",
+  })}`;
+}
+
 /**
  * Verifies the address behind a verification link, on the page's button
  * rather than on load: verifying signs the account in, and mail scanners
@@ -52,6 +59,10 @@ export const confirmEmailVerification = createServerFn({ method: "POST" })
           occDate: eventRedirect.occDate,
         });
       }
+      // The link does not sign in an account with two-factor on (auth.ts).
+      if (unverifiedUser.twoFactorEnabled) {
+        return { href: signInHref(landing, Boolean(eventRedirect)) };
+      }
       // Only an assistant's sign-up has no password (assistants.md).
       if (await hasPassword(unverifiedUser.id)) {
         return { href: landing };
@@ -70,12 +81,7 @@ export const confirmEmailVerification = createServerFn({ method: "POST" })
         message.includes("already verified") ||
         message.includes("already been verified")
       ) {
-        return {
-          href: `/login?${new URLSearchParams({
-            ...(eventRedirect && { redirect: landing }),
-            status: "email-verified",
-          })}`,
-        };
+        return { href: signInHref(landing, Boolean(eventRedirect)) };
       }
       const log = createRequestLogger();
       log.set({ handler: "confirmEmailVerification", token: data.token });

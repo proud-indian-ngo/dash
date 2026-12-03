@@ -164,6 +164,13 @@ export const PERMISSIONS = [
     id: "users.set_password",
     name: "Set User Passwords",
   },
+  {
+    category: "users",
+    description:
+      "Reset someone's two-factor authentication after they lose their phone",
+    id: "users.reset_two_factor",
+    name: "Reset Two-Factor",
+  },
 
   // ── Teams ──
   {
@@ -348,6 +355,12 @@ export const PERMISSIONS = [
     id: "settings.roles",
     name: "Manage Roles",
   },
+  {
+    category: "settings",
+    description: "Choose which roles must use two-factor authentication",
+    id: "settings.role_two_factor",
+    name: "Require Two-Factor for Roles",
+  },
 
   // ── Social ──
   {
@@ -526,6 +539,8 @@ export const PERMISSION_IDS = new Set<string>(PERMISSIONS.map((p) => p.id));
 
 export const SYSTEM_ONLY_PERMISSION_IDS: readonly PermissionId[] = [
   "requests.export",
+  "settings.role_two_factor",
+  "users.reset_two_factor",
 ];
 const systemOnlyPermissionIds = new Set<PermissionId>(
   SYSTEM_ONLY_PERMISSION_IDS
@@ -570,6 +585,9 @@ export const ADMIN_TIER_ROLES = new Set([
   "admin",
   "finance_admin",
 ]);
+
+/** Always requires two-factor; its switch in Settings > Roles is locked on. */
+export const ALWAYS_TWO_FACTOR_ROLE = "super_admin";
 
 /** Roles assigned only by their owning domain workflow, never generic user admin. */
 export const TECHNICAL_ROLE_IDS = new Set(["external_user"]);

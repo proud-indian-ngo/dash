@@ -5,6 +5,7 @@ import { type APIRequestContext, test as setup } from "@playwright/test";
 import dotenv from "dotenv";
 
 import { KALAKRITI_ACTORS } from "./fixtures/kalakriti-actors";
+import { signInWithApi } from "./helpers/two-factor";
 
 dotenv.config({
   path: path.resolve(import.meta.dirname, ".env.test"),
@@ -50,12 +51,14 @@ async function authenticate(
   clientIp: string,
   attempt = 0
 ) {
-  const response = await request.post("/api/auth/sign-in/email", {
-    data: { email, password },
-    // Setup actors represent separate clients. Keep their sign-ins out of the
-    // browser login tests' shared localhost rate-limit bucket.
-    headers: { "x-forwarded-for": clientIp },
-  });
+  // Setup actors represent separate clients. Keep their sign-ins out of the
+  // browser login tests' shared localhost rate-limit bucket. Admin tiers
+  // answer the two-factor step with the fixture secret.
+  const response = await signInWithApi(
+    request,
+    { email, password },
+    { "x-forwarded-for": clientIp }
+  );
   console.log(`[auth] ${response.status()} POST ${response.url()}`);
   if (response.ok()) {
     return;

@@ -14,6 +14,8 @@ export const role = pgTable("role", {
   id: text("id").primaryKey(),
   isSystem: boolean("is_system").default(false).notNull(),
   name: text("name").notNull(),
+  /** Holders must turn on two-factor first; super_admin always does. */
+  requiresTwoFactor: boolean("requires_two_factor").default(false).notNull(),
   updatedAt: timestamp("updated_at")
     .defaultNow()
     .$onUpdate(() => new Date())

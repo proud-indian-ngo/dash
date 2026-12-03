@@ -1,6 +1,6 @@
 # Authentication
 
-> **Load when**: Better Auth, sessions, sign-in, volunteer sign-up, `/register` links, email verification redirects, `getAuth`, `requireSession`, the `_app` session gate, Zero auth, impersonation, user admin (`/users`), Settings > Roles, orientation.
+> **Load when**: Better Auth, sessions, sign-in, two-factor authentication, volunteer sign-up, `/register` links, email verification redirects, `getAuth`, `requireSession`, the `_app` session gate, Zero auth, impersonation, user admin (`/users`), Settings > Roles, orientation.
 > **Related**: `authorization.md` (permissions and route guards), `data-layer.md`, `caching.md`
 
 ## Setup
@@ -15,7 +15,7 @@ Better Auth is configured in `packages/auth/src/auth.ts`.
 
 ### Bot checks
 
-Better Auth's `captcha` plugin requires a Cloudflare Turnstile token on sign-in, sign-up and password-reset requests, including the vote re-auth dialog. Each endpoint has its own action (`packages/shared/src/turnstile.ts`), and siteverify must report the `CORS_ORIGIN` hostname, so a token minted for another form or site is rejected. Direct `auth.api` calls skip the check because they bypass the HTTP handler.
+Better Auth's `captcha` plugin requires a Cloudflare Turnstile token on sign-in, sign-up and password-reset requests, including the vote re-auth dialog. The two-factor verify endpoints don't take one: they only work with the short-lived cookie a captcha-checked sign-in sets, and the plugin caps attempts per challenge and locks the account after repeated failures. Each endpoint has its own action (`packages/shared/src/turnstile.ts`), and siteverify must report the `CORS_ORIGIN` hostname, so a token minted for another form or site is rejected. Direct `auth.api` calls skip the check because they bypass the HTTP handler.
 
 `useTurnstile` renders the widget and hands each token to one request, then resets it: tokens are single-use. With `TURNSTILE_SECRET_KEY` unset the server skips the check, and with `VITE_TURNSTILE_SITE_KEY` unset no widget renders; local dev, CI and E2E run without either. The production widget is registered for `dash.proudindian.ngo` only, so test the real widget locally with Cloudflare's [test keys](https://developers.cloudflare.com/turnstile/troubleshooting/testing/) rather than the production site key.
 
@@ -31,6 +31,17 @@ Turnstile needs `https://challenges.cloudflare.com` in both CSP `script-src` and
 Email recovery and administrative password resets revoke all of the target user's sessions. A successful reset requires signing in again with the new password.
 
 Focusing the login form warms the intended destination’s matched route chunks, including its layout, through the router’s code-only loader. It runs no route guards, data loaders or Zero instance before sign-in. Authentication and permissions are still resolved by `_app` when navigation begins.
+
+## Two-factor authentication
+
+Better Auth's `twoFactor` plugin: authenticator-app codes (TOTP, issuer "Proud Indian") and ten backup codes. Secrets and backup codes are encrypted with `BETTER_AUTH_SECRET` in `private.two_factor`, which never syncs; Zero sees only the user's public fields, not `user.two_factor_enabled`. Replacing that secret outright makes every enrolment unreadable and sends everyone back to enrol; keep the old one readable through Better Auth's versioned secrets instead.
+
+- **Roles that require it.** Each role has a "Require two-factor authentication" switch in Settings > Roles (`role.requires_two_factor`), which only a `super_admin` can change (`settings.role_two_factor`, reserved; audited as `role.two_factor.update`). New databases start with `super_admin`, `admin` and `finance_admin` on, and `super_admin` is always on, in code and on every sync, so a stolen password can't switch the requirement off for everyone. `roleRequiresTwoFactor` caches the set for 60 seconds per process, like permissions.
+- **Holders enrol first.** Someone whose role requires it and who hasn't turned it on gets `two_factor_pending` in place of their role from `withTwoFactorGate` (`packages/auth/src/two-factor-gate.ts`), which `requireSession`, `authMiddleware` and the assistant account tools apply. No role grants that one anything, so every server check, Zero included, refuses until enrolment finishes, existing sessions too. Better Auth's own endpoints still see the stored role. `getAuth` reports `twoFactorPending`, and `_app` sends the person to `/two-factor-setup` with the page they wanted. A `before` hook refuses `/two-factor/disable` for a role that requires it.
+- **Everyone else** turns it on or off in Settings > Account.
+- **Sign-in.** A password that needs a second step answers `twoFactorRedirect` and sets no session. The login form then asks for a code on the same page, so the `redirect` and an assistant's signed OAuth query ride along with the verify request and the connect flow continues to consent. "Trust this device" skips the step on that browser for 30 days. The vote re-auth dialog asks for the code too. Sign-in side effects (reactivating the account, recording the sign-in for the inactivity rule) run in the `sign-in-follow-up` plugin after `twoFactor()`, so a password alone triggers neither. A verification link never signs in an account with two-factor on; it sends the person to log in.
+- **Lost phone.** A `super_admin` (`users.reset_two_factor`, reserved) resets it from `/users`: the secret, backup codes and trusted devices go and the person is signed out everywhere. An admin is sent to enrolment at the next log in.
+- **Audit.** Setup, the enabling code, new backup codes and turning it off are audited through `/api/auth` (`apps/web/src/lib/audit-auth.ts`); the reset is `user.two_factor.reset`. The sign-in step has no session yet, so it stays outside the ledger.
 
 ## Volunteer sign-up
 

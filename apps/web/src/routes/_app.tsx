@@ -46,12 +46,20 @@ export const Route = createFileRoute("/_app")({
       photosAsked,
       policiesPending,
       session,
+      twoFactorPending,
+      twoFactorRequired,
     } = await getCachedAuth();
 
     if (!session) {
       throw redirect({
         search: { redirect: location.href },
         to: "/login",
+      });
+    }
+    if (twoFactorPending) {
+      throw redirect({
+        search: { redirect: location.href },
+        to: "/two-factor-setup",
       });
     }
     if (consentPending) {
@@ -73,6 +81,7 @@ export const Route = createFileRoute("/_app")({
       permissions,
       photosAsked,
       session,
+      twoFactorRequired,
     };
   },
   component: AppLayout,

@@ -1,11 +1,13 @@
 import { db } from "@pi-dash/db";
 import {
   ADMIN_TIER_ROLES,
+  ALWAYS_TWO_FACTOR_ROLE,
   isAssignablePermissionId,
   PERMISSION_IDS,
   TECHNICAL_ROLE_IDS,
 } from "@pi-dash/db/permissions";
 import { invalidatePermissionCache } from "@pi-dash/db/queries/resolve-permissions";
+import { invalidateTwoFactorRoleCache } from "@pi-dash/db/queries/two-factor-roles";
 import { user } from "@pi-dash/db/schema/auth";
 import {
   permission,
@@ -116,6 +118,7 @@ export const getRoleById = createServerFn({ method: "GET" })
           id: role.id,
           isSystem: role.isSystem,
           name: role.name,
+          requiresTwoFactor: role.requiresTwoFactor,
         })
         .from(role)
         .where(eq(role.id, data.roleId))
@@ -133,6 +136,8 @@ export const getRoleById = createServerFn({ method: "GET" })
       return {
         ...found,
         permissionIds: perms.map((p) => p.permissionId),
+        requiresTwoFactor:
+          found.requiresTwoFactor || found.id === ALWAYS_TWO_FACTOR_ROLE,
       };
     } catch (error) {
       logErrorAndRethrow(
@@ -380,6 +385,58 @@ export const updateRole = createServerFn({ method: "POST" })
             error
           );
         }
+      }
+    );
+  });
+
+// ── Require two-factor for a role ──
+
+const setRoleTwoFactorSchema = z.object({
+  required: z.boolean(),
+  roleId: z.string().min(1),
+});
+
+/**
+ * Turns the two-factor requirement on or off for everyone holding a role.
+ * Holders without it are sent to enrol on their next request; super_admin
+ * always requires it.
+ */
+export const setRoleTwoFactor = createServerFn({ method: "POST" })
+  .middleware([authMiddleware])
+  .validator(setRoleTwoFactorSchema)
+  .handler(async ({ context, data }) => {
+    if (!context.session) {
+      throw new HttpError(401, "Unauthorized");
+    }
+    return await runSessionAuditedAction(
+      context.session,
+      context.headers,
+      {
+        action: "role.two_factor.update",
+        metadata: { required: data.required },
+        target: { id: data.roleId, type: "role" },
+      },
+      async () => {
+        await assertServerPermission(
+          context.session,
+          "settings.role_two_factor"
+        );
+        if (data.roleId === ALWAYS_TWO_FACTOR_ROLE && !data.required) {
+          throw new HttpError(409, "Super admins always need two-factor");
+        }
+        if (TECHNICAL_ROLE_IDS.has(data.roleId)) {
+          throw new HttpError(404, "Role not found");
+        }
+        const updated = await db
+          .update(role)
+          .set({ requiresTwoFactor: data.required })
+          .where(eq(role.id, data.roleId))
+          .returning({ id: role.id });
+        if (updated.length === 0) {
+          throw new HttpError(404, "Role not found");
+        }
+        invalidateTwoFactorRoleCache();
+        return data.roleId;
       }
     );
   });

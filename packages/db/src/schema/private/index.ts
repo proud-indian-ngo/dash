@@ -21,3 +21,4 @@ export * from "./receipts";
 export * from "./trustee-private";
 export * from "./utilisation-certificates";
 export * from "./oauth";
+export * from "./two-factor";

@@ -4,6 +4,7 @@ import { expect, type Page, test } from "@playwright/test";
 import dotenv from "dotenv";
 
 import { waitForZeroReady } from "../../fixtures/test";
+import { enterTotpOnLoginPage } from "../../helpers/two-factor";
 
 dotenv.config({
   path: path.resolve(import.meta.dirname, "../../.env.test"),
@@ -61,6 +62,7 @@ test.describe("Login page", () => {
 
     expect(webSocketCount).toBe(0);
     await page.getByRole("button", { name: "Log in" }).click();
+    await enterTotpOnLoginPage(page);
 
     await page.waitForURL("/events");
     await expect(
@@ -98,6 +100,8 @@ async function loginToDashboard(page: Page, email: string, password: string) {
     await page.getByLabel("Email").fill(email);
     await page.getByLabel("Password").fill(password);
     await page.getByRole("button", { name: "Log in" }).click();
+    // The seeded admin has two-factor on.
+    await enterTotpOnLoginPage(page);
 
     if (
       await page

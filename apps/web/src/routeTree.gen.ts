@@ -15,6 +15,7 @@ import { Route as AcceptPoliciesRouteImport } from './routes/accept-policies'
 import { Route as AuthDotmdRouteImport } from './routes/auth[.]md'
 import { Route as PrivacyConsentRouteImport } from './routes/privacy-consent'
 import { Route as SetPasswordRouteImport } from './routes/set-password'
+import { Route as TwoFactorSetupRouteImport } from './routes/two-factor-setup'
 import { Route as UnsubscribeRouteImport } from './routes/unsubscribe'
 import { Route as DotwellKnownSplatRouteImport } from './routes/[.]well-known/$'
 import { Route as DotwellKnownKeysealDotjsonRouteImport } from './routes/[.]well-known/keyseal[.]json'
@@ -218,6 +219,11 @@ const PrivacyConsentRoute = PrivacyConsentRouteImport.update({
 const SetPasswordRoute = SetPasswordRouteImport.update({
   id: '/set-password',
   path: '/set-password',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const TwoFactorSetupRoute = TwoFactorSetupRouteImport.update({
+  id: '/two-factor-setup',
+  path: '/two-factor-setup',
   getParentRoute: () => rootRouteImport,
 } as any)
 const UnsubscribeRoute = UnsubscribeRouteImport.update({
@@ -1152,6 +1158,7 @@ export interface FileRoutesByFullPath {
   '/auth.md': typeof AuthDotmdRoute
   '/privacy-consent': typeof PrivacyConsentRoute
   '/set-password': typeof SetPasswordRoute
+  '/two-factor-setup': typeof TwoFactorSetupRoute
   '/unsubscribe': typeof UnsubscribeRoute
   '/donors': typeof AppDonorsRouteRouteWithChildren
   '/events': typeof AppEventsRouteRouteWithChildren
@@ -1334,6 +1341,7 @@ export interface FileRoutesByTo {
   '/auth.md': typeof AuthDotmdRoute
   '/privacy-consent': typeof PrivacyConsentRoute
   '/set-password': typeof SetPasswordRoute
+  '/two-factor-setup': typeof TwoFactorSetupRoute
   '/unsubscribe': typeof UnsubscribeRoute
   '/.well-known/$': typeof DotwellKnownSplatRoute
   '/.well-known/keyseal.json': typeof DotwellKnownKeysealDotjsonRoute
@@ -1503,6 +1511,7 @@ export interface FileRoutesById {
   '/auth.md': typeof AuthDotmdRoute
   '/privacy-consent': typeof PrivacyConsentRoute
   '/set-password': typeof SetPasswordRoute
+  '/two-factor-setup': typeof TwoFactorSetupRoute
   '/unsubscribe': typeof UnsubscribeRoute
   '/_app/donors': typeof AppDonorsRouteRouteWithChildren
   '/_app/events': typeof AppEventsRouteRouteWithChildren
@@ -1688,6 +1697,7 @@ export interface FileRouteTypes {
     | '/auth.md'
     | '/privacy-consent'
     | '/set-password'
+    | '/two-factor-setup'
     | '/unsubscribe'
     | '/donors'
     | '/events'
@@ -1870,6 +1880,7 @@ export interface FileRouteTypes {
     | '/auth.md'
     | '/privacy-consent'
     | '/set-password'
+    | '/two-factor-setup'
     | '/unsubscribe'
     | '/.well-known/$'
     | '/.well-known/keyseal.json'
@@ -2038,6 +2049,7 @@ export interface FileRouteTypes {
     | '/auth.md'
     | '/privacy-consent'
     | '/set-password'
+    | '/two-factor-setup'
     | '/unsubscribe'
     | '/_app/donors'
     | '/_app/events'
@@ -2223,6 +2235,7 @@ export interface RootRouteChildren {
   AuthDotmdRoute: typeof AuthDotmdRoute
   PrivacyConsentRoute: typeof PrivacyConsentRoute
   SetPasswordRoute: typeof SetPasswordRoute
+  TwoFactorSetupRoute: typeof TwoFactorSetupRoute
   UnsubscribeRoute: typeof UnsubscribeRoute
   DotwellKnownSplatRoute: typeof DotwellKnownSplatRoute
   DotwellKnownKeysealDotjsonRoute: typeof DotwellKnownKeysealDotjsonRoute
@@ -2320,6 +2333,13 @@ declare module '@tanstack/react-router' {
       path: '/set-password'
       fullPath: '/set-password'
       preLoaderRoute: typeof SetPasswordRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/two-factor-setup': {
+      id: '/two-factor-setup'
+      path: '/two-factor-setup'
+      fullPath: '/two-factor-setup'
+      preLoaderRoute: typeof TwoFactorSetupRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/unsubscribe': {
@@ -4028,6 +4048,7 @@ const rootRouteChildren: RootRouteChildren = {
   AuthDotmdRoute: AuthDotmdRoute,
   PrivacyConsentRoute: PrivacyConsentRoute,
   SetPasswordRoute: SetPasswordRoute,
+  TwoFactorSetupRoute: TwoFactorSetupRoute,
   UnsubscribeRoute: UnsubscribeRoute,
   DotwellKnownSplatRoute: DotwellKnownSplatRoute,
   DotwellKnownKeysealDotjsonRoute: DotwellKnownKeysealDotjsonRoute,

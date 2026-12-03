@@ -7,8 +7,13 @@ import {
   invalidatePermissionCache,
   resolvePermissions,
 } from "@pi-dash/db/queries/resolve-permissions";
-import { notificationTopicPreference, user } from "@pi-dash/db/schema/auth";
+import {
+  notificationTopicPreference,
+  user,
+  verification,
+} from "@pi-dash/db/schema/auth";
 import { role } from "@pi-dash/db/schema/permission";
+import { twoFactor } from "@pi-dash/db/schema/private/two-factor";
 import { enqueue } from "@pi-dash/jobs/enqueue";
 import {
   prepareUserDeletedEmail,
@@ -19,7 +24,7 @@ import { withFireAndForgetLog } from "@pi-dash/observability";
 import { getAllGroupJidsForUser } from "@pi-dash/whatsapp/groups";
 import { getUserPhone } from "@pi-dash/whatsapp/users";
 import { createServerFn } from "@tanstack/react-start";
-import { and, eq, TransactionRollbackError } from "drizzle-orm";
+import { and, eq, like, TransactionRollbackError } from "drizzle-orm";
 import { createRequestLogger } from "evlog";
 import z from "zod";
 
@@ -71,6 +76,10 @@ const updateUserSchema = z.object({
 
 const setUserPasswordSchema = z.object({
   newPassword: z.string().min(MIN_PASSWORD_LENGTH),
+  userId: z.string().min(1),
+});
+
+const resetUserTwoFactorSchema = z.object({
   userId: z.string().min(1),
 });
 
@@ -469,6 +478,56 @@ export const setUserPasswordAdmin = createServerFn({ method: "POST" })
             });
           }
         );
+
+        return data.userId;
+      }
+    );
+  });
+
+/**
+ * For a lost phone: removes the person's authenticator secret, backup codes
+ * and trusted devices, and signs them out everywhere. An admin tier is sent
+ * to enrolment at their next log in.
+ */
+export const resetUserTwoFactorAdmin = createServerFn({ method: "POST" })
+  .middleware([authMiddleware])
+  .validator(resetUserTwoFactorSchema)
+  .handler(async ({ context, data }) => {
+    if (!context.session) {
+      throw new HttpError(401, "Unauthorized");
+    }
+    return await runSessionAuditedAction(
+      context.session,
+      context.headers,
+      {
+        action: "user.two_factor.reset",
+        metadata: { changedFields: ["twoFactor"] },
+        target: { id: data.userId, type: "user" },
+      },
+      async () => {
+        await ensurePermission(context, "users.reset_two_factor");
+        await assertGenericUserTarget(data.userId);
+
+        await db.transaction(async (tx) => {
+          await tx.delete(twoFactor).where(eq(twoFactor.userId, data.userId));
+          await tx
+            .update(user)
+            .set({ twoFactorEnabled: false })
+            .where(eq(user.id, data.userId));
+          // Better Auth keeps each trusted device as a verification row.
+          await tx
+            .delete(verification)
+            .where(
+              and(
+                like(verification.identifier, "trust-device-%"),
+                eq(verification.value, data.userId)
+              )
+            );
+        });
+        await auth.api.revokeUserSessions({
+          body: { userId: data.userId },
+          headers: context.headers,
+        });
 
         return data.userId;
       }

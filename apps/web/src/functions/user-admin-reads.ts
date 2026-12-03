@@ -22,6 +22,7 @@ export interface AdminUser {
   phone: string | null;
   registrationGroup: string | null;
   role: string;
+  twoFactorEnabled: boolean;
   updatedAt: number;
 }
 
@@ -51,6 +52,7 @@ async function listAdminUsers(): Promise<AdminUser[]> {
       phone: user.phone,
       registrationGroup: user.registrationGroup,
       role: user.role,
+      twoFactorEnabled: user.twoFactorEnabled,
       updatedAt: user.updatedAt,
     })
     .from(user)

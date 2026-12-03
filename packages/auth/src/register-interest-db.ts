@@ -58,7 +58,7 @@ const JWT_PAYLOAD_INDEX = 1;
  */
 export async function findUnverifiedUserForToken(
   token: string
-): Promise<{ id: string; name: string } | null> {
+): Promise<{ id: string; name: string; twoFactorEnabled: boolean } | null> {
   let email: unknown;
   try {
     const payload = token.split(".")[JWT_PAYLOAD_INDEX] ?? "";
@@ -76,11 +76,14 @@ export async function findUnverifiedUserForToken(
       emailVerified: user.emailVerified,
       id: user.id,
       name: user.name,
+      twoFactorEnabled: user.twoFactorEnabled,
     })
     .from(user)
     .where(eq(user.email, email.toLowerCase()))
     .limit(1);
-  return row && !row.emailVerified ? { id: row.id, name: row.name } : null;
+  return row && !row.emailVerified
+    ? { id: row.id, name: row.name, twoFactorEnabled: row.twoFactorEnabled }
+    : null;
 }
 
 export function createDbRegisterInterestDeps(): RegisterInterestDeps {
