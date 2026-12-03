@@ -46,6 +46,7 @@ import { applyPendingRefunds } from "@pi-dash/db/queries/razorpay-refunds";
 import { linkSettlementLinesForPayment } from "@pi-dash/db/queries/razorpay-settlements";
 import { enqueue, inTransaction } from "@pi-dash/jobs/enqueue";
 import {
+  COLLECTION_PURPOSE,
   type ContributionChannel,
   type ImportBatchSource,
   type PartyFillField,
@@ -133,7 +134,6 @@ import type {
 /** A run left `importing` this long ago is assumed dead and may be taken over. */
 const STALE_RUN_MS = 15 * 60 * 1000;
 
-export const COLLECTION_PURPOSE = "donation receipt and statutory filing";
 export const GENERIC_CSV_COLLECTION_NOTE =
   "collected directly by the organisation; notice version not recorded";
 export const GIVE_DO_COLLECTION_NOTE =

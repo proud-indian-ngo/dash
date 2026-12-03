@@ -16,6 +16,12 @@ Schema `packages/db/src/schema/party.ts` and `packages/db/src/schema/private/`.
 - Deleting a donor needs `donors.manage`; GiveIndia can't be deleted. It is refused while a gift names the party as giver or platform, or a project or grant names it as sponsor, intermediary or grantor. A party that also holds another role, such as vendor, keeps its party and private rows and loses only its directory roles. Otherwise its private details and collection events go with it, unless a login, ledger entry, receipt or return points at it.
 - Vendors are parties with the `vendor` role; see `vendor-payments.md`.
 
+### Collection records (DPDP)
+
+`private.collection_event` records why and how we hold a donor's details, the evidence section 6(10) puts on us. Every donor has at least one: imports write one per batch, the donor form one on create (`manual_entry`), and donors created by hand before that got a backfilled one dated at their creation. All use basis 7(a). `notice_version` stays null until our own notice is in front of the donor; the Razorpay Payment Page doesn't show one yet.
+
+The dashboard sends donors nothing but receipts. A feature that sends donors appeals or updates needs its own recorded consent, separate from the details they gave for a receipt, and withdrawal that stops the messages.
+
 ### Tax certificate opt-out
 
 A donor with `party.tax_certificate_opt_out` is left out of the return and never chased for an ID, but still needs a name and address, because a gift without them counts as anonymous for tax (section 115BBC and its successor). Per gift, `deduction_eligible` follows the donor, includes or excludes; Exclude needs a reason. Include beats the opt-out but never the legal exclusions.
@@ -67,7 +73,7 @@ Each upload is an `import_batch` (synced; settings and counts only). Rows sit in
 - An optional Donor type column makes the new donor an organisation or a person; blank is a person, and an unknown value warns and makes a person. It stays out of the payload hash, so re-uploading a file with the column added links rather than conflicts.
 - A reference match, or the same donor, day and amount, is a possible duplicate the reviewer must confirm.
 - Rows are validated against the donor form's rules at review, so an importable row can't fail at save.
-- Each donor gets one `collection_event` per batch.
+- Each donor gets one `collection_event` per batch ([collection records](#collection-records-dpdp)).
 - A run is one transaction under an advisory lock shared with retention and payout imports: all decided rows or none. Retrying reprocesses only unfinished rows.
 - Audit rows carry counts only. Errors pass through `apps/web/src/lib/safe-errors.ts`, because a query error's message carries row cells. Identifiers are masked to the last four characters wherever rows are shown.
 

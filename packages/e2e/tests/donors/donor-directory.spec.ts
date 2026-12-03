@@ -1,6 +1,37 @@
+import { execFile } from "node:child_process";
+import path from "node:path";
+import { promisify } from "node:util";
+
 import { expect, test } from "../../fixtures/test";
 import { clickUntilDialogCloses } from "../../helpers/dialog-submit";
 import { ListPage } from "../../pages/list-page";
+
+const execFileAsync = promisify(execFile);
+
+async function donorCollection<T>(
+  action: "events" | "legacy-then-backfill",
+  name: string
+): Promise<T> {
+  const { stdout } = await execFileAsync(
+    "bun",
+    [
+      "run",
+      path.resolve(import.meta.dirname, "../../helpers/donor-collection.ts"),
+      action,
+      name,
+    ],
+    { env: process.env }
+  );
+  return JSON.parse(stdout.trim()) as T;
+}
+
+const MANUAL_ENTRY = {
+  channel: "manual_entry",
+  importBatchId: null,
+  noticeVersion: null,
+  processingBasis: "voluntary_provision_7a",
+  purpose: "donation receipt and statutory filing",
+};
 
 test.describe("Donor directory (admin)", () => {
   test.beforeEach(async ({ page }, testInfo) => {
@@ -58,6 +89,45 @@ test.describe("Donor directory (admin)", () => {
     await clickUntilDialogCloses(editDialog, "Save changes");
     await expect(page.getByText("Mysuru")).toBeVisible({ timeout: 10_000 });
     await expect(page.getByText("•••• 234F")).toBeVisible();
+
+    // Creating records how the details were collected (DPDP), once: the edit
+    // adds nothing.
+    expect(await donorCollection("events", name)).toEqual([
+      {
+        ...MANUAL_ENTRY,
+        createdBy: expect.any(String),
+        evidenceNote:
+          "entered by staff from details the donor gave directly; notice version not recorded",
+      },
+    ]);
+  });
+
+  test("a donor entered before collection was recorded gets one from the backfill", async ({
+    page,
+  }) => {
+    const name = `E2E Legacy Donor ${Date.now()}`;
+    const result = await donorCollection<{
+      after: Record<string, unknown>[];
+      before: number;
+      occurredAt: string | null;
+    }>("legacy-then-backfill", name);
+    expect(result.before).toBe(0);
+    expect(result.after).toEqual([
+      {
+        ...MANUAL_ENTRY,
+        createdBy: null,
+        evidenceNote: expect.stringContaining(
+          "entered by staff before this was logged"
+        ),
+      },
+    ]);
+    // Dated when the donor was created, not when the backfill ran.
+    expect(result.occurredAt).toBe("2025-06-01T00:00:00.000Z");
+
+    await page.getByPlaceholder("Search donors...").fill(name);
+    await expect(page.getByRole("row").filter({ hasText: name })).toBeVisible({
+      timeout: 10_000,
+    });
   });
 
   test("deletes a donor without gifts", async ({ page }) => {
