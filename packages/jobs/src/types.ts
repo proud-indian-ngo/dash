@@ -563,6 +563,8 @@ export interface WhatsAppManageOrientationPayload {
   isOriented: boolean;
   /** Deactivation deadline (ISO); when set, sends `group_join_reminder` instead of `group_invite`. */
   joinBy?: string;
+  /** Only add to the default group; never take someone out of orientation. */
+  joinOnly?: boolean;
   userId: string;
 }
 

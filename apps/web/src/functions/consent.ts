@@ -50,14 +50,19 @@ export const agreeToNoticeFn = createServerFn({ method: "POST" })
     );
     // A no takes them out of their groups. A yes adds them to their default
     // group (accounts made by an admin or an assistant aren't in it yet)
-    // without re-inviting them to team or event groups they left.
+    // without re-inviting them to team or event groups they left, and
+    // without taking anyone out of the orientation group.
     if (data.whatsapp_groups) {
       const userId = session.user.id;
       const isOriented = session.user.role !== "unoriented_volunteer";
       withFireAndForgetLog(
         { action: "joinDefaultWhatsAppGroup", userId },
         async () => {
-          await enqueue("whatsapp-manage-orientation", { isOriented, userId });
+          await enqueue("whatsapp-manage-orientation", {
+            isOriented,
+            joinOnly: true,
+            userId,
+          });
         }
       );
     } else {

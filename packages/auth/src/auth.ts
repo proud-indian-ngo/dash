@@ -356,8 +356,10 @@ async function handleAfterSignIn(ctx: AuthHookContext): Promise<void> {
             userId: targetUserId,
           },
           async () => {
+            // Coming back isn't a promotion: stay in orientation if there.
             await enqueue("whatsapp-manage-orientation", {
               isOriented,
+              joinOnly: true,
               userId: targetUserId,
             });
           }

@@ -315,10 +315,16 @@ export async function getTeamWhatsAppGroupJid(
   return rows[0]?.jid ?? null;
 }
 
+/**
+ * Puts someone in their default group: orientation while unoriented,
+ * all-volunteers once oriented, leaving orientation on the way. `joinOnly`
+ * only adds, for callers that aren't a promotion (a yes to WhatsApp groups):
+ * admins and hosts stay in the orientation group on purpose.
+ */
 export async function manageOrientationGroupMembership(
   userId: string,
   isOriented: boolean,
-  joinBy?: Date
+  { joinBy, joinOnly = false }: { joinBy?: Date; joinOnly?: boolean } = {}
 ): Promise<void> {
   const phone = await getUserPhone(userId);
   if (!phone) {
@@ -335,9 +341,10 @@ export async function manageOrientationGroupMembership(
       await addOrInviteToWhatsAppGroup(allVolunteersJid, phone, userId, joinBy);
     }
     // A reminder goes only to people in neither group
-    const orientationJid = joinBy
-      ? null
-      : await getGroupJidByConfigKey(ORIENTATION_GROUP_ID);
+    const orientationJid =
+      joinBy || joinOnly
+        ? null
+        : await getGroupJidByConfigKey(ORIENTATION_GROUP_ID);
     if (orientationJid) {
       await removeFromWhatsAppGroup(orientationJid, phone);
     }

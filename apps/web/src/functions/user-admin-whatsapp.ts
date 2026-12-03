@@ -10,6 +10,8 @@ interface UserAdminWhatsappSyncResult {
   becameActive: boolean;
   effectiveRole: string | null;
   isOriented: boolean;
+  /** Unoriented to oriented: the only change that leaves the orientation group. */
+  promoted: boolean;
   shouldRestoreDefaultGroup: boolean;
 }
 
@@ -33,6 +35,7 @@ export function getUserAdminWhatsappSyncPlan(
     becameActive,
     effectiveRole,
     isOriented: !isNowUnoriented,
+    promoted: wasUnoriented && !isNowUnoriented,
     shouldRestoreDefaultGroup,
   };
 }

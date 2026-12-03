@@ -15,6 +15,7 @@ describe("getUserAdminWhatsappSyncPlan", () => {
       becameActive: true,
       effectiveRole: "volunteer",
       isOriented: true,
+      promoted: false,
       shouldRestoreDefaultGroup: true,
     });
   });
@@ -47,6 +48,7 @@ describe("getUserAdminWhatsappSyncPlan", () => {
       becameActive: false,
       effectiveRole: "volunteer",
       isOriented: true,
+      promoted: true,
       shouldRestoreDefaultGroup: true,
     });
   });

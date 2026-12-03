@@ -327,14 +327,13 @@ export async function handleWhatsAppManageOrientation(
         method: "JOB",
         path: "whatsapp-manage-orientation",
       });
-      const { userId, isOriented, joinBy } = job.data;
-      log.set({ isOriented, jobId: job.id, joinBy, userId });
+      const { userId, isOriented, joinBy, joinOnly } = job.data;
+      log.set({ isOriented, jobId: job.id, joinBy, joinOnly, userId });
 
-      await manageOrientationGroupMembership(
-        userId,
-        isOriented,
-        joinBy ? new Date(joinBy) : undefined
-      );
+      await manageOrientationGroupMembership(userId, isOriented, {
+        joinBy: joinBy ? new Date(joinBy) : undefined,
+        joinOnly,
+      });
 
       log.set({ event: "job_complete" });
       log.emit();
