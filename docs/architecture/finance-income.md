@@ -18,7 +18,7 @@ Schema `packages/db/src/schema/party.ts` and `packages/db/src/schema/private/`.
 
 ### Collection records (DPDP)
 
-`private.collection_event` records why and how we hold a donor's details, the evidence section 6(10) puts on us. Every donor has at least one: imports write one per batch, the donor form one on create (`manual_entry`), and donors created by hand before that got a backfilled one dated at their creation. All use basis 7(a). `notice_version` stays null until our own notice is in front of the donor; the Razorpay Payment Page doesn't show one yet.
+`private.collection_event` records why and how we hold a donor's details, the evidence section 6(10) puts on us. Every donor has at least one: imports write one per batch, the donor form one on create (`manual_entry`), and donors created by hand before that got a backfilled one dated at their creation. All use basis 7(a). `notice_version` names our notice only when the donor saw it: a Razorpay payment made after `RAZORPAY_NOTICE.shownFrom` records the version of the privacy item in the Payment Page's terms. Changing that wording on Razorpay needs a new version and time in code, or later donors are recorded against the old text. Other sources record null.
 
 The dashboard sends donors nothing but receipts. A feature that sends donors appeals or updates needs its own recorded consent, separate from the details they gave for a receipt, and withdrawal that stops the messages.
 

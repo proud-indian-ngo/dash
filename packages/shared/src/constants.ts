@@ -592,5 +592,14 @@ export type ProcessingBasis = (typeof processingBasisValues)[number];
 
 /** Why we hold a donor's details, on every collection event (DPDP). */
 export const COLLECTION_PURPOSE = "donation receipt and statutory filing";
+/**
+ * Our privacy notice in the Razorpay Payment Page's terms. A payment made
+ * from `shownFrom` (when it was confirmed live) records `version`; earlier
+ * payments record none. A new wording gets a new entry.
+ */
+export const RAZORPAY_NOTICE = {
+  shownFrom: "2026-12-03T12:45:00Z",
+  version: "razorpay-terms-2026-12-03",
+} as const;
 export const MANUAL_COLLECTION_NOTE =
   "entered by staff from details the donor gave directly; notice version not recorded";
