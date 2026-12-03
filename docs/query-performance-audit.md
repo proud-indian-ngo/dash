@@ -1,8 +1,8 @@
 # Query performance audit
 
-What the query and browser performance work established for future changes: the rules it supports, the decisions now in code and why, the approaches that were rejected, and the work still open. Benchmark commands, fixtures and flags are in [E2E testing](architecture/e2e-testing.md#performance-benchmarks); implementation rules are in `.agents/skills/query-performance/SKILL.md`. Record new comparisons and rejected hypotheses here.
+What the query and browser performance work established: rules, decisions in code, rejected approaches and open work. Benchmark commands are in [E2E testing](architecture/e2e-testing.md#performance-benchmarks) and implementation rules in `.agents/skills/query-performance/SKILL.md`. Record new comparisons and rejected hypotheses here.
 
-Numbers come from the synthetic local fixtures (optimized build). "Analyzer" means the median of three Zero analyzer samples. Local results show query work, not production latency.
+Numbers come from synthetic local fixtures on an optimized build; "analyzer" means the median of three Zero analyzer samples. They show query work, not production latency.
 
 ## Rules
 
@@ -13,7 +13,7 @@ Numbers come from the synthetic local fixtures (optimized build). "Analyzer" mea
 - When narrowing a projection, compare fresh and warm navigation as well as analyzer time (see the rejected `teamEvent.byId` change below).
 - An index must match the query's sort exactly: `audit_log_attempted_at_id_idx` needs `DESC NULLS FIRST`, and Drizzle's default `NULLS LAST` left the sort in place.
 - Migrations that drop or build indexes run in the Drizzle runner's single transaction and hold table locks until commit, so deploy them in a quiet window. `DROP INDEX CONCURRENTLY` does not work with that runner.
-- Warm route code when the page is idle, with bounded budgets; don't warm every database query. Longer idle windows let finance destinations need no post-click JavaScript. Scheduling rules live in [route preloads](architecture/data-layer.md#route-preloads).
+- Warm route code when the page is idle, within bounded budgets; don't warm every database query. Scheduling rules are in [route preloads](architecture/data-layer.md#route-preloads).
 
 ## Decisions in code
 
@@ -50,7 +50,7 @@ These preserve results, permissions and cache behaviour; undoing one needs a new
 
 ## Production observations
 
-- Production audit SELECTs averaged 0.1–2.8 ms while HTTP took about 370–385 ms on every route, including `/api/health`, almost all waiting for the first byte. PostgreSQL is not the main HTTP cost; the network, proxy or origin is, but the split is not isolated.
+- Production audit SELECTs averaged 0.1–2.8 ms while HTTP took about 370–385 ms on every route, `/api/health` included, almost all of it waiting for the first byte. The network, proxy or origin dominates, not PostgreSQL, though the split is not isolated.
 - The read-only `pgbot` snapshot showed no replication lag, no blocked sessions and a 100% cache hit rate in a short sample. Zero's CVR `rows` table was 65 of 105 MiB. Its unindexed-foreign-key and overlapping-index findings are candidates, not a migration list.
 - `pg_stat_statements` does not measure Zero's SQLite hydration.
 

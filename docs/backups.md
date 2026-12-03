@@ -1,41 +1,41 @@
 # Backups and restore
 
-Production PostgreSQL runs on Dokploy, which backs it up daily. The bucket, schedule, retention and last good run are on the Backups tab of the pi-dash database in Dokploy; check there, and use its Test button for a backup on demand. Dokploy's backup is a `pg_dump` of `POSTGRES_DB` (`pi-dash`), so it holds every schema in that database: `public`, `private`, `pgboss` and zero-cache's own state.
+Dokploy backs up production PostgreSQL daily. The bucket, schedule, retention and last good run are on the Backups tab of the pi-dash database in Dokploy, whose Test button takes a backup on demand. The backup is a `pg_dump` of the `pi-dash` database, so it holds every schema: `public`, `private`, `pgboss` and zero-cache's state.
 
 The database backup does not hold:
 
 - Files in R2 (attachments, payment proof, vouchers, receipts, photos). See [Files in R2](#files-in-r2).
-- The env. Keep `DATA_ENCRYPTION_KEY` outside the database backup; without it, PANs, bank numbers and donor IDs are unreadable and import hashes stop matching ([env-and-secrets.md](architecture/env-and-secrets.md)). Keep `BETTER_AUTH_SECRET`, `POSTGRES_PASSWORD`, `RAZORPAY_WEBHOOK_SECRET`, `ZERO_ADMIN_PASSWORD` and the other secrets with it.
+- The env. Keep `DATA_ENCRYPTION_KEY` and the other secrets outside the database backup; without that key, PANs, bank numbers and donor IDs are unreadable and import hashes stop matching ([env-and-secrets.md](architecture/env-and-secrets.md)).
 - zero-cache's replica (`/data/zero.db` in the `zero_cache_data` volume).
 
 To restore:
 
 1. Stop `web` and `zero-cache`.
 2. On the Backups tab choose Restore, pick the bucket and backup file, and enter database `pi-dash`. Dokploy runs `pg_restore --clean --if-exists`, replacing everything in that database.
-3. Delete `/data/zero.db*` (or the `zero_cache_data` volume). Wiping the replica is always safe; zero-cache rebuilds it from Postgres and clients resync.
-4. Start the stack. `migrate` applies any newer migrations, and the server re-applies the ledger guards (`ensureLedgerTriggers()`) on start.
+3. Delete `/data/zero.db*` (or the `zero_cache_data` volume). This is always safe; zero-cache rebuilds it from Postgres and clients resync.
+4. Start the stack. Web applies newer migrations and re-applies the ledger guards on start.
 
 After a restore:
 
-- Work since the backup is gone and must be re-entered.
-- pg-boss is back at the backup's state, so jobs queued then run again. Notifications sent since the backup may go out twice, because the send logs rolled back too.
-- Files uploaded since the backup are no longer referenced. The monthly `cleanup-r2-orphans` job (1st, 04:00) deletes them, so re-attach or download them before then.
-- Razorpay: run "Sync now" (last three days) or "Import past payments" in Settings → Integrations. Duplicates are skipped ([finance-income.md](architecture/finance-income.md)).
+- Work since the backup must be re-entered.
+- pg-boss is back at the backup's state, so jobs queued then run again, and notifications sent since may go out twice.
+- Files uploaded since the backup are unreferenced. The monthly `cleanup-r2-orphans` job (1st, 04:00) deletes them, so re-attach or download them before then.
+- Razorpay: run "Sync now" (last three days) or "Import past payments" in Settings → Integrations; duplicates are skipped ([finance-income.md](architecture/finance-income.md)).
 - Re-import give.do payouts and bank statements since the backup, then choose Books → Post pending.
 
 Test a restore into a scratch database every quarter.
 
 ## Files in R2
 
-The `backup-r2` job (daily, 01:30 IST) copies the app's bucket under `R2_KEY_PREFIX` to a second bucket, `R2_BACKUP_BUCKET_NAME`. It runs only with the three `R2_BACKUP_*` variables set; otherwise startup logs `r2_backup_not_configured`. Abandoned uploads under `<surface>/tmp/` are left out.
+The `backup-r2` job (daily, 01:30 IST) copies the app's bucket under `R2_KEY_PREFIX` to `R2_BACKUP_BUCKET_NAME`, leaving out `<surface>/tmp/` uploads. It runs only with the three `R2_BACKUP_*` variables set; otherwise startup logs `r2_backup_not_configured`.
 
-- Each run lists both buckets and copies an object that is missing from the backup, differs in size, or was modified after its backup copy. ETags are not compared: a streamed copy may upload in parts, and a multipart ETag never matches the source's.
+- Each run copies an object that is missing from the backup, differs in size, or was modified after its backup copy. ETags are not compared, because a streamed copy may upload in parts and a multipart ETag never matches the source's.
 - Before an overwritten object is copied again, its previous copy moves to `<prefix>/.replaced/<path>/<time of the run>`.
-- A backup copy whose object is gone from the source (deleted, or a `.replaced/` copy) is deleted 30 days after the job first notices, so the last copy of a deleted or overwritten file can be restored for 30 days and an erased person's files leave the backup within 31. First-noticed times are in `private.r2_backup_tombstone`; an object that comes back clears its row.
-- One object's failure doesn't stop the run, but the run then fails with the keys in its log. A failed run isn't retried; the next night catches up.
+- A backup copy whose source object is gone (deleted, or a `.replaced/` copy) is deleted 30 days after the job first notices. So a deleted or overwritten file can be restored for 30 days, and an erased person's files leave the backup within 31.
+- One object's failure doesn't stop the run, but the run then fails, listing the keys. A failed run isn't retried; the next night catches up.
 - The job refuses to run when the source lists nothing but the backup has objects, so a wrong prefix or bucket can't empty the backup.
 
-The job streams each object through the app, reading with the app's token and writing with one scoped to the backup bucket. Server-side `CopyObject` would need one token for both buckets, and Bun's S3 client doesn't offer it. Keep the app's token scoped to its own bucket too, so a leaked app token can't delete the backup.
+The job streams each object through the app, reading with the app's token and writing with one scoped to the backup bucket. Server-side `CopyObject` would need one token for both buckets, and Bun's S3 client doesn't offer it. Keep the app's token scoped to its own bucket, so a leaked app token can't delete the backup.
 
 Set up in Cloudflare: create the backup bucket in the same account with no lifecycle rules (the job does the expiry), then an R2 API token with **Object Read & Write** on that bucket only.
 

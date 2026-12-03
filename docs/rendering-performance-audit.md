@@ -1,6 +1,6 @@
 # Rendering performance audit
 
-What a rendering audit established that future changes need: the rules for the shared table filter evaluator, the investigation thresholds, the changes that were rejected and why, and what is still worth measuring. Commands and flags live in [E2E testing](architecture/e2e-testing.md#profiles-and-query-reports); raw reports stay under the ignored `tmp/rendering-performance/` directory.
+What the rendering audit established: filter evaluator rules, investigation thresholds, rejected changes and what is left to measure. Commands are in [E2E testing](architecture/e2e-testing.md#profiles-and-query-reports); raw reports go under the ignored `tmp/rendering-performance/`.
 
 ## Filter evaluator rules
 
@@ -12,11 +12,11 @@ The shared table filter evaluator prepares its query tree, membership operands a
 
 ## Thresholds
 
-On the audit fixture (1,000 users, 600 events, 1,000 reimbursements, 500 advances, 1,000 vendor payments) and profile (Chromium, 1366×768, 4× CPU slowdown on an M1 Pro), investigate filter evaluation above 100 ms per 20-pass sample or a sampled JS heap above 100 MiB. These are investigation thresholds with headroom, not portable CI timing assertions.
+On the audit fixture (1,000 users, 600 events, 1,000 reimbursements, 500 advances, 1,000 vendor payments) and profile (Chromium, 1366×768, 4× CPU slowdown on an M1 Pro), investigate filter evaluation above 100 ms per 20-pass sample or a sampled JS heap above 100 MiB. These thresholds have headroom and are not portable CI assertions.
 
-For capacity planning, the workload held about 46 MiB of retained JS and up to 268 MiB of renderer RSS, around 506 MiB for a dedicated browser session. Allow headroom for longer sessions and media-heavy routes. These are not minimum RAM requirements; retest on a target device before setting a hardware floor.
+The workload held about 46 MiB of retained JS and up to 268 MiB of renderer RSS, around 506 MiB for a dedicated browser session. These are not minimum RAM requirements; retest on a target device before setting a hardware floor.
 
-Post-GC heap growth over repeated navigation was engine code and browser instrumentation, with no app-specific constructor dominating. That is not a proof that the app is leak-free.
+Post-GC heap growth over repeated navigation was engine code and browser instrumentation, with no app-specific constructor dominating. That does not prove the app is leak-free.
 
 ## Rejected changes
 

@@ -17,7 +17,7 @@ The ledger starts on **1 April 2026**, the first day of FY 2026-27. Opening bala
 
 - Nothing dated before 1 April 2026 posts. Earlier records stay as history; the audited balances already hold them.
 - Everything dated on or after 1 April 2026 posts once the ledger is on.
-- Opening balances post once, dated 1 April 2026, and change only through a CA-confirmed correction (`finance.post_opening`, with a reason).
+- Opening balances post once, dated 1 April 2026, and change only through a CA-confirmed correction with a reason.
 
 ### Backfill to go-live
 
@@ -44,11 +44,11 @@ From the audited balance sheet at 31 March 2026.
 
 The General Fund is the opening 4,45,052 plus the FY 2025-26 surplus of 6,48,986.
 
-A finance admin enters the figures at Finance → Books → Opening balances; they are never seeded or hard-coded. The document will not post unless assets equal funds plus liabilities and the CA's name and confirmation date are recorded. Account lines become opening movements; asset, liability and fund lines are opening entries with no money movement. A correction reverses the whole document and posts a new one. Uploading the signed statements as evidence is not built.
+A finance admin enters the figures on the Books page; they are never seeded or hard-coded. The document will not post unless assets equal funds plus liabilities and the CA's name and confirmation date are recorded. A correction reverses the whole document and posts a new one. Uploading the signed statements as evidence is not built.
 
 ### Fixed deposit
 
-Org accounts of kind `deposit` ("Fixed deposit" in Settings):
+A fixed deposit is its own organisation account, which:
 
 - are never offered for donations and never take bank statement imports;
 - get money only by transfer: placing or closing an FD posts from the current account's statement line marked as a transfer with the FD as the other account;
@@ -91,11 +91,9 @@ Each event records into up to two views that are never added together:
 | Correction | Reversal plus new entry | Only if money moved |
 | Opening balances | Fund, liability and asset lines | Into bank and FD |
 
-Each posting is final; a change is a reversal plus a new entry, and the workbook shows both. Records that cannot post yet (closed year, unknown account, missing head) wait on the Books page with a reason, and a year cannot close while any of its records wait.
+A change is a reversal plus a new entry, and the workbook shows both. Records that cannot post yet (closed year, unknown account, missing head) wait on the Books page with a reason, and a year cannot close while any of its records wait.
 
-### Income (`packages/db/src/ledger/income-rules.ts`)
-
-All income rules live in this one module, so a CA change is a one-place edit.
+### Income
 
 - A gateway gift is income on the donor's payment (capture) date at the full amount. Razorpay's fee and GST are expense at the gift; give.do's charges are expense on the payout day, from the payout file.
 - A gift captured before 1 April 2026 whose payout reached the bank on or after it posts on the payout's bank day as FY 2026-27 income (no gateway balance at 31 March 2026). One paid out before 1 April never posts.
@@ -108,14 +106,14 @@ All income rules live in this one module, so a CA change is a one-place edit.
 - A reversed or pending gift posts nothing; a refunded gift posts its receipt and its refunds.
 - A classification change (programme, project, fund, donor) reposts the income line only; an amount, date or account change reposts the money too.
 
-### Expenses (`packages/db/src/ledger/expense-rules.ts`)
+### Expenses
 
 - "The main bank account" is the one marked so in Settings, else the only active bank account.
 - An approved reimbursement is an expense per line under its category's account head, with its programme, project and event, in the General Fund, on the approval day. A `Claims payable` liability is raised that day and cleared by each payment on the day the money left; a payment before approval shows as a negative payable (an advance to the claimant). One without a payment screenshot waits (section 6).
 - A vendor payment is held as a supplier advance until the invoice (or no-invoice reason) is approved; the invoice then posts expense per line at full amount and clears the advance. An overpayment stays on the advance; an invoice above the approved payments waits until they agree.
 - The trust is not GST-registered and deducts no TDS, so neither posts anything.
 - Once a bank debit is matched to a reimbursement or vendor payment, its money out follows the bank: the line's account and value date, split when several debits paid it. Unmatching restores the main bank account and approval or payment day.
-- An unmatched debit can be marked as bank charges (`Bank charges`) or a tax payment (`Taxes and government fees`, for the CA to classify).
+- An unmatched debit can be marked as bank charges or a tax payment (for the CA to classify).
 - The cutover follows the money, because the audited FY 2025-26 accounts are cash-basis for payments. A claim or vendor payment whose bank debits are all before 1 April 2026 is history, even if approved later. One approved before but debited on or after posts on the debit day. Debits on both sides wait for the CA. Statement lines before 1 April 2026 are evidence only.
 - The audit fee provision: when finance approves the auditor's invoice, it charges the line to "Audit fees payable (provision)". The payment clears what is outstanding on the invoice's day; any excess is FY 2026-27 expense under `Audit fees`. A provision of 7,500 and a bill of 9,000 clear 7,500 and post 1,500. Each year the CA provides for that year's fee and the audited figures bring the provision in on 31 March, so nothing is written back and the fee counts once. Details in `vendor-payments.md`.
 
@@ -160,7 +158,7 @@ Also confirmed by the founder as built, for CA review:
 
 ## 5. CA handoff workbook (XLSX)
 
-Downloaded from the Books page. One workbook per financial year, XLSX only (no Tally XML), with the dashboard's own account head names. Amounts in rupees with two decimals; dates dd-MM-yyyy; in-kind lines labelled and kept out of cash totals. Every row carries its document reference.
+One workbook per financial year, XLSX only (no Tally XML), with the dashboard's own account head names. Amounts in rupees with two decimals; dates dd-MM-yyyy; in-kind lines labelled and kept out of cash totals. Every row carries its document reference.
 
 | Sheet | One row per | Columns |
 |---|---|---|
@@ -182,7 +180,7 @@ Downloaded from the Books page. One workbook per financial year, XLSX only (no T
 
 1. **Payments since 1 April 2026 without proof.** For each, the payment date, paying account and bank reference, or mark it unpaid.
    - Reimbursements: listed by the Missing payment proof filter and on the Books waiting list. Adding proof posts the claim on its approval day; an unpaid claim is voided. A claim with proof but no recorded approval day waits separately.
-   - Vendor payments: no dedicated list; they show up through bank debit matching.
+   - Vendor payments: the bank page's Not in bank tab lists approved claims and payments that no debit pays in full.
 2. **Organisation accounts**: confirm the current account and add the FD as a `deposit` account.
 3. **Bank statements from 1 April 2026** for the current account, imported so backfilled entries can be matched.
 4. **FD evidence**: start date, amount, maturity and interest credited since 1 April 2026.
