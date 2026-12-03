@@ -68,11 +68,11 @@ Version 1 has a fixed ID and is ensured on every server start. A version applies
 
 The signing service is the generic KeySeal pyHanko image with the pi-dash plugin (`services/signing-plugin`), internal with no public route; the web app calls it with a bearer token. It reports certificate facts, pyHanko's verdicts and text-field values (a circular's answers), never document text, and trusts the system roots (for timestamps) plus the CCA India roots bundled in the image, the only roots a signer may chain to. The image also bundles intermediates that complete a chain a PDF leaves out (the eMudhra CAs behind Income Tax Department orders); they are never roots. An RSA signature whose DigestInfo omits the hash's NULL parameters, as the department's do, is accepted only in that one exact encoding. The plugin adds the answers routes and the Proud Indian stamp; the service prepares, fills answers into, signs and finalises circulars ([resolutions](governance-resolutions.md#signing)). Its validator uses pyHanko's default diff policy, except that a field's appearance may not be rewritten in place: pyHanko otherwise reads every later answers fill as a change to the locked field. Issuing circulars, making minutes and recording declarations need it ([the rule](governance-resolutions.md#signatures)); without it, vault uploads are stored unchecked and can be checked later.
 
-Trustees sign with the generic KeySeal helper ([signing](governance-resolutions.md#signing)). The earlier Proud Indian Signing helper (`pidash-sign://`) is retired and no longer opens; each trustee who had it installs KeySeal by hand from the Signing helper page, which also says how to remove the old one (optional).
+Trustees sign with the generic KeySeal helper ([signing](governance-resolutions.md#signing)). The earlier Proud Indian Signing helper (`pidash-sign://`) is retired; the Signing helper page says how to remove it.
 
-## Board at design time
+## Current board
 
-After circular PI/TR/2026-27/001 (ink-signed 18 October 2026):
+As of circular PI/TR/2026-27/001 (ink-signed 18 October 2026):
 
 | Trustee | Offices | Term |
 |---|---|---|

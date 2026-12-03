@@ -102,7 +102,7 @@ All income rules live in this one module, so a CA change is a one-place edit.
 - A refund before 1 April 2026 of such a gift, taken back by a payout that reached the bank on or after 1 April, also posts on that payout's bank day.
 - A refund on or after 1 April 2026 reduces FY 2026-27 income on its own day, even for an earlier gift.
 - A payout transfers the net amount from clearing to the bank account its statement line is matched to (else the only active bank account), on that line's date (else the settlement date).
-- A corpus gift (donation type corpus) is a capital receipt credited straight to the Corpus Fund under `Corpus donations`, outside the I&E surplus. Only corpus gifts go to the Corpus Fund. Its gateway charges are a General Fund expense, so the fund keeps the gross; a refund reduces the fund. Already-posted corpus gifts repost under this rule on the next run, except in a closed year. Open for the CA: an in-kind corpus gift still follows the in-kind rule.
+- A corpus gift (donation type corpus) is a capital receipt credited straight to the Corpus Fund under `Corpus donations`, outside the I&E surplus. Only corpus gifts go to the Corpus Fund. Its gateway charges are a General Fund expense, so the fund keeps the gross; a refund reduces the fund. Open for the CA: an in-kind corpus gift still follows the in-kind rule.
 - FD interest (other income of kind interest, or anything credited to the FD) posts under `Interest on fixed deposit` when credited, with no accrual.
 - A transfer between the current account and the FD posts once a reviewer marks the bank line as a transfer and picks the other account; between two bank accounts, from whichever side is marked first.
 - A reversed or pending gift posts nothing; a refunded gift posts its receipt and its refunds.
@@ -136,7 +136,7 @@ Founder answers are recorded under each question; the CA confirms or corrects th
 4. **Depreciation.** **Proposal**: the CA calculates it at year end and the dashboard records the figure; it never computes depreciation.
    - **Founder**: as proposed. The treasurer enters the signed figures; a fixed asset carried at less posts as depreciation.
 5. **Audit fee provision of 10,000.** Does the FY 2025-26 fee, paid in FY 2026-27, clear the opening liability rather than count as expense?
-   - **Founder** (17 October 2026): the payment clears the provision and any excess is expense, as built (section 3). This replaces an earlier answer to expense it. Built fallback: a write-back in the signed statements is entered with the audited figures, under `Year-end adjustments (audited) — income` by default. CA to confirm the head.
+   - **Founder**: the payment clears the provision and any excess is expense, as built (section 3). Built fallback: a write-back in the signed statements is entered with the audited figures, under `Year-end adjustments (audited) — income` by default. CA to confirm the head.
 6. **Column headers in the signed I&E** read "31-March-2025" and "31-March-2024" for FY 2025-26 and FY 2024-25 figures. Is a corrected copy needed?
    - **Founder**: yes, ask for a corrected copy.
 7. **Opening figures.** Confirm every amount in section 2, the per-asset WDV rates (and gross and accumulated depreciation, if available), and that there were no payables, advances, receivables or gateway balances at 31 March 2026.
@@ -149,7 +149,7 @@ Founder answers are recorded under each question; the CA confirms or corrects th
 11. **80G receipt numbering.** Gateways send their own receipts, so the dashboard numbers direct gifts only. Is `PI/2026-27/0001` (one gap-free series per year) acceptable, and must hand-issued receipts be carried in?
     - **Founder**: yes, starting at 0001; none were issued by hand.
 
-Also confirmed by the founder as built (17 October 2026), for CA review:
+Also confirmed by the founder as built, for CA review:
 
 - Claims payable and negative payables for payments before approval.
 - The money-date cutover for claims and vendor payments.

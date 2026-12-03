@@ -82,7 +82,7 @@ Each upload is an `import_batch` (synced; settings and counts only). Rows sit in
 - An exact-header preset maps the give.do export. Its transaction ID is the external identity.
 - Non-INR rows are refused, because FCRA is not activated.
 - Every run ensures the GiveIndia intermediary party and records it as "Through" on each gift.
-- Recurring give.do donations get no special handling yet.
+- Open: recurring give.do donations get no special handling.
 
 ### Import hashes and the key
 

@@ -26,12 +26,11 @@
 
 A resolution's text is rich text, written in the rich text editor (`@pi-dash/editor/rich-text-editor`, see [editor](editor.md)) for circular drafts and agenda resolutions alike: paragraphs, headings 1 to 3, quotes, dividers, bold, italic, underline and strikethrough, web and email links, indents, numbered and bulleted lists, nested, and tables with a header row, column widths and cells merged across a row. Trustees sign the PDF, so the text offers only what the PDF prints faithfully: no images, colours, code or cells merged down a column.
 
-- `resolution.body` holds the Plate JSON. Every write passes `resolutionBodySchema`, which parses it with `@pi-dash/shared/rich-text`. It refuses any other node or mark type, cells merged down a column, ragged rows, tables wider than eight columns, lists deeper than six levels, indents past four, and links other than http, https and mailto or over 2,000 characters. It allows 20,000 characters of plain text in 200,000 of JSON and stores the canonical form: types, children, marks, indents, link addresses, column spans and widths. Bodies stored before headings, quotes, links and merged cells parse to the same bytes, so none needed migrating.
+- `resolution.body` holds the Plate JSON. Every write passes `resolutionBodySchema`, which parses it with `@pi-dash/shared/rich-text`. It refuses any other node or mark type, cells merged down a column, ragged rows, tables wider than eight columns, lists deeper than six levels, indents past four, and links other than http, https and mailto or over 2,000 characters. It allows 20,000 characters of plain text in 200,000 of JSON and stores the canonical form: types, children, marks, indents, link addresses, column spans and widths.
 - The draft form refuses a body without text (`resolutionBodyProblem`), and so do issue and notice (`richTextHasText`): empty lists and tables don't count.
 - A template's text is rich text written with the builders in `@pi-dash/shared/rich-text`: the lead words "RESOLVED THAT" and "RESOLVED FURTHER THAT" are bold, and [placeholders] mark what to fill in; the budget and bank templates carry a table (the budget's Total spans Head and Purpose), the deed amendment a numbered list whose items quote the new clause. `templateBody` stores it. Switching template replaces the text only while it has no text or is still the old template's exactly, formatting included (`bodyUntouched`).
 - Pages show the text read-only through the same preset. Anything that needs plain text uses `richTextToPlain`: blocks apart by a blank line, list items on lines with their marker, quoted lines after "> ", a divider as "---", a link as its text and address, table cells apart by " | ".
 - A numbered list counts 1, then a, then i by the numbered lists it sits in, bulleted ones not counting (`orderedListStyle`). The editor, the pages, the PDF and plain text share that rule.
-- Migration 0176 turned the plain-text bodies into paragraphs in SQL with the same rule as `plainTextToRichText`, ASCII whitespace only.
 - The circular and the minutes draw it with `packages/pdf/src/rich-text.tsx` (see [PDF](pdf.md#rich-text)).
 
 ## Signatures
@@ -77,4 +76,7 @@ Offered when `LEEGALITY_API_URL` and `LEEGALITY_AUTH_TOKEN` are set, for circula
 
 A passed circular's signed PDF gets a long-term copy at once (revocation data and a document timestamp, PAdES B-LTA), and downloads serve that copy; a [utilisation certificate](finance-grants.md#utilisation-certificates) gets one once both trustees have signed. A monthly job adds a new document timestamp a year after the last, and makes any copy whose making failed in full (revocation data included); a failed one stays due.
 
-Not built: certifying (DocMDP) first signatures; the first signature is an approval signature. Not yet tried with real Acrobat files: that they carry the answers field's lock into the signature, and that they don't rewrite an existing field's appearance in place, which the validator now reads as a change to earlier signatures.
+Open:
+
+- Not built: certifying (DocMDP) first signatures; the first signature is an approval signature.
+- Not yet tried with real Acrobat files: that they carry the answers field's lock into the signature, and that they don't rewrite an existing field's appearance in place, which the validator reads as a change to earlier signatures.

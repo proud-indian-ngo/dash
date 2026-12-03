@@ -38,57 +38,16 @@ Contribution CSV, give.do payout and bank statement imports need the organisatio
 
 ## Private media cutover
 
-Uploads go to per-user `tmp/` keys that their mutation claims, hence the R2 lifecycle rule. The bucket has no public route. Unset `VITE_CDN_URL` once a release that no longer uses it deploys.
+Uploads go to per-user `tmp/` keys that their mutation claims, hence the R2 lifecycle rule. The bucket has no public route.
 
-## Kalakriti
-
-Do not roll back past the two-file music migrations (`0079`, `0080`) to single-file music code, which cannot hold two files.
+**Still to do:** `VITE_CDN_URL` is still required to recognise legacy media references, and the CSP still allows `cdn.proudindian.ngo`. Once no stored reference uses the legacy CDN, drop both and unset the variable.
 
 ## pg-boss event triggers
 
 Event triggers are disabled only on the pg-boss connections, which needs PostgreSQL 17+ and superuser or SET privilege for `event_triggers`. Never disable them on `DATABASE_URL`, `ZERO_UPSTREAM_DB`, a role, a database or globally; Zero needs schema changes. See [jobs.md](architecture/jobs.md).
 
-## Cost centres
-
-`0155_cost_centres` to `0157_drop_city` swap `city` for `cost_centre_id`, dropping columns the old build reads ([Database setup](#database-setup)).
-
-Before deploying, list Mumbai-series occurrences saved as Bangalore. The backfill fixes `fixed_by_backfill` rows (see the `0156` header); fix others by hand once deployed:
-
-```sql
-SELECT c.id, p.name AS series, c.original_date,
-  (c.created_at = c.updated_at AND p.updated_at <= c.created_at) AS fixed_by_backfill
-FROM team_event c JOIN team_event p ON p.id = c.series_id
-WHERE c.city = 'bangalore' AND p.city = 'mumbai';
-```
-
-Then count requests whose city isn't their event's:
-
-```sql
-WITH event_city AS (
-  SELECT e.id, CASE WHEN e.city = 'bangalore' AND p.city = 'mumbai'
-      AND e.created_at = e.updated_at AND p.updated_at <= e.created_at
-    THEN 'mumbai' ELSE e.city::text END AS city
-  FROM team_event e LEFT JOIN team_event p ON p.id = e.series_id
-)
-SELECT
-  (SELECT count(*) FROM reimbursement r JOIN event_city e ON e.id = r.event_id
-     WHERE r.city::text <> e.city) AS reimbursements,
-  (SELECT count(*) FROM vendor_payment v JOIN event_city e ON e.id = v.event_id
-     WHERE v.city::text <> e.city) AS vendor_payments;
-```
-
-The migration's own counts: `SELECT value FROM app_config WHERE key = 'cost_centre_backfill';`.
-
-The next posting run reposts every expense posting (rules version 3).
-
-## Lead approval
-
-Lead approval keeps already-pending requests with finance. Unsyncing payee bank columns rebuilds the replica; clients reload ([details](#zero-cache)).
-
 ## Payee encryption
 
-`0203_encrypt_payee_details` adds encrypted columns for saved bank accounts' and requests' account numbers and UPI IDs and keeps the plain-text ones for this release. Unsyncing the plain-text columns rebuilds the replica; clients reload ([details](../DEPLOYMENT.md#zero-cache)).
+Saved bank accounts' and requests' account numbers and UPI IDs are encrypted with `DATA_ENCRYPTION_KEY`; production refuses to start without it. On start, each server encrypts any row still in plain text and nulls it, in committed batches, then logs `payee.encrypt_legacy` with `remaining` per table (`bank_account`, `reimbursement`, `advance_payment`).
 
-- Production needs `DATA_ENCRYPTION_KEY` (env validation refuses to start without it). Without a key, nothing is encrypted, people can't save bank accounts and payees show empty.
-- On start, each server encrypts every row still in plain text and nulls it, in committed batches, then logs `payee.encrypt_legacy` with the rows encrypted and `remaining` per table (`bank_account`, `reimbursement`, `advance_payment`), never values. A failed run keeps its batches; the next start finishes.
-- A later release drops `bank_account.account_number`, `bank_account.upi_id` and both requests' `bank_account_number` and `bank_account_upi_id`, with their unique indexes, and tightens `bank_account_payout_chk` to the encrypted columns. Ship it only once production logs show `remaining` at zero for every table. The development seed (`scripts/seed.ts`, `helpers/seed-dev-data.ts`) still writes those columns and must move to `sealSavedAccount` and `sealRequestPayout` then.
+**Still to do:** drop the plain-text columns (`bank_account.account_number`, `bank_account.upi_id`, and both requests' `bank_account_number` and `bank_account_upi_id`) with their unique indexes, and tighten `bank_account_payout_chk` to the encrypted columns. Ship it only once production logs show `remaining` at zero for every table. The development seed (`scripts/seed.ts`, `helpers/seed-dev-data.ts`) still writes those columns and must move to `sealSavedAccount` and `sealRequestPayout` in the same change.

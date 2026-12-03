@@ -72,7 +72,6 @@ One target per request. Advance payments carry none.
 - A composite foreign key refuses a project under another programme, on requests and on events.
 - An event's project is finance-only: the event form shows the Project picker (open projects of the event's programme) only to `finance.manage`, and the mutators ignore the field from anyone else, so their saves keep it. Moving an event to another programme clears it unless finance names one under the new programme in the same save. When that move is made by someone without `finance.manage`, finance users get an inbox and email notice (Finance topic); the audit log records the edit. A project that events name can't move to another programme. Occurrences inherit it ([recurring events](recurring-events.md)). Changing it after posting reposts the event's claims and vendor payments, as a cost centre change does (`finance-books.md`); a closed year keeps what stands.
 - The claimant picks it while pending. Finance (`finance.manage`, or `requests.approve` with `requests.view_all`) changes it later via `setChargedTo`, never on a rejected request or their own, and never once posted.
-- Legacy requests without an event went to the submitter's team programme when unambiguous, else to Unallocated, for finance to clear.
 
 ## Approval policy
 
@@ -84,13 +83,11 @@ The lead of the programme a reimbursement or vendor payment is charged to approv
 - Finance may approve while the lead's approval is outstanding, with a reason stored in `lead_skip_reason`, written to the history and shown on the request; the audit row records the field name. Outstanding (`leadStepOutstanding`) means the step applies and the lead neither approved nor was skipped, on any move to approved, so overriding a lead's rejection needs a reason too. Whoever approved as lead, or is the lead, can't approve as finance.
 - Creator and claimant can't approve or pay their own request: finance approval, payment proof, invoice approval, approving a vendor payment's payment, and recording one on your own request, which then waits for someone else. After approval they can't change their own claim's lines or an approved payment's amount on their own vendor payment (founder decision).
 - "One person handles finance" (Settings → General, `settings.app_config`; key `sole_finance_approver`) lifts both rules for finance: own requests, and approving as finance what they approved as lead. A lead still can't skip their own step.
-- Requests pending when the step began carry the skip reason "Submitted before lead approval began" and go straight to finance (see `DEPLOYMENT.md`).
 - Stored on the request: `lead_approved_by`, `lead_approved_at`, `lead_skip_reason`. One optional step per request needs no `approval_step` table.
 - Cleared: while pending, by an edit that changes a line (amount, category, description), Charged to, or a vendor payment's vendor or quotations, a change of claimant, finance re-charging it to another programme, or its event moving to another programme; by a reset to pending, with the reason. Once approved or skipped, the lead can no longer act. Whenever a request comes to wait for a lead it didn't wait for before (cleared, reset, claimant changed, re-charged or its event moved), that lead gets the `request_submitted` message again.
 - Without `requests.view_all`, the request queries return your own requests and those charged to a programme you lead (never Unallocated), directly or through its event, without a vendor payment's payments. Payee bank and UPI details on reimbursements are not synced: `getReimbursementPayout` serves them to the claimant and `requests.view_all` holders.
-- Leads sync and open only receipts (`reimbursement_attachment.purpose = receipt`) and quotations, where the lead step applies to them. Every insert sets the purpose (receipt, payment_proof, voucher, signed_voucher, payee_signature); the edit form keeps a file's purpose by its stored object. Migration `0179` classified existing files by key prefix, line-item links and history, treating any file added after a request's first signed voucher upload as a signed voucher, so a legacy replaced copy is refused. Voucher regeneration records the signed copy it unlinks.
+- Leads sync and open only receipts (`reimbursement_attachment.purpose = receipt`) and quotations, where the lead step applies to them. Every insert sets the purpose (receipt, payment_proof, voucher, signed_voucher, payee_signature); the edit form keeps a file's purpose by its stored object. Files from before the purpose column were classified by key prefix, line-item links and history, treating any file added after a request's first signed voucher upload as a signed voucher, so a legacy replaced copy is refused. Voucher regeneration records the signed copy it unlinks.
 - The home dashboard counts and lists what waits for a lead under "Waiting for you"; finance's queue leaves out what still waits for its lead; the lead's own figures count only their own requests. Leads see the "Pending approvals" notification topic.
-- Lists say "Waiting for lead" or "Lead approved" on pending rows and have an Approval filter; "Waiting for you" (a lead's) and "Waiting for lead" (finance's) are attention views. The request page says "Waiting for <lead>", "Approved by <lead> on <date>" or "Approved by finance without the lead: <reason>".
 - Notifications: see [reimbursements.md](reimbursements.md#notifications).
 
 ## Cost centres
@@ -111,7 +108,7 @@ See "Claim for others" in [reimbursements.md](reimbursements.md).
 
 ## Budgets
 
-Finance → Budgets (`/finance/budgets`) sets a year's budget for a programme, and optionally for a project under it, split by expense head, and shows it against the books (founder decisions).
+Finance → Budgets sets a year's budget for a programme, and optionally for a project under it, split by expense head, and shows it against the books (founder decisions).
 
 - `budget` (fiscal year, programme, optional project, note) is unique per year, programme and project; a composite foreign key keeps the project under the programme. `budget_line` holds one amount per head in paise; a head without a line has no budget, and ₹0 is a budget. Saving with every head blank removes the budget. A project with a budget can't move to another programme. A project's quoted budget (the amount quoted to a sponsor) is a separate field and plays no part here.
 - Budgetable heads are the expense heads expense categories post to, so the heads claims and vendor payments are booked to, plus `In-kind consumed` and `Gateway charges`, which post with a programme (founder decision; `budgetableHeadIds`). Spend on other expense heads (bank charges, depreciation) shows as unbudgeted. A head a budget already holds stays on it. New budgets need an active programme, never Unallocated.
@@ -132,7 +129,7 @@ Analytics → Outcomes ([teams and events](teams-and-events.md#other-pages)) der
 
 ## Planned and deferred
 
-Kept from the agreed design; none of this is built unless stated.
+Open: kept from the agreed design; none of this is built unless stated.
 
 ### In-kind
 
@@ -157,7 +154,7 @@ Follows the trust's DPDP compliance guide, with DPDP obligations from about 12 M
 - Retention classes, held per record: financial evidence ten years from the end of the tax year; import payloads months (built: 30 days unimported, 180 days after a run); money-related audit rows ten years, others thirteen months. Only `import_row` carries the retention columns today.
 - Expiry runs as a privileged process, never through product mutations, and preserves the append-only books.
 - `collection_event` records the basis and notice per collection. Receipt processing (section 7(a)) and statutory disclosure (7(d)) don't authorise fundraising messages; that needs its own consent.
-- An erasure request removes CRM data where permitted; evidence under statutory retention or legal hold stays under restricted access. The `data_rights_request` log is not built. Finance parties survive login deletion.
+- An erasure request removes CRM data where permitted; evidence under statutory retention or legal hold stays under restricted access. Finance parties survive login deletion.
 
 ## Open items
 

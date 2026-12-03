@@ -55,7 +55,7 @@ A volunteer who already has an account connects it to the assistant over OAuth 2
 - `/api/mcp` answers a call to an account tool, or any request with a token, through `requireMcpAuth`: signature against the JWKS, issuer, audience `MCP_RESOURCE` and expiry. Without a valid token it returns HTTP 401 with the RFC 9728 challenge before the MCP SDK runs, which is what makes Claude ask the person to connect. It fetches the JWKS from `<BETTER_AUTH_URL>/api/auth/jwks`, so the server must reach its own public URL.
 - ChatGPT waits forever on that 401. It offers to connect only on an error result carrying `_meta["mcp/www_authenticate"]` with `error` and `error_description`, so a tokenless account-tool call whose `_meta` has `openai/` keys (ChatGPT sends `openai/subject` and `openai/session` on every call) reaches the tool, which returns that challenge. Either way the call is refused; the keys only pick the challenge's form.
 - `show_interest` runs the app's own `eventInterest.create` mutator through `runServerZeroMutation`, so it has the app's rules (team members, the safeguarding gate, started sessions) and audit row. Both tools reload the account and refuse a banned or deleted one before its token expires.
-- Access tokens last an hour and refresh tokens 30 days; the consent page says so. There is no dashboard page yet to list or revoke connections.
+- Access tokens last an hour and refresh tokens 30 days; the consent page says so. Open: there is no dashboard page to list or revoke connections.
 - The OAuth tables hold runtime auth records like sessions, so they have no seed rows.
 
 ## Directory listings

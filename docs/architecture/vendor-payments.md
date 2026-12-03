@@ -14,7 +14,7 @@ pending → approved → partially_paid → paid → invoice_pending → complet
 ```
 
 - Payments can be recorded only in `approved`, `partially_paid` and `paid`.
-- After approval, `approved` and `partially_paid` requests wait on finance to pay them and `invoice_pending` waits on finance to review the invoice. The home dashboard lists both under "Waiting for review" ("Vendor payments to pay", "Vendor invoices"). The stale-requests reminder counts them for `requests.approve` holders after 3 days: unpaid from approval, invoices from the request's last update, since submission time isn't stored.
+- After approval, `approved` and `partially_paid` requests wait on finance to pay them and `invoice_pending` waits on finance to review the invoice. The home dashboard lists both under "Waiting for review". The stale-requests reminder counts them for `requests.approve` holders after 3 days: unpaid from approval, invoices from the request's last update, since submission time isn't stored.
 - `partially_paid` and `paid` compare approved payment totals with the line items. `recalculateParentStatus()` moves `approved` → `partially_paid` → `paid` and leaves every other status alone.
 - `invoice_pending` waits for approval of an invoice or a no-invoice reason; approval gives `completed`.
 - Server mutations lock the parent before reading status, lines or payment totals, through their writes and status recalculation. Payment edits re-read the transaction after locking its parent. This serializes creates, reviews, edits, deletes, voids and invoice changes across clients; bank-match checks precede payment-row writes.
@@ -37,7 +37,7 @@ From `paid`, the owner or an admin submits either an invoice or a no-invoice rea
 
 Rules:
 
-- `submitInvoice` and `updateInvoice` take a union on `kind`. A missing `kind` is treated as `"invoice"` for older clients; remove that shim after the next release.
+- `submitInvoice` and `updateInvoice` take a union on `kind`. A missing `kind` is treated as `"invoice"` for older clients. Open: remove that shim (`invoiceDetailsSchema`) after the next release.
 - The document date for both kinds is `invoice_date`. The form stores the calendar day as UTC midnight and converts it back for display, so the day never shifts. A request falls in the financial year of `invoice_date`, which the export also prints.
 - Each kind clears the other's columns; a check constraint forbids an invoice number with a no-invoice reason.
 - Rejection reverts to `paid` with a reason, and the owner resubmits.
