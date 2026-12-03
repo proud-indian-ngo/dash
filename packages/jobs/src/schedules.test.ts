@@ -133,6 +133,22 @@ describe("registerSchedules", () => {
     }
   });
 
+  it("backs up R2 only with the backup bucket and its token set", async () => {
+    const backup = {
+      R2_BACKUP_ACCESS_KEY: "k",
+      R2_BACKUP_BUCKET_NAME: "pi-dash-backup",
+      R2_BACKUP_SECRET_ACCESS_KEY: "s",
+    };
+    const on = await withEnv(backup);
+    expect(on.scheduled.map((s) => s.name)).toContain("backup-r2");
+    const off = await withEnv({
+      ...backup,
+      R2_BACKUP_SECRET_ACCESS_KEY: undefined,
+    });
+    expect(off.scheduled.map((s) => s.name)).not.toContain("backup-r2");
+    expect(off.unscheduled).toContain("backup-r2");
+  });
+
   it("checks for Aadhaar eSign signatures only with Leegality set up", async () => {
     const on = await withEnv({
       LEEGALITY_API_URL: "https://app1.leegality.com",

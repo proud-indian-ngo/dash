@@ -6,6 +6,7 @@ import type {
   LedgerPostSourcePayload,
 } from "../types";
 import { handleApplyRetention } from "./apply-retention";
+import { handleBackupR2 } from "./backup-r2";
 import { handleCleanupNotifications } from "./cleanup-notifications";
 import { handleCleanupR2Orphans } from "./cleanup-r2-orphans";
 import { handleCleanupStaleScheduledRecipients } from "./cleanup-stale-scheduled-recipients";
@@ -172,6 +173,15 @@ const QUEUE_DEFAULTS: Omit<Queue, "name"> = {
 const QUEUE_OVERRIDES: Partial<
   Record<JobName | typeof DEAD_LETTER_QUEUE, Partial<Omit<Queue, "name">>>
 > = {
+  // One run at a time; the first copies the whole bucket, so it gets four
+  // hours. A failed run is not retried: the next night picks up where it
+  // stopped, since every copy already made is skipped.
+  "backup-r2": {
+    expireInSeconds: 4 * 60 * 60,
+    heartbeatSeconds: 60,
+    policy: "exclusive",
+    retryLimit: 0,
+  },
   "cleanup-r2-orphans": { expireInSeconds: 3600 },
   // One queued or running flush at a time; a minute's run that finds one
   // busy is dropped. Not retried, with a heartbeat, so a dead worker frees
@@ -678,6 +688,7 @@ export async function registerHandlers(boss: PgBoss): Promise<void> {
     NOTIFY_POLL,
     withDefaultOutput(handleSyncPublicEventsDeploy)
   );
+  await boss.work("backup-r2", NOTIFY_POLL, withDefaultOutput(handleBackupR2));
   await boss.work(
     "cleanup-r2-orphans",
     NOTIFY_POLL,

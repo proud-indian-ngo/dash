@@ -22,3 +22,4 @@ export * from "./trustee-private";
 export * from "./utilisation-certificates";
 export * from "./oauth";
 export * from "./two-factor";
+export * from "./r2-backup";

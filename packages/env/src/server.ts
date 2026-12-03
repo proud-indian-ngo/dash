@@ -102,6 +102,11 @@ export const env = createEnv({
     RAZORPAY_WEBHOOK_SECRET: z.string().min(1).optional(),
     R2_ACCESS_KEY: z.string().min(1),
     R2_ACCOUNT_ID: z.string().min(1),
+    /** R2 token for the backup bucket only (Object Read & Write); with the bucket name and secret it turns on the nightly `backup-r2` job. */
+    R2_BACKUP_ACCESS_KEY: z.string().min(1).optional(),
+    /** A second bucket in the same account that holds the nightly copy of `R2_BUCKET_NAME`. */
+    R2_BACKUP_BUCKET_NAME: z.string().min(1).optional(),
+    R2_BACKUP_SECRET_ACCESS_KEY: z.string().min(1).optional(),
     R2_BUCKET_NAME: z.string().min(1),
     /** S3 endpoint override for the E2E fake (`packages/e2e/fake-r2.ts`); unset uses the account's R2 endpoint. */
     R2_ENDPOINT: z.url().optional(),

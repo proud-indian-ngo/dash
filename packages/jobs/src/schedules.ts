@@ -1,3 +1,4 @@
+import { createRequestLogger } from "evlog";
 import type { PgBoss } from "pg-boss";
 
 // Read from process.env to avoid importing @pi-dash/env/server (see enqueue.ts).
@@ -9,6 +10,13 @@ const hasSigningService = (): boolean =>
 
 const hasLeegality = (): boolean =>
   !!(process.env.LEEGALITY_API_URL && process.env.LEEGALITY_AUTH_TOKEN);
+
+const hasR2Backup = (): boolean =>
+  !!(
+    process.env.R2_BACKUP_BUCKET_NAME &&
+    process.env.R2_BACKUP_ACCESS_KEY &&
+    process.env.R2_BACKUP_SECRET_ACCESS_KEY
+  );
 
 const IST_TIMEZONE = "Asia/Kolkata";
 
@@ -305,6 +313,28 @@ export async function registerSchedules(boss: PgBoss): Promise<void> {
     );
   } else {
     await boss.unschedule("collect-esign-signatures");
+  }
+
+  // Daily at 1:30 AM IST — copy new and changed R2 objects to the backup
+  // bucket, and delete backup copies 30 days after their object went
+  if (hasR2Backup()) {
+    await boss.schedule(
+      "backup-r2",
+      "30 1 * * *",
+      {},
+      {
+        expireInSeconds: 4 * 60 * 60,
+        missed: "once",
+        retryLimit: 0,
+        tz: IST_TIMEZONE,
+      }
+    );
+  } else {
+    await boss.unschedule("backup-r2");
+    const log = createRequestLogger({ method: "SYSTEM", path: "jobs/startup" });
+    log.set({ event: "r2_backup_not_configured" });
+    log.warn("R2 backup bucket not configured; the nightly R2 backup is off");
+    log.emit();
   }
 
   // Every 5 minutes — rebuild proudindian.ngo when the public events feed changes

@@ -58,6 +58,7 @@ Copy `.env.sample` to `.env` locally. In production, web is a Dokploy Applicatio
 |---|---|---|
 | `R2_ACCOUNT_ID`, `R2_ACCESS_KEY`, `R2_SECRET_ACCESS_KEY`, `R2_BUCKET_NAME` | Yes | R2 credentials and bucket |
 | `R2_KEY_PREFIX` | Yes | Upload key prefix, e.g. `attachments` |
+| `R2_BACKUP_BUCKET_NAME`, `R2_BACKUP_ACCESS_KEY`, `R2_BACKUP_SECRET_ACCESS_KEY` | No | Nightly backup: a second bucket in the same account and an Object Read & Write token for that bucket only. Unset, R2 is not backed up ([backups.md](docs/backups.md#files-in-r2)) |
 | `VITE_CDN_URL` | Yes | Historical public CDN origin, used to recognise legacy media references. Keep it set (see [Upgrade notes](docs/upgrade-notes.md#private-media-cutover)) |
 
 ### Avatars and cash vouchers
@@ -223,6 +224,7 @@ Template buttons link to production `APP_URL`, so keep `WHATSAPP_CLOUD_PHONE_NUM
 - [ ] `BETTER_AUTH_URL` and `CORS_ORIGIN` match the production domain
 - [ ] Resend domain verified (SPF and DKIM). Webhook to `https://<app-host>/api/email/webhook` with events `email.sent`, `email.delivered`, `email.delivery_delayed`, `email.bounced`, `email.complained`, `email.failed` and `email.suppressed`, its secret in `RESEND_WEBHOOK_SECRET`
 - [ ] R2 bucket created; lifecycle rule expires `<R2_KEY_PREFIX>/{attachments,avatars,updates,approval-screenshots,kalakriti-inventory,kalakriti-music,kalakriti-scorecards,photos,scheduled-messages,governance}/tmp/` after 24 hours. Durable keys must not expire
+- [ ] R2 backup bucket created with no lifecycle rules, and its `R2_BACKUP_*` variables set ([backups.md](docs/backups.md#files-in-r2))
 - [ ] [Organisation accounts](docs/upgrade-notes.md#organisation-accounts), [books and receipts](docs/upgrade-notes.md#books-and-receipts) and, if used, [Razorpay](docs/upgrade-notes.md#razorpay-setup) set up
 - [ ] WhatsApp gateway paired and Immich reachable, if used
 - [ ] Social pipeline, if used: `SOCIAL_MEDIA_SIGNING_SECRET` set, token created with `bun run social:token create social-artifacts --scopes events:read,photos:read,signups:read,social:write`, and app_config `social_approver_user_id` names the digest recipient ([social-api.md](docs/architecture/social-api.md))
@@ -234,7 +236,7 @@ Template buttons link to production `APP_URL`, so keep `WHATSAPP_CLOUD_PHONE_NUM
 
 ## Backups and restore
 
-Daily database backups, what they leave out, and the restore steps are in [backups.md](docs/backups.md).
+Daily database backups, the nightly R2 backup, what they leave out, and the restore steps are in [backups.md](docs/backups.md).
 
 ## Troubleshooting
 
