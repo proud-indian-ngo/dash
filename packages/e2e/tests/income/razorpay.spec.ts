@@ -25,6 +25,24 @@ async function fixture<T>(action: string, arg = ""): Promise<T> {
   return JSON.parse(stdout.trim()) as T;
 }
 
+/** A party's collection events (helpers/donor-collection.ts). */
+async function collectionEvents(donorName: string) {
+  const { stdout } = await execFileAsync(
+    "bun",
+    [
+      "run",
+      path.resolve(import.meta.dirname, "../../helpers/donor-collection.ts"),
+      "events",
+      donorName,
+    ],
+    { env: process.env }
+  );
+  return JSON.parse(stdout.trim()) as {
+    channel: string;
+    noticeVersion: string | null;
+  }[];
+}
+
 const paymentRows = (paymentId: string) =>
   fixture<{ outcome: string; reason: string | null }[]>("rows", paymentId);
 const paymentContributions = (paymentId: string) =>
@@ -84,7 +102,8 @@ function capturedEvent(
     email: string;
     id: string;
     notes: Record<string, string>;
-  }
+  },
+  createdAt = Math.floor(Date.now() / 1000)
 ) {
   return JSON.stringify({
     account_id: "acc_E2E",
@@ -97,7 +116,7 @@ function capturedEvent(
         entity: {
           ...payment,
           captured: true,
-          created_at: Math.floor(Date.now() / 1000),
+          created_at: createdAt,
           currency: "INR",
           entity: "payment",
           fee: Math.round(payment.amount * 0.0236),
@@ -307,6 +326,43 @@ test.describe("Income: Razorpay Payment Page", () => {
       { outcome: "imported", reason: null },
     ]);
     expect(await paymentContributions(firstId)).toBe(1);
+
+    // Paid after our privacy notice went up on the page, so the donor's
+    // collection record names its version.
+    expect(await collectionEvents(donor)).toEqual([
+      expect.objectContaining({
+        channel: "razorpay_payment_page",
+        noticeVersion: "razorpay-terms-2026-12-03",
+      }),
+    ]);
+
+    // A payment from before the notice records no version.
+    const earlierDonor = `E2E Razorpay Earlier ${run}`;
+    const earlierId = `pay_E2E${run}e`;
+    expect(
+      (
+        await post(
+          request,
+          capturedEvent(
+            "payment.captured",
+            {
+              amount: 20_000,
+              contact: runPhone(`${run}9`),
+              email: `rzp-earlier-${run}@example.test`,
+              id: earlierId,
+              notes: { "Full Name": earlierDonor },
+            },
+            Math.floor(Date.parse("2026-11-20T06:00:00Z") / 1000)
+          )
+        )
+      ).status()
+    ).toBe(200);
+    await expect
+      .poll(() => paymentRows(earlierId), { timeout: 30_000 })
+      .toEqual([{ outcome: "imported", reason: null }]);
+    expect(await collectionEvents(earlierDonor)).toEqual([
+      expect.objectContaining({ noticeVersion: null }),
+    ]);
 
     // Same email, no PAN: proposed as that donor, so it waits for review.
     const secondId = `pay_E2E${run}b`;

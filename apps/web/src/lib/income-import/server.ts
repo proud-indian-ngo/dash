@@ -47,6 +47,7 @@ import { linkSettlementLinesForPayment } from "@pi-dash/db/queries/razorpay-sett
 import { enqueue, inTransaction } from "@pi-dash/jobs/enqueue";
 import {
   COLLECTION_PURPOSE,
+  RAZORPAY_NOTICE,
   type ContributionChannel,
   type ImportBatchSource,
   type PartyFillField,
@@ -1276,13 +1277,18 @@ async function executePlans(
       continue;
     }
     const collection = COLLECTION_BY_SOURCE[ctx.batch.source];
+    // Razorpay keeps the payment's unix time; CSV sources have no notice of ours.
+    const paidAtMs = Number(prepared.record.raw.created_at) * 1000;
+    const sawNotice =
+      ctx.batch.source === "razorpay_api" &&
+      paidAtMs >= Date.parse(RAZORPAY_NOTICE.shownFrom);
     await recordImportCollectionEvent(ctx.tx, {
       channel: collection.channel,
       createdBy: ctx.actorId,
       evidenceNote: collection.note,
       id: uuidv7(),
       importBatchId: ctx.batch.id,
-      noticeVersion: null,
+      noticeVersion: sawNotice ? RAZORPAY_NOTICE.version : null,
       occurredAt: ctx.now,
       partyId,
       processingBasis: "voluntary_provision_7a",
