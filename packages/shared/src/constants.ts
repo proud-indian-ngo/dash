@@ -589,3 +589,8 @@ export const processingBasisValues = [
   "legal_disclosure_7d",
 ] as const;
 export type ProcessingBasis = (typeof processingBasisValues)[number];
+
+/** Why we hold a donor's details, on every collection event (DPDP). */
+export const COLLECTION_PURPOSE = "donation receipt and statutory filing";
+export const MANUAL_COLLECTION_NOTE =
+  "entered by staff from details the donor gave directly; notice version not recorded";

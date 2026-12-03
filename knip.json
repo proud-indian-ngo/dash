@@ -77,6 +77,7 @@
         "helpers/consent-user.ts",
         "helpers/two-factor-users.ts",
         "helpers/posthog-deletion.ts",
+        "helpers/donor-collection.ts",
         "helpers/retention.ts",
         "helpers/inactive-user.ts",
         "helpers/public-events-feed.ts",

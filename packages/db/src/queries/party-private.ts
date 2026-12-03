@@ -1,4 +1,6 @@
 import {
+  COLLECTION_PURPOSE,
+  MANUAL_COLLECTION_NOTE,
   type DirectoryRole,
   directoryRoleValues,
   GIVE_INDIA_PARTY_ID,
@@ -196,6 +198,9 @@ export const nullIfBlank = (value: string): string | null =>
  * details or identifier, nor read them back through the returned view, which
  * `getDirectoryPartyPrivate` would refuse. The check runs under the party's
  * lock, which every writer that removes roles also takes.
+ *
+ * A party created here gets a `manual_entry` collection event; imports
+ * record their own per batch.
  */
 export async function saveParty(
   input: SavePartyInput,
@@ -219,7 +224,30 @@ export async function saveParty(
         throw new Error("Party not found");
       }
     }
-    return await savePartyInTransaction(tx, input, actorId);
+    const result = await savePartyInTransaction(tx, input, actorId);
+    // A retried create returns the first attempt's result, so check before
+    // recording; the party lock from savePartyInTransaction is still held.
+    if (input.mode === "create") {
+      const [recorded] = await tx
+        .select({ id: collectionEvent.id })
+        .from(collectionEvent)
+        .where(eq(collectionEvent.partyId, input.id))
+        .limit(1);
+      if (!recorded) {
+        await tx.insert(collectionEvent).values({
+          channel: "manual_entry",
+          createdBy: actorId,
+          evidenceNote: MANUAL_COLLECTION_NOTE,
+          id: uuidv7(),
+          noticeVersion: null,
+          occurredAt: new Date(),
+          partyId: input.id,
+          processingBasis: "voluntary_provision_7a",
+          purpose: COLLECTION_PURPOSE,
+        });
+      }
+    }
+    return result;
   });
 }
 
