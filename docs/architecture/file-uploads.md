@@ -28,23 +28,21 @@ A presigned PUT can store more than the size it declared, so a server function t
 
 Each protected `<R2_KEY_PREFIX>/<subfolder>/tmp/` prefix (the `subfolder` values in `attachments.ts`) needs a 24-hour expiry rule in Cloudflare. The repository does not manage the bucket, so apply the rules there. They only catch abandoned uploads.
 
-Avatars and editor images also upload under their own `avatars/tmp/` and `updates/tmp/` prefixes. Their finalizers recheck ownership (and editor event authority), enforce actual stored size (5 MB and 20 MB), and read a capped snapshot. JPEG, PNG, GIF and WebP signatures and header dimensions must match the stored MIME type; neither a dimension over 16,384 nor more than 40 million pixels is accepted. This checks format headers, not full decoding.
+Avatars and editor images also upload under their own `avatars/tmp/` and `updates/tmp/` prefixes. Their finalizers recheck ownership, enforce the actual stored size, and check the image header against the stored MIME type (headers only, not full decoding). Only that checked snapshot is written to a fresh, server-chosen `validated/` key, and no endpoint signs that namespace for PUT, so replaying a temporary PUT cannot overwrite a published image and forged temporary references stay unreadable. The auth adapter rejects a newly supplied avatar outside the owner's validated URL, including during signup.
 
-Only that checked snapshot is written to a fresh, server-chosen `validated/` durable key. No endpoint signs that namespace for PUT. Replaying a temporary PUT cannot overwrite a published image, and forged temporary references remain unreadable even if persisted in event content. The auth adapter rejects newly supplied avatar images outside the owner's canonical validated URL, including during signup; omission and removal remain allowed. Existing legacy database images remain readable.
-
-Finalization attempts delete temporary bytes and failed durable copies; cleanup errors are logged and abandoned temporary objects rely on the lifecycle rule. Per-user, per-process limits allow 20 avatar and 100 editor signing/finalization calls per hour, with separate counters for each action. These controls bound issued URLs and publication, not bytes R2 receives from a still-valid presigned PUT.
+Per-user rate limits on signing and finalization bound issued URLs and publication, not the bytes R2 receives from a still-valid presigned PUT. Abandoned temporary objects rely on the lifecycle rule.
 
 ### Reads
 
-Browser reads use typed asset references, never a caller-supplied key. A raw object key never authorises a read, and keys with a `tmp/` segment are never readable. During the private-storage rollout the bucket stays publicly reachable only for families not yet migrated.
+Browser reads use typed asset references, never a caller-supplied key. A raw object key never authorises a read, and keys with a `tmp/` segment are never readable.
 
 `/api/attachments/download`, `/api/media/*` and `/api/immich/*` check access against the owning row, then stream or redirect to a short-lived signed URL. Event-photo routes take the photo row ID; they never accept an R2 key or Immich asset ID from the caller. Immich proxies keep the API key server-side.
 
 Scheduled WhatsApp delivery signs persisted attachment keys when the job runs. Notification payloads never include approval screenshots.
 
-Stored PDFs and images open in the in-app viewer, not a new tab; other types are offered as downloads. The viewer fetches each file once, from its `disposition=inline` URL, and Download saves that copy, so a viewed receipt is audited once. Where downloading is the usual job, as for receipts, a direct Download sits beside View. pdf.js needs its decoders, fonts and character maps at `/pdfjs/<version>/`; the build copies them there. The CSP allows `wasm-unsafe-eval` for the decoders and `blob:` images for the fetched copy.
+Stored PDFs and images open in the in-app viewer. It fetches each file once and Download saves that copy, so a viewed receipt is audited once. pdf.js needs its decoders, fonts and character maps at `/pdfjs/<version>/` (the build copies them), and the CSP allows `wasm-unsafe-eval` for the decoders and `blob:` images for the fetched copy.
 
-In development, the Vite `/api/` middleware (`apps/web/src/lib/dev/api-media-dev-middleware.ts`) normalises media `Sec-Fetch-Dest` headers. Without it Nitro treats native media requests as static assets and returns 404.
+In development, `apps/web/src/lib/dev/api-media-dev-middleware.ts` normalises media `Sec-Fetch-Dest` headers; without it Nitro treats native media requests as static assets and returns 404.
 
 ## Surfaces
 
@@ -54,8 +52,7 @@ Approving a reimbursement or advance payment requires a payment screenshot, beca
 
 - `approve` refuses unless the call carries a new upload or the record already has one. A temp key that no longer exists is refused even if its durable target does.
 - Rejecting keeps the screenshot, so a later re-approval can reuse it.
-- Reimbursements never lose a screenshot while the claim exists: a replaced or reset screenshot is kept as an attachment, and only approvers can remove it. Advance payments still delete it.
-- `reimbursement.addPaymentProof` adds proof to a request approved before the rule. See `finance-books.md`.
+- Reimbursements never lose a screenshot while the claim exists: a replaced or reset screenshot is kept as an attachment, and only approvers can remove it. Advance payments delete it.
 
 ### Receipt signature
 
@@ -85,7 +82,7 @@ They stay referenced and downloadable after delivery.
 
 ## Immich event photos
 
-Optional. `getImmichConfig()` (`apps/web/src/lib/immich.ts`) returns `null` when unconfigured, and callers must then do nothing. Calls are plain `fetch()`; there is no SDK.
+Optional. When `getImmichConfig()` returns `null`, callers must do nothing.
 
 1. A member uploads a photo, stored as an `event_photo` with an R2 key.
 2. Approval enqueues `immich-sync-photo`, keyed by photo. Its updates match on photo ID alone, so upload refuses an existing photo ID and the job skips a row whose event or `r2Key` differs from its payload.
@@ -100,4 +97,4 @@ The Social API serves approved photos through signed links; `do_not_use` marks p
 
 ## R2 client
 
-`getR2Client()` (`packages/jobs/src/handlers/r2.ts`) uses Bun's native `S3Client`, not the AWS SDK; the web app's `getS3()` and the orphan cleanup use the same settings. `R2_ENDPOINT` overrides the account's endpoint for the E2E fake (see `e2e-testing.md`); production leaves it unset.
+R2 is reached through Bun's native `S3Client`, not the AWS SDK. `R2_ENDPOINT` points it at the E2E fake (see `e2e-testing.md`); production leaves it unset.

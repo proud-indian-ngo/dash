@@ -72,24 +72,28 @@ _Avoid_: Participation, nomination
 A Student belonging to a Competition Entry and tracked individually for attendance and prize distribution.
 _Avoid_: Group participant
 
-**Credential**:
-An edition-bound opaque QR identity plus a human-readable ID used to resolve a Student or assigned person during operations.
-_Avoid_: Raw person QR, permanent ID
+**Yearly ID**:
+The human-readable ID an Edition issues a Student, Volunteer, Guardian, Guest or Judge, typed in when a QR cannot be scanned.
+_Avoid_: Permanent ID, credential
+
+**Person QR**:
+The `{ id, type }` record reference printed on an ID card. It identifies a person and proves nothing; scanners authorise operator and subject separately.
+_Avoid_: Credential, token
 
 **Operation**:
 An idempotent event-day record such as pickup, check-in, meal service, attendance, departure, or drop-off.
 _Avoid_: Toggle, scan state
 
 **Result**:
-The versioned winner and runner-up decision for a Competition Division, published only after approval.
+The versioned winner and runner-up decision for a Competition Division, draft until published.
 _Avoid_: Score, judging sheet
 
-**Scoresheet Set**:
-An ordered, versioned collection of images or a multi-page PDF supporting a draft Result.
-_Avoid_: Result attachment
+**Scorecard**:
+An uploaded image or PDF that supports a Result; publishing needs one to ten.
+_Avoid_: Scoresheet, result attachment
 
 **Inventory Movement**:
-An immutable edition-owned purchase, dispatch, return, adjustment, or reversal that changes an Inventory Item's derived balance.
+An immutable edition-owned opening stock, purchase, dispatch, return or adjustment that changes an Inventory Item's derived balance.
 _Avoid_: Stock edit, transaction edit
 
 **Lifecycle State**:

@@ -1,12 +1,12 @@
 # Project structure
 
-The repository map. Paths are relative to the repository root. Commands, boundaries and the doc routing table are in the agent guide (`.ruler/agent-guide.md`, generated into `AGENTS.md` and `CLAUDE.md`); subsystem detail is in [docs/architecture/](docs/architecture/index.md).
+The repository map. Commands and the doc routing table are in the agent guide (`.ruler/agent-guide.md`); subsystem detail is in [docs/architecture/](docs/architecture/index.md).
 
 `apps/web/` is the full-stack TanStack Start app. Server functions live in `src/functions/`, routes in `src/routes/`, and Nitro plugins and middleware in `server/`.
 
 `docs/listings/` holds what the ChatGPT and Claude directory listings are made from ([assistants](docs/architecture/assistants.md#directory-listings)).
 
-`services/` holds what isn't a Bun workspace and runs on its own: `signing-plugin`, pi-dash's plugin for the generic KeySeal signing service that checks and signs governance PDFs ([governance](docs/architecture/governance.md#signing-service)), with its own README. Trustees sign with their DSC token through the KeySeal helper, released from the KeySeal repository.
+`services/` holds what isn't a Bun workspace and runs on its own: `signing-plugin`, the plugin for the KeySeal signing service that checks and signs governance PDFs ([governance](docs/architecture/governance.md#signing-service)).
 
 ## Packages
 
@@ -20,9 +20,9 @@ The repository map. Paths are relative to the repository root. Commands, boundar
 | `editor` | Plate editor and renderer |
 | `email` | Resend mailer, bounce webhook and React Email templates |
 | `env` | Server and web environment contracts |
-| `jobs` | pg-boss worker, handlers and schedules. `@pi-dash/jobs/enqueue` is the lean entry for mutators |
+| `jobs` | pg-boss worker, handlers and schedules. Mutators import only `@pi-dash/jobs/enqueue` |
 | `notifications` | One sender per domain, batching, digests, topics and preferences |
-| `observability` | `withTaskLog()` and `withFireAndForgetLog()` |
+| `observability` | Logging wrappers for tasks and fire-and-forget work |
 | `pdf` | Cash vouchers, donation receipts, Kalakriti ID cards |
 | `shared` | Client-safe constants, types and rules |
 | `whatsapp` | GoWA gateway and WhatsApp Cloud API clients |
@@ -32,22 +32,14 @@ The repository map. Paths are relative to the repository root. Commands, boundar
 
 ### Adding a new table
 
-Copy an existing table such as `components/reimbursements/` or `components/events/public-events-table.tsx`. The `create-data-table` skill has the full checklist.
-
-1. Export `FooRow` (Zero row plus relations) from the table file. Put the search function and `SKELETON_*` constants at module level.
-2. Build columns as a plain `DataGridColumnDef<FooRow>[]` array; the React Compiler memoises it. Each uses `DataGridColumnHeader` with `visibility` and `meta: { headerTitle, skeleton }`.
-3. The actions column has `id: "actions"`, hiding, resizing, sorting and ordering disabled, and `size` and `minSize` of 52.
-4. Pass the full `tableLayout` (`columnsResizable`, `columnsDraggable`, `columnsVisibility`, `columnsPinnable`) to `DataTableWrapper`, and pin fixed columns with `defaultColumnPinning`.
-5. Filters: pass unfiltered `data` with `filter={{ fields, getValue }}`, defined next to the table. Filter state lives in the `filters` URL param. Server-paginated tables (jobs, audit log, Kalakriti audit) set `applyLocally: false`, omit `getValue` and map `is` rules onto their API params.
-6. Keep the route file a thin shell that runs Zero queries and passes data and callbacks.
-7. Put delete confirmation in a `RowActions` component with `useConfirmAction` and `ConfirmDialog`.
+Copy an existing table such as `components/reimbursements/` and follow the `create-data-table` skill. Keep the route file a thin shell that runs Zero queries and passes data and callbacks to the table.
 
 ### Imports
 
 - Design-system components: `@pi-dash/design-system/components/ui/...` or `/reui/...`, never `src/` paths.
 - Constants the client needs go in `@pi-dash/shared`, imported by file path.
-- Server functions (`createServerFn`), API routes (`routes/api/`) and server-only packages use static imports: TanStack Start already keeps them out of the client bundle. Dynamic `import()` belongs in Zero mutators ([data layer](docs/architecture/data-layer.md#mutators)) and in `React.lazy` for heavy UI.
-- The React Compiler is on, so new code needs no hand-written `useMemo`/`useCallback`. Keep the existing ones where a third-party component or a shared hook needs a stable reference.
+- Server functions, API routes and server-only packages use static imports; TanStack Start already keeps them out of the client bundle. Dynamic `import()` belongs in Zero mutators ([data layer](docs/architecture/data-layer.md#mutators)) and in `React.lazy` for heavy UI.
+- The React Compiler is on, so new code needs no hand-written `useMemo` or `useCallback`. Keep existing ones where a third-party component or shared hook needs a stable reference.
 
 ### Structured logging
 
@@ -66,28 +58,19 @@ try {
 }
 ```
 
-- `apps/web/server/plugins/logger.ts` initialises the logger.
-- `createRequestLogger()` accepts only `{ method?, path?, requestId? }`; add context with `log.set()`.
-- Client code uses `log.error({ component, action, error })` from evlog, shipped to `/api/log/ingest` (`src/lib/client-logger.ts`).
-- Zero mutation results go through `handleMutationResult()` in `src/lib/mutation-result.ts`.
-
-Detail: [observability](docs/architecture/observability.md) and the `add-logging` skill.
+Client code logs with `log.error({ component, action, error })` (`src/lib/client-logger.ts`), and Zero mutation results go through `handleMutationResult()`. Detail: [observability](docs/architecture/observability.md) and the `add-logging` skill.
 
 ### Unit tests
 
-`bun run test:unit` runs every workspace's `test:unit` script through Turborepo. The runner differs by workspace; see its `package.json`. In `web`, `apps/web/test-unit.sh` covers only `src/lib`, `components`, `routes`, `functions` and `hooks`.
+`bun run test:unit` runs every workspace's `test:unit` script; the web one (`apps/web/test-unit.sh`) covers only `src/lib`, `components`, `routes`, `functions` and `hooks`. Tests sit next to the code as `foo.test.ts`.
 
-Tests sit next to the code as `foo.test.ts` (or `.test.tsx`).
+`*.db.test.ts` files run against a local, migrated and seeded database, each test in a rolled-back transaction. Each names its opt-in `*_TEST_DATABASE_URL` at the top and skips unless it points at localhost (the web give.do payout test also needs it to equal `DATABASE_URL`), so CI skips them all. A worktree with `--isolated-db` is the safe target.
 
-`*.db.test.ts` files run against a real, local, migrated and seeded database, each test in a rolled-back transaction. Each file names its opt-in `*_TEST_DATABASE_URL` variable at the top. Tests skip unless it points at localhost; the web give.do payout test also needs it to equal `DATABASE_URL`. CI sets none of them, so they skip there. A worktree with `--isolated-db` is the safe target.
-
-Never put tests in `packages/db/src/schema/`. `drizzle-kit push` loads every file there, and CI's E2E schema push fails.
-
-`scripts/*.test.ts` belong to no workspace, so `test:unit` skips them. Run them with `bun test scripts/`.
+Never put tests in `packages/db/src/schema/`: `drizzle-kit push` loads every file there, and CI's E2E schema push fails. `scripts/*.test.ts` belong to no workspace, so run them with `bun test scripts/`.
 
 ## Legacy data import
 
-`packages/db/scripts/migrate-legacy-data.ts` was the one-time import from the old Laravel/MySQL platform. It reads `proudindian.sql` (not committed), purges existing data first and is safe to re-run. Run it against the `postgres-migration` service, never the dev database:
+`packages/db/scripts/migrate-legacy-data.ts` imports the old Laravel/MySQL platform's `proudindian.sql` (not committed). It purges existing data first, so run it only against the `postgres-migration` service:
 
 ```bash
 docker compose --env-file .env -f packages/db/docker-compose.yml up -d postgres-migration
@@ -96,7 +79,7 @@ DATABASE_URL="postgres://postgres:db@1234@localhost:5434/pi-dash-migration" ADMI
   bun run packages/db/scripts/migrate-legacy-data.ts
 ```
 
-`ADMIN_EMAIL` keeps that user during the purge. Set `OLD_R2_*` and `NEW_R2_*` (account ID, access key, secret, bucket, plus `NEW_R2_KEY_PREFIX`) to copy files; without them, file rows keep the old keys. Remove the service afterwards with `docker compose ... down postgres-migration`.
+`ADMIN_EMAIL` keeps that user during the purge. Set `OLD_R2_*` and `NEW_R2_*` to copy files; without them, file rows keep the old keys.
 
 ## Library docs (Context7)
 
