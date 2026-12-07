@@ -67,6 +67,15 @@ async function signUpViaApi(
 const NOTICE_ANSWERS = { account: true, whatsapp_groups: false };
 const AGREE = "Agree and create account";
 
+/** Leaving WhatsApp groups off asks once more before the account is made. */
+async function confirmNoWhatsapp(page: Page) {
+  const dialog = page.getByRole("alertdialog", {
+    name: "Stay out of WhatsApp groups?",
+  });
+  await expect(dialog).toBeVisible();
+  await dialog.getByRole("button", { name: "Don't add me" }).click();
+}
+
 async function fillRegisterForm(
   page: Page,
   { email, name, phone }: { email: string; name: string; phone: string }
@@ -79,6 +88,7 @@ async function fillRegisterForm(
   const registerBtn = page.getByRole("button", { name: AGREE });
   await expect(registerBtn).toBeEnabled({ timeout: 5000 });
   await registerBtn.click();
+  await confirmNoWhatsapp(page);
   // Event links continue to /login?redirect=/events/<id>.
   await page.waitForURL(/\/login(\?|$)/, { timeout: 30_000 });
   await expect(
@@ -155,6 +165,7 @@ test.describe("Register page", () => {
     const registerBtn = page.getByRole("button", { name: AGREE });
     await expect(registerBtn).toBeEnabled({ timeout: 5000 });
     await registerBtn.click();
+    await confirmNoWhatsapp(page);
     await page.waitForURL("/login", { timeout: 30_000 });
     await expect(
       page.locator("[data-sonner-toast]").getByText("Registration successful")
@@ -171,6 +182,7 @@ test.describe("Register page", () => {
       .last()
       .fill(`+9199${Date.now().toString().slice(-8)}`);
     await page.getByRole("button", { name: AGREE }).click();
+    await confirmNoWhatsapp(page);
     await expect(page.locator("[data-sonner-toast]")).toBeVisible({
       timeout: 10_000,
     });
@@ -196,6 +208,7 @@ test.describe("Register page", () => {
         .last()
         .fill(`+9199${Date.now().toString().slice(-8)}`);
       await page.getByRole("button", { name: AGREE }).click();
+      await confirmNoWhatsapp(page);
       await expect(page.locator("[data-sonner-toast]")).toBeVisible({
         timeout: 10_000,
       });
@@ -262,8 +275,28 @@ test.describe("Register page", () => {
       page.getByRole("link", { name: "privacy policy" })
     ).toHaveAttribute("href", "https://proudindian.ngo/privacy/");
 
+    // Leaving WhatsApp groups off explains why they matter before it counts;
+    // going back sends nothing.
+    let signUpSent = false;
+    page.on("request", (request) => {
+      if (request.url().includes("/api/auth/sign-up/email")) {
+        signUpSent = true;
+      }
+    });
+    await page.getByRole("button", { name: AGREE }).click();
+    const dialog = page.getByRole("alertdialog", {
+      name: "Stay out of WhatsApp groups?",
+    });
+    await expect(
+      dialog.getByText(/communication with volunteers happens on WhatsApp/)
+    ).toBeVisible();
+    await dialog.getByRole("button", { name: "Go back" }).click();
+    await expect(dialog).toBeHidden();
+    expect(signUpSent).toBe(false);
+
     const signUp = page.waitForRequest("**/api/auth/sign-up/email");
     await page.getByRole("button", { name: AGREE }).click();
+    await confirmNoWhatsapp(page);
     const { password: _password, ...sent } = (await signUp).postDataJSON();
     expect(sent).toMatchObject({ consents: NOTICE_ANSWERS, isAdult: true });
     await page.waitForURL(/\/login(\?|$)/, { timeout: 30_000 });

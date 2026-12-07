@@ -8,6 +8,7 @@ import { useForm } from "@tanstack/react-form";
 import { Link, useNavigate, useSearch } from "@tanstack/react-router";
 import { log } from "evlog";
 import { isValidPhoneNumber } from "libphonenumber-js";
+import { useRef, useState } from "react";
 import { toast } from "sonner";
 import z from "zod";
 
@@ -17,6 +18,7 @@ import { FormLayout } from "@/components/form/form-layout";
 import { InputField } from "@/components/form/input-field";
 import { PhoneField } from "@/components/form/phone-field-lazy";
 import { ConsentNotice } from "@/components/privacy/consent-notice";
+import { WhatsappOptOutDialog } from "@/components/privacy/whatsapp-opt-out-dialog";
 import { useTurnstile } from "@/hooks/use-turnstile";
 import { authClient } from "@/lib/auth-client";
 import { registerLinkEventRedirect } from "@/lib/auth-route-policy";
@@ -51,6 +53,8 @@ export function RegisterForm() {
     ? formatEventRedirect(eventRedirect)
     : undefined;
   const turnstile = useTurnstile(TURNSTILE_ACTIONS["/sign-up/email"]);
+  const [confirmingNo, setConfirmingNo] = useState(false);
+  const noConfirmed = useRef(false);
 
   const form = useForm({
     // Every consent starts off: only a switch the person turns on counts.
@@ -64,6 +68,10 @@ export function RegisterForm() {
       whatsapp_groups: false,
     },
     onSubmit: async ({ value }) => {
+      if (!(value.whatsapp_groups || noConfirmed.current)) {
+        setConfirmingNo(true);
+        return;
+      }
       const { error } = await authClient.signUp.email(
         {
           email: value.email,
@@ -190,6 +198,17 @@ export function RegisterForm() {
           submittingLabel="Creating account..."
         />
       </FormLayout>
+      <WhatsappOptOutDialog
+        cancelLabel="Go back"
+        confirmLabel="Don't add me"
+        onConfirm={() => {
+          noConfirmed.current = true;
+          setConfirmingNo(false);
+          form.handleSubmit();
+        }}
+        onOpenChange={setConfirmingNo}
+        open={confirmingNo}
+      />
       <p className="text-muted-foreground text-center text-sm">
         Already have an account?{" "}
         <Link

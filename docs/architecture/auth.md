@@ -44,6 +44,8 @@ Answers are appended to `private.consent_record`, one row per answer and never u
 
 Anyone whose account consent is missing or predates the current wording (earlier sign-ups, admin and assistant sign-ups) is sent to `/privacy-consent` by `_app`. Kalakriti's external accounts are exempt. Settings > Privacy withdraws each optional consent as easily as it was given (s.6(4)).
 
+Saying no to WhatsApp groups, at sign-up, on `/privacy-consent` or in Settings, asks once more in a dialog that explains all volunteer communication runs through the groups. People had pressed no without reading. One extra confirmation keeps withdrawal easy while making the consequence clear.
+
 ### Link parameters
 
 Each is optional and independent. Invalid values are dropped and the page still loads.

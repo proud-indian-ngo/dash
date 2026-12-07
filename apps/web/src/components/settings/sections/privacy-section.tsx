@@ -15,6 +15,7 @@ import { ConsentNotice } from "@/components/privacy/consent-notice";
 import { DeleteMyAccount } from "@/components/privacy/delete-my-account";
 import { DownloadMyData } from "@/components/privacy/download-my-data";
 import { NomineeForm } from "@/components/privacy/nominee-form";
+import { WhatsappOptOutDialog } from "@/components/privacy/whatsapp-opt-out-dialog";
 import { setConsentFn } from "@/functions/consent";
 import { invalidateAuthCache } from "@/lib/auth-cache";
 import { loadPostHogAfterLoad } from "@/lib/load-posthog";
@@ -36,6 +37,7 @@ export function PrivacySection({
     )
   );
   const [saving, setSaving] = useState<OptionalConsentPurpose>();
+  const [confirmingWhatsappOff, setConfirmingWhatsappOff] = useState(false);
 
   const toggle = async (purpose: OptionalConsentPurpose, next: boolean) => {
     setSaving(purpose);
@@ -84,11 +86,27 @@ export function PrivacySection({
               checked={granted[purpose] === true}
               disabled={saving !== undefined}
               id={`consent-${purpose}`}
-              onCheckedChange={(next) => toggle(purpose, next)}
+              onCheckedChange={(next) => {
+                if (purpose === "whatsapp_groups" && !next) {
+                  setConfirmingWhatsappOff(true);
+                  return;
+                }
+                toggle(purpose, next);
+              }}
             />
           </div>
         ))}
       </div>
+      <WhatsappOptOutDialog
+        cancelLabel="Stay in groups"
+        confirmLabel="Leave groups"
+        onConfirm={() => {
+          setConfirmingWhatsappOff(false);
+          toggle("whatsapp_groups", false);
+        }}
+        onOpenChange={setConfirmingWhatsappOff}
+        open={confirmingWhatsappOff}
+      />
       <NomineeForm initial={nominee} />
       <DownloadMyData />
       <DeleteMyAccount />
