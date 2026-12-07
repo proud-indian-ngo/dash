@@ -8,7 +8,7 @@ import type { Zero } from "@rocicorp/zero";
 import { ZeroContext, useZero } from "@rocicorp/zero/react";
 import { useForm } from "@tanstack/react-form";
 import { createFileRoute, redirect, useNavigate } from "@tanstack/react-router";
-import { useState } from "react";
+import { useRef, useState } from "react";
 import { toast } from "sonner";
 import * as z from "zod";
 
@@ -17,6 +17,7 @@ import { FormLayout } from "@/components/form/form-layout";
 import { SelectField, type SelectOption } from "@/components/form/select-field";
 import { Loader } from "@/components/loader";
 import { ConsentNotice } from "@/components/privacy/consent-notice";
+import { WhatsappOptOutDialog } from "@/components/privacy/whatsapp-opt-out-dialog";
 import { StandalonePage } from "@/components/shared/not-found-state";
 import { ZeroConnectionMonitor } from "@/components/zero-connection-monitor";
 import { ZeroInit } from "@/components/zero-init";
@@ -80,11 +81,17 @@ function PrivacyConsentPage() {
   const zero = useZero();
   const navigate = useNavigate();
   const { redirect: target } = Route.useSearch();
+  const [confirmingNo, setConfirmingNo] = useState(false);
+  const noConfirmed = useRef(false);
 
   const form = useForm({
     // No answer is chosen for anyone: it has to be picked.
     defaultValues: { whatsapp_groups: "" as "" | "yes" | "no" },
     onSubmit: async ({ value }) => {
+      if (value.whatsapp_groups === "no" && !noConfirmed.current) {
+        setConfirmingNo(true);
+        return;
+      }
       try {
         await agreeToNoticeFn({
           // Pressing "Agree and continue" beside the agreement statement
@@ -143,6 +150,17 @@ function PrivacyConsentPage() {
             submittingLabel="Saving..."
           />
         </FormLayout>
+        <WhatsappOptOutDialog
+          cancelLabel="Go back"
+          confirmLabel="Don't add me"
+          onConfirm={() => {
+            noConfirmed.current = true;
+            setConfirmingNo(false);
+            form.handleSubmit();
+          }}
+          onOpenChange={setConfirmingNo}
+          open={confirmingNo}
+        />
         <Button onClick={() => signOut(zero)} type="button" variant="link">
           Log out
         </Button>

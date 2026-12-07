@@ -86,9 +86,25 @@ test("a volunteer with no consent on file answers the notice, then changes a cho
     await expect(page.getByText("Choose yes or no")).toHaveCount(1);
     await expect(page.getByRole("combobox")).toHaveCount(1);
 
-    await page
-      .getByRole("combobox", { name: "Add me to WhatsApp groups" })
-      .click();
+    // A no asks once more, saying why the groups matter; going back keeps
+    // them on the notice.
+    const whatsappChoice = page.getByRole("combobox", {
+      name: "Add me to WhatsApp groups",
+    });
+    await whatsappChoice.click();
+    await page.getByRole("option", { exact: true, name: "No" }).click();
+    await agree.click();
+    const optOut = page.getByRole("alertdialog", {
+      name: "Stay out of WhatsApp groups?",
+    });
+    await expect(
+      optOut.getByText(/communication with volunteers happens on WhatsApp/)
+    ).toBeVisible();
+    await optOut.getByRole("button", { name: "Go back" }).click();
+    await expect(optOut).toBeHidden();
+    await expect(page).toHaveURL(/\/privacy-consent/);
+
+    await whatsappChoice.click();
     await page.getByRole("option", { exact: true, name: "Yes" }).click();
     await agree.click();
     await expect(page).toHaveURL(/\/teams$/, { timeout: 20_000 });
@@ -134,7 +150,16 @@ test("a volunteer with no consent on file answers the notice, then changes a cho
     await expect(
       page.getByRole("switch", { name: "Help improve the dashboard" })
     ).not.toBeChecked();
+    // Turning it off asks the same question first.
     await whatsapp.click();
+    await expect(
+      optOut.getByText(/communication with volunteers happens on WhatsApp/)
+    ).toBeVisible();
+    await optOut.getByRole("button", { name: "Stay in groups" }).click();
+    await expect(optOut).toBeHidden();
+    await expect(whatsapp).toBeChecked();
+    await whatsapp.click();
+    await optOut.getByRole("button", { name: "Leave groups" }).click();
     await expect(page.getByText("Your choice is saved")).toBeVisible();
     await page.reload();
     await expect(
