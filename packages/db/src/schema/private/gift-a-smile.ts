@@ -14,6 +14,7 @@ import {
   date,
   index,
   integer,
+  jsonb,
   primaryKey,
   text,
   timestamp,
@@ -52,16 +53,27 @@ export const giftCampaign = privateSchema.table(
     createdBy: text("created_by").references(() => user.id, {
       onDelete: "set null",
     }),
+    /** Set when the delivery note went to donors; it goes once. */
+    deliveryNoteSentAt: timestamp("delivery_note_sent_at"),
     handoverDates: date("handover_dates")
       .array()
       .default(sql`'{}'::date[]`)
       .notNull(),
     id: uuid("id").primaryKey(),
     opensAt: timestamp("opens_at").notNull(),
+    /** The album of approved group photos the delivery note links to. */
+    photosUrl: text("photos_url"),
     /** The programme a Wish donation is earmarked for; none leaves it unearmarked. */
     programmeId: uuid("programme_id").references(() => programme.id, {
       onDelete: "restrict",
     }),
+    /** The photos the website shows with the results, each with its alt text. */
+    resultPhotos: jsonb("result_photos")
+      .$type<{ alt: string; url: string }[]>()
+      .default(sql`'[]'::jsonb`)
+      .notNull(),
+    /** Set when the totals were published; the feed's `results` is null before. */
+    resultsPublishedAt: timestamp("results_published_at"),
     /** The season's name in public addresses and the feed, for example "2027". */
     slug: text("slug").notNull(),
     status: giftCampaignStatusEnum("status").default("draft").notNull(),
@@ -104,6 +116,8 @@ export const giftWish = privateSchema.table(
       .references(() => giftCampaign.id, { onDelete: "restrict" }),
     createdAt: timestamp("created_at").notNull(),
     id: uuid("id").primaryKey(),
+    boughtAt: timestamp("bought_at"),
+    handedOverAt: timestamp("handed_over_at"),
     /** The Item name, copied so the Wish reads alone; renaming the Item rewrites it. */
     item: text("item").notNull(),
     neighbourhood: text("neighbourhood").notNull(),
@@ -113,6 +127,8 @@ export const giftWish = privateSchema.table(
     /** The only id that leaves the dashboard. */
     publicId: text("public_id").notNull(),
     state: giftWishStateEnum("state").default("available").notNull(),
+    /** What was bought instead, when the Item could not be had. */
+    substituteNote: text("substitute_note"),
     updatedAt: timestamp("updated_at").notNull(),
     /** Set when a coordinator takes the Wish off the list; the row stays. */
     withdrawnAt: timestamp("withdrawn_at"),

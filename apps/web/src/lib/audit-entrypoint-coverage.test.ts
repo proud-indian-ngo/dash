@@ -126,6 +126,14 @@ const AUDITED_SERVER_FUNCTIONS = [
   "deleteGiftItem",
   "saveGiftWish",
   "withdrawGiftWish",
+  "closeGiftCampaign",
+  "decideGiftMessage",
+  "markGiftGroupBought",
+  "markGiftHandedOver",
+  "publishGiftResults",
+  "sendGiftDeliveryNotes",
+  "setGiftSubstituteNote",
+  "untickGiftWishBought",
   "confirmGiftWishImport",
 ];
 
@@ -181,6 +189,9 @@ const EXEMPT_SERVER_FUNCTIONS = [
   // Gift a Smile reads; the import preview checks a sheet and saves nothing.
   "getGiftCampaign",
   "listGiftWishes",
+  "getGiftBuyingList",
+  "getGiftHandoverList",
+  "listGiftMessages",
   "previewGiftWishImport",
 ];
 

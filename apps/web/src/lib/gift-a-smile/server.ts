@@ -86,8 +86,12 @@ export async function getCurrentCampaign(): Promise<GiftCampaignView | null> {
   const itemCounts = new Map(byItem.map((row) => [row.item, row.total]));
   return {
     closesAt: campaign.closesAt.getTime(),
+    deliveryNoteSentAt: campaign.deliveryNoteSentAt?.getTime() ?? null,
     handoverDates: campaign.handoverDates,
+    photosUrl: campaign.photosUrl,
     programmeId: campaign.programmeId,
+    resultPhotos: campaign.resultPhotos,
+    resultsPublishedAt: campaign.resultsPublishedAt?.getTime() ?? null,
     id: campaign.id,
     items: items.map((item) => ({
       id: item.id,

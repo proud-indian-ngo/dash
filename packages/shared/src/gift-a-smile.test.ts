@@ -3,8 +3,12 @@ import { describe, expect, it } from "vitest";
 import {
   buildGiftDonorMessage,
   buildGiftFeed,
+  buildGiftResults,
   buildGiftStatus,
+  flagGiftMessage,
+  GIFT_STANDARD_GREETING,
   generateWishPublicId,
+  giftCardFor,
   giftCorsOrigin,
   giftSignOff,
   publicCampaignStatus,
@@ -501,5 +505,115 @@ describe("buildGiftDonorMessage", () => {
     expect(message.subject).toBe("Your Gift a Smile wish was already taken");
     expect(message.paragraphs.join(" ")).toContain("refunded in full");
     expect(message.paragraphs.join(" ")).not.toContain("80G receipt");
+  });
+});
+
+describe("flagGiftMessage", () => {
+  it("passes ordinary words", () => {
+    expect(
+      flagGiftMessage("Enjoy your new bag! Study well in class 4.")
+    ).toEqual([]);
+  });
+
+  it("flags phone numbers, links, emails and social handles", () => {
+    expect(flagGiftMessage("Call me on 98450 12345")).toEqual(["phone"]);
+    expect(flagGiftMessage("+91-9845012345")).toEqual(["phone"]);
+    expect(flagGiftMessage("see example.com/hello")).toEqual(["link"]);
+    expect(flagGiftMessage("https://t.co/x")).toEqual(["link"]);
+    expect(flagGiftMessage("write to kavya@example.com")).toEqual(["email"]);
+    expect(flagGiftMessage("find me @kavya_e on insta")).toEqual(["handle"]);
+    expect(
+      flagGiftMessage("www.example.com or 9845012345 or @kavya").sort()
+    ).toEqual(["handle", "link", "phone"]);
+  });
+});
+
+describe("giftCardFor", () => {
+  const funded = {
+    cardText: null,
+    donorName: "Kavya Example",
+    firstName: "Asha",
+    messageStatus: "none" as const,
+    paidByDonor: true,
+    signOffKind: "first_name" as const,
+    signOffText: null,
+  };
+
+  it("prints approved or edited words with the donor's sign-off", () => {
+    expect(
+      giftCardFor({ ...funded, cardText: "Enjoy!", messageStatus: "approved" })
+    ).toEqual({ firstName: "Asha", signOff: "Kavya", text: "Enjoy!" });
+    expect(
+      giftCardFor({ ...funded, cardText: "Edited.", messageStatus: "edited" })
+    ).toMatchObject({ text: "Edited." });
+  });
+
+  it("falls back to the standard greeting for no, pending or dropped words", () => {
+    for (const messageStatus of ["none", "pending", "dropped"] as const) {
+      expect(
+        giftCardFor({ ...funded, cardText: "ignored", messageStatus })
+      ).toEqual({
+        firstName: "Asha",
+        signOff: "Kavya",
+        text: GIFT_STANDARD_GREETING,
+      });
+    }
+  });
+
+  it("signs a Covered wish as Proud Indian", () => {
+    expect(
+      giftCardFor({
+        ...funded,
+        donorName: null,
+        paidByDonor: false,
+        signOffKind: null,
+      })
+    ).toEqual({
+      firstName: "Asha",
+      signOff: "Proud Indian",
+      text: GIFT_STANDARD_GREETING,
+    });
+  });
+});
+
+describe("buildGiftResults", () => {
+  it("counts handed-over wishes by who paid", () => {
+    expect(
+      buildGiftResults(
+        [
+          {
+            neighbourhood: "Bellandur, Bengaluru",
+            paidByDonor: true,
+            state: "handed_over",
+          },
+          {
+            neighbourhood: "Bellandur, Bengaluru",
+            paidByDonor: false,
+            state: "handed_over",
+          },
+          {
+            neighbourhood: "HSR Layout, Bengaluru",
+            paidByDonor: true,
+            state: "handed_over",
+          },
+          {
+            neighbourhood: "Whitefield, Bengaluru",
+            paidByDonor: true,
+            state: "bought",
+          },
+        ],
+        [{ alt: "Children with their gifts", url: "https://example.com/a.jpg" }]
+      )
+    ).toEqual({
+      byCompanies: 0,
+      byDonors: 2,
+      byFundraisers: 0,
+      covered: 1,
+      granted: 3,
+      neighbourhoods: ["Bellandur, Bengaluru", "HSR Layout, Bengaluru"],
+      photos: [
+        { alt: "Children with their gifts", url: "https://example.com/a.jpg" },
+      ],
+    });
   });
 });

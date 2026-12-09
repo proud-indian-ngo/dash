@@ -325,6 +325,8 @@ export interface PublicGiftCampaignSource {
   closesAt: number;
   handoverDates: string[];
   opensAt: number;
+  /** The published results' photos; null or absent until results are published. */
+  resultPhotos?: { alt: string; url: string }[] | null;
   slug: string;
   status: GiftCampaignStatus;
   title: string;
@@ -335,6 +337,8 @@ export interface PublicGiftWishSource {
   age: number;
   item: string;
   neighbourhood: string;
+  /** Whether a donor's Basket paid for it; only the results count it. */
+  paidByDonor?: boolean;
   pricePaise: number;
   publicId: string;
   state: WishState;
@@ -398,7 +402,16 @@ export function buildGiftFeed(
       closesAt: new Date(campaign.closesAt).toISOString(),
       handoverDates: campaign.handoverDates,
       opensAt: new Date(campaign.opensAt).toISOString(),
-      results: null,
+      results: campaign.resultPhotos
+        ? buildGiftResults(
+            wishes.map((wish) => ({
+              neighbourhood: wish.neighbourhood,
+              paidByDonor: wish.paidByDonor ?? false,
+              state: wish.state,
+            })),
+            campaign.resultPhotos
+          )
+        : null,
       slug: campaign.slug,
       status,
       title: campaign.title,
@@ -666,3 +679,101 @@ export function giftMarkers(raw: Readonly<Record<string, string>>): {
 export const GIFT_COLLECTION_CHANNEL = "gift_a_smile_checkout";
 export const GIFT_COLLECTION_NOTE =
   "Given by the donor at the Gift a Smile checkout on proudindian.ngo, after accepting the wishlist privacy notice.";
+
+export type GiftMessageFlag = "email" | "handle" | "link" | "phone";
+
+const EMAIL_IN_TEXT = /[\w.+-]+@[\w-]+\.[\w.-]+/;
+const LINK_IN_TEXT =
+  /(https?:\/\/|www\.)\S+|\b[\w-]+\.(com|in|org|net|co|io|me|ly|app)\b/i;
+const HANDLE_IN_TEXT = /(^|\s)@\w{2,}/;
+/** Eight or more digits, allowing spaces, dashes and a leading plus. */
+const PHONE_IN_TEXT = /\+?\d(?:[\s-]?\d){7,}/;
+
+/**
+ * What a coordinator should look at before approving a Message: anything a
+ * child could use to reach the donor. A flag never drops a Message by itself.
+ */
+export function flagGiftMessage(text: string): GiftMessageFlag[] {
+  const flags: GiftMessageFlag[] = [];
+  const withoutEmails = text.replace(new RegExp(EMAIL_IN_TEXT, "g"), " ");
+  if (EMAIL_IN_TEXT.test(text)) {
+    flags.push("email");
+  }
+  if (HANDLE_IN_TEXT.test(withoutEmails)) {
+    flags.push("handle");
+  }
+  if (LINK_IN_TEXT.test(withoutEmails)) {
+    flags.push("link");
+  }
+  if (PHONE_IN_TEXT.test(text)) {
+    flags.push("phone");
+  }
+  return flags;
+}
+
+export const GIFT_MESSAGE_FLAG_LABELS: Record<GiftMessageFlag, string> = {
+  email: "Email address",
+  handle: "Social handle",
+  link: "Link",
+  phone: "Phone number",
+};
+
+/** Printed when a donor wrote nothing, or their words were dropped. */
+export const GIFT_STANDARD_GREETING =
+  "This gift was chosen just for you. Enjoy it, keep learning, and keep smiling!";
+export const GIFT_COVERED_SIGN_OFF = "Proud Indian";
+
+export type GiftMessageStatus = (typeof giftMessageStatusValues)[number];
+
+/** What one Card prints: the child's first name, the final words and who they are from. */
+export function giftCardFor(input: {
+  cardText: string | null;
+  donorName: string | null;
+  firstName: string;
+  messageStatus: GiftMessageStatus;
+  paidByDonor: boolean;
+  signOffKind: GiftSignOffKind | null;
+  signOffText: string | null;
+}): { firstName: string; signOff: string; text: string } {
+  const settled =
+    input.messageStatus === "approved" || input.messageStatus === "edited";
+  return {
+    firstName: input.firstName,
+    signOff:
+      input.paidByDonor && input.signOffKind
+        ? giftSignOff(
+            input.signOffKind,
+            input.donorName ?? "",
+            input.signOffText
+          )
+        : GIFT_COVERED_SIGN_OFF,
+    text:
+      input.paidByDonor && settled && input.cardText?.trim()
+        ? input.cardText.trim()
+        : GIFT_STANDARD_GREETING,
+  };
+}
+
+/** The totals the feed publishes after handover. Fundraisers and companies count from their own layers. */
+export function buildGiftResults(
+  wishes: readonly {
+    neighbourhood: string;
+    paidByDonor: boolean;
+    state: WishState;
+  }[],
+  photos: readonly { alt: string; url: string }[]
+): GiftFeedResults {
+  const granted = wishes.filter((wish) => wish.state === "handed_over");
+  const byDonors = granted.filter((wish) => wish.paidByDonor).length;
+  return {
+    byCompanies: 0,
+    byDonors,
+    byFundraisers: 0,
+    covered: granted.length - byDonors,
+    granted: granted.length,
+    neighbourhoods: [
+      ...new Set(granted.map((wish) => wish.neighbourhood)),
+    ].sort(),
+    photos: [...photos],
+  };
+}

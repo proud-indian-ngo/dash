@@ -138,6 +138,56 @@ async function seedCheckout() {
   );
 }
 
+/**
+ * An open Campaign with four Available Wishes across two Neighbourhoods, for
+ * the fulfilment spec: two the spec pays for, two left to be Covered.
+ */
+async function seedFulfilment() {
+  await reset();
+  const now = new Date();
+  await db.insert(giftCampaign).values({
+    closesAt: new Date(now.getTime() + 20 * DAY),
+    createdAt: now,
+    handoverDates: ["2099-03-01"],
+    id: CAMPAIGN_ID,
+    opensAt: new Date(now.getTime() - DAY),
+    slug: "e2e-fulfilment",
+    status: "open",
+    title: "Gift a Smile fulfilment E2E",
+    updatedAt: now,
+  });
+  const wishes = [
+    { item: "School bag", neighbourhood: "Bellandur, Bengaluru" },
+    { item: "School bag", neighbourhood: "Bellandur, Bengaluru" },
+    { item: "Cricket bat", neighbourhood: "Bellandur, Bengaluru" },
+    { item: "School bag", neighbourhood: "Whitefield, Bengaluru" },
+  ].map((wish, index) => ({
+    ...wish,
+    id: `019f0000-0030-7000-8000-00000000030${index + 1}`,
+  }));
+  await db.insert(giftWish).values(
+    wishes.map((wish, index) => ({
+      ...wish,
+      age: 8 + index,
+      campaignId: CAMPAIGN_ID,
+      createdAt: now,
+      pricePaise: 85_000,
+      publicId: `e2eful0${index + 1}`,
+      updatedAt: now,
+    }))
+  );
+  await db.insert(giftWishChild).values(
+    wishes.map((wish, index) => ({
+      centre: "Secretcentre E2E",
+      className: "4",
+      firstName: `Giftchild${index + 1}`,
+      fullName: `Giftchild${index + 1} Synthetic`,
+      gender: "Girl",
+      wishId: wish.id,
+    }))
+  );
+}
+
 /** Ends every open Hold now, as twenty minutes would. */
 async function lapseHolds() {
   await db
@@ -210,6 +260,8 @@ if (import.meta.main) {
     await reset();
   } else if (action === "checkout") {
     await seedCheckout();
+  } else if (action === "fulfilment") {
+    await seedFulfilment();
   } else if (action === "lapse-holds") {
     await lapseHolds();
   } else if (action === "close") {

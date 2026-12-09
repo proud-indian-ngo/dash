@@ -86,8 +86,13 @@ export interface GiftItemView {
 
 export interface GiftCampaignView {
   closesAt: number;
+  /** When the delivery note went to donors; it goes once. */
+  deliveryNoteSentAt: number | null;
   handoverDates: string[];
+  photosUrl: string | null;
   programmeId: string | null;
+  resultPhotos: { alt: string; url: string }[];
+  resultsPublishedAt: number | null;
   id: string;
   items: GiftItemView[];
   opensAt: number;

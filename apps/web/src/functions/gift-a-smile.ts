@@ -5,6 +5,24 @@ import z from "zod";
 import { assertServerPermission } from "@/lib/api-auth";
 import { runSessionAuditedAction } from "@/lib/audit";
 import {
+  buyingList,
+  closeCampaign,
+  decideMessage,
+  type GiftBuyingGroup,
+  type GiftHandoverRow,
+  type GiftMessageRow,
+  handoverList,
+  listPendingMessages,
+  markGroupBought,
+  markNeighbourhoodHandedOver,
+  messageDecisionSchema,
+  publishResults,
+  resultsInputSchema,
+  sendDeliveryNotes,
+  setSubstituteNote,
+  untickBought,
+} from "@/lib/gift-a-smile/fulfilment";
+import {
   campaignInputSchema,
   type GiftCampaignView,
   type GiftWishRow,
@@ -208,5 +226,201 @@ export const confirmGiftWishImport = createServerFn({ method: "POST" })
         target: { id: data.campaignId, type: "gift_campaign" },
       },
       async () => await confirmWishImport(data)
+    );
+  });
+
+const campaignRef = z.object({ campaignId: z.uuid() });
+
+/** Messages waiting for a coordinator. A read, not audited. */
+export const listGiftMessages = createServerFn({ method: "POST" })
+  .middleware([authMiddleware])
+  .validator(campaignRef)
+  .handler(async ({ context, data }): Promise<GiftMessageRow[]> => {
+    await assertServerPermission(context.session, PERMISSION);
+    return await listPendingMessages(data.campaignId);
+  });
+
+export const decideGiftMessage = createServerFn({ method: "POST" })
+  .middleware([authMiddleware])
+  .validator(messageDecisionSchema)
+  .handler(async ({ context, data }) => {
+    await assertServerPermission(context.session, PERMISSION);
+    if (!context.session) {
+      throw new HttpError(401, "Unauthorized");
+    }
+    await runSessionAuditedAction(
+      context.session,
+      context.headers,
+      {
+        action: `gift_a_smile.message.${data.action}`,
+        // The words stay out of the ledger.
+        metadata: { basketId: data.basketId },
+        target: { id: data.wishId, type: "gift_wish" },
+      },
+      async () => await decideMessage(data)
+    );
+  });
+
+export const closeGiftCampaign = createServerFn({ method: "POST" })
+  .middleware([authMiddleware])
+  .validator(campaignRef)
+  .handler(async ({ context, data }) => {
+    await assertServerPermission(context.session, PERMISSION);
+    if (!context.session) {
+      throw new HttpError(401, "Unauthorized");
+    }
+    return await runSessionAuditedAction(
+      context.session,
+      context.headers,
+      {
+        action: "gift_a_smile.campaign.close",
+        target: { id: data.campaignId, type: "gift_campaign" },
+      },
+      async () => await closeCampaign(data.campaignId)
+    );
+  });
+
+/** Gifts to buy and bought, by Item and Neighbourhood. A read, not audited. */
+export const getGiftBuyingList = createServerFn({ method: "POST" })
+  .middleware([authMiddleware])
+  .validator(campaignRef)
+  .handler(async ({ context, data }): Promise<GiftBuyingGroup[]> => {
+    await assertServerPermission(context.session, PERMISSION);
+    return await buyingList(data.campaignId);
+  });
+
+export const markGiftGroupBought = createServerFn({ method: "POST" })
+  .middleware([authMiddleware])
+  .validator(
+    campaignRef.extend({
+      item: z.string().min(1).max(80),
+      neighbourhood: z.string().min(1).max(120),
+    })
+  )
+  .handler(async ({ context, data }) => {
+    await assertServerPermission(context.session, PERMISSION);
+    if (!context.session) {
+      throw new HttpError(401, "Unauthorized");
+    }
+    return await runSessionAuditedAction(
+      context.session,
+      context.headers,
+      {
+        action: "gift_a_smile.buying.mark_bought",
+        metadata: { item: data.item, neighbourhood: data.neighbourhood },
+        target: { id: data.campaignId, type: "gift_campaign" },
+      },
+      async () => await markGroupBought(data)
+    );
+  });
+
+export const untickGiftWishBought = createServerFn({ method: "POST" })
+  .middleware([authMiddleware])
+  .validator(z.object({ wishId: z.uuid() }))
+  .handler(async ({ context, data }) => {
+    await assertServerPermission(context.session, PERMISSION);
+    if (!context.session) {
+      throw new HttpError(401, "Unauthorized");
+    }
+    await runSessionAuditedAction(
+      context.session,
+      context.headers,
+      {
+        action: "gift_a_smile.buying.untick",
+        target: { id: data.wishId, type: "gift_wish" },
+      },
+      async () => await untickBought(data.wishId)
+    );
+  });
+
+export const setGiftSubstituteNote = createServerFn({ method: "POST" })
+  .middleware([authMiddleware])
+  .validator(
+    z.object({
+      note: z.string().trim().max(200).nullable(),
+      wishId: z.uuid(),
+    })
+  )
+  .handler(async ({ context, data }) => {
+    await assertServerPermission(context.session, PERMISSION);
+    if (!context.session) {
+      throw new HttpError(401, "Unauthorized");
+    }
+    await runSessionAuditedAction(
+      context.session,
+      context.headers,
+      {
+        action: "gift_a_smile.buying.substitute_note",
+        target: { id: data.wishId, type: "gift_wish" },
+      },
+      async () => await setSubstituteNote(data)
+    );
+  });
+
+/** Each Neighbourhood's gifts bought and handed over. A read, not audited. */
+export const getGiftHandoverList = createServerFn({ method: "POST" })
+  .middleware([authMiddleware])
+  .validator(campaignRef)
+  .handler(async ({ context, data }): Promise<GiftHandoverRow[]> => {
+    await assertServerPermission(context.session, PERMISSION);
+    return await handoverList(data.campaignId);
+  });
+
+export const markGiftHandedOver = createServerFn({ method: "POST" })
+  .middleware([authMiddleware])
+  .validator(campaignRef.extend({ neighbourhood: z.string().min(1).max(120) }))
+  .handler(async ({ context, data }) => {
+    await assertServerPermission(context.session, PERMISSION);
+    if (!context.session) {
+      throw new HttpError(401, "Unauthorized");
+    }
+    return await runSessionAuditedAction(
+      context.session,
+      context.headers,
+      {
+        action: "gift_a_smile.handover.mark",
+        metadata: { neighbourhood: data.neighbourhood },
+        target: { id: data.campaignId, type: "gift_campaign" },
+      },
+      async () => await markNeighbourhoodHandedOver(data)
+    );
+  });
+
+export const publishGiftResults = createServerFn({ method: "POST" })
+  .middleware([authMiddleware])
+  .validator(resultsInputSchema)
+  .handler(async ({ context, data }) => {
+    await assertServerPermission(context.session, PERMISSION);
+    if (!context.session) {
+      throw new HttpError(401, "Unauthorized");
+    }
+    await runSessionAuditedAction(
+      context.session,
+      context.headers,
+      {
+        action: "gift_a_smile.results.publish",
+        metadata: { photos: data.photos.length },
+        target: { id: data.campaignId, type: "gift_campaign" },
+      },
+      async () => await publishResults(data)
+    );
+  });
+
+export const sendGiftDeliveryNotes = createServerFn({ method: "POST" })
+  .middleware([authMiddleware])
+  .validator(campaignRef)
+  .handler(async ({ context, data }) => {
+    await assertServerPermission(context.session, PERMISSION);
+    if (!context.session) {
+      throw new HttpError(401, "Unauthorized");
+    }
+    return await runSessionAuditedAction(
+      context.session,
+      context.headers,
+      {
+        action: "gift_a_smile.delivery_note.send",
+        target: { id: data.campaignId, type: "gift_campaign" },
+      },
+      async () => await sendDeliveryNotes(data.campaignId)
     );
   });

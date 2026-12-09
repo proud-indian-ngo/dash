@@ -2,6 +2,7 @@ import { db } from "@pi-dash/db";
 import {
   giftBasket,
   giftBasketWish,
+  giftCampaign,
   giftWish,
 } from "@pi-dash/db/schema/private/gift-a-smile";
 import { renderNotificationEmail } from "@pi-dash/email";
@@ -65,6 +66,38 @@ async function sendDonorMessage(basketId: string): Promise<string> {
   return result.status;
 }
 
+/** The one note after the handover: thanks, and the album of approved group photos. */
+async function sendDeliveryNote(basketId: string): Promise<string> {
+  const [basket] = await db
+    .select({
+      email: giftBasket.donorEmail,
+      orderRef: giftBasket.orderRef,
+      photosUrl: giftCampaign.photosUrl,
+      title: giftCampaign.title,
+    })
+    .from(giftBasket)
+    .innerJoin(giftCampaign, eq(giftCampaign.id, giftBasket.campaignId))
+    .where(eq(giftBasket.id, basketId));
+  if (!basket?.photosUrl) {
+    return "no_photos";
+  }
+  const result = await sendEmail({
+    html: await renderNotificationEmail({
+      ctaLabel: "See the photos",
+      ctaUrl: basket.photosUrl,
+      heading: "Your gift has been handed over",
+      paragraphs: [
+        `The gifts of ${basket.title} have reached the children. Thank you for making one of them yours.`,
+        "The photos show the handover days as groups; to protect the children we do not share a photo of any one child.",
+      ],
+    }),
+    idempotencyKey: `gift-a-smile-delivered-${basket.orderRef}`,
+    subject: "Your Gift a Smile gift has been handed over",
+    to: basket.email,
+  });
+  return result.status;
+}
+
 /** One logged run of a Basket job; a failure throws so pg-boss retries it. */
 function basketJob(
   path: string,
@@ -119,6 +152,12 @@ export async function registerGiftASmileWorker(
     "gift-a-smile-refund",
     withDefaultOutput<GiftBasketJobPayload>(
       basketJob("gift-a-smile-refund", refundTakenWishes)
+    )
+  );
+  await boss.work<GiftBasketJobPayload>(
+    "gift-a-smile-delivery-note",
+    withDefaultOutput<GiftBasketJobPayload>(
+      basketJob("gift-a-smile-delivery-note", sendDeliveryNote)
     )
   );
   await boss.work<GiftBasketJobPayload>(

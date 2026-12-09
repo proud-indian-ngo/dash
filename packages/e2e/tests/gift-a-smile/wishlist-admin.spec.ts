@@ -43,6 +43,8 @@ test.describe("Gift a Smile wishlist (coordinator)", () => {
     if (testInfo.project.name !== "admin") {
       return;
     }
+    // The other Gift a Smile files hold the lock for their whole run.
+    testInfo.setTimeout(300_000);
     release = await lockGiftCampaign(testInfo.project.use.baseURL);
     await resetGiftASmile();
   });
