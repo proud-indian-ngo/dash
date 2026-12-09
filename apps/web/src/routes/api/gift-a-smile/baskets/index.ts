@@ -53,28 +53,28 @@ export const Route = createFileRoute("/api/gift-a-smile/baskets/")({
         });
         log.set({ wishes: parsed.data.wishes.length });
         try {
-          // A repeat of one press of Pay gets the Basket it already made.
-          let result: CreateBasketResult | null = parsed.data.clientKey
-            ? await basketForClientKey(parsed.data.clientKey)
-            : null;
-          if (!result) {
-            const human = await verifyTurnstileToken(
-              parsed.data.turnstileToken,
-              GIFT_BASKET_TURNSTILE_ACTION,
-              trustedClientIp(request) ?? null
+          // The website sends a fresh token with every request, a repeat
+          // of one press of Pay included.
+          const human = await verifyTurnstileToken(
+            parsed.data.turnstileToken,
+            GIFT_BASKET_TURNSTILE_ACTION,
+            trustedClientIp(request) ?? null
+          );
+          if (!human) {
+            return giftJson(
+              request,
+              {
+                error: "invalid",
+                fields: { turnstileToken: "The check failed; try again" },
+              },
+              422
             );
-            if (!human) {
-              return giftJson(
-                request,
-                {
-                  error: "invalid",
-                  fields: { turnstileToken: "The check failed; try again" },
-                },
-                422
-              );
-            }
-            result = await createBasket(parsed.data);
           }
+          // A repeat gets the Basket it already made and holds nothing more.
+          const result: CreateBasketResult =
+            (parsed.data.clientKey
+              ? await basketForClientKey(parsed.data.clientKey)
+              : null) ?? (await createBasket(parsed.data));
           log.set({ outcome: result.kind });
           log.emit();
           if (result.kind === "closed") {

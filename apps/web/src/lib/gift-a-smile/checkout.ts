@@ -239,8 +239,7 @@ async function releaseHolds(basketId: string, now: Date): Promise<boolean> {
 
 /**
  * The Basket an earlier request with this key made, as that request answered
- * it. Null when the key is new. A repeat is answered before the Turnstile
- * check, whose token works once.
+ * it. Null when the key is new.
  */
 export async function basketForClientKey(
   clientKey: string
