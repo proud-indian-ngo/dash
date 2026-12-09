@@ -109,6 +109,8 @@ import { Route as ApiDonationCertificatesCertificateIdRouteImport } from './rout
 import { Route as ApiDonationFilingsFilingIdRouteImport } from './routes/api/donation-filings/$filingId'
 import { Route as ApiEmailUnsubscribeRouteImport } from './routes/api/email/unsubscribe'
 import { Route as ApiEmailWebhookRouteImport } from './routes/api/email/webhook'
+import { Route as ApiGiftASmileFeedRouteImport } from './routes/api/gift-a-smile/feed'
+import { Route as ApiGiftASmileStatusRouteImport } from './routes/api/gift-a-smile/status'
 import { Route as ApiHealthReplicationRouteImport } from './routes/api/health/replication'
 import { Route as ApiJobsIndexRouteImport } from './routes/api/jobs/index'
 import { Route as ApiJobsIdRouteImport } from './routes/api/jobs/$id'
@@ -703,6 +705,16 @@ const ApiEmailWebhookRoute = ApiEmailWebhookRouteImport.update({
   path: '/api/email/webhook',
   getParentRoute: () => rootRouteImport,
 } as any)
+const ApiGiftASmileFeedRoute = ApiGiftASmileFeedRouteImport.update({
+  id: '/api/gift-a-smile/feed',
+  path: '/api/gift-a-smile/feed',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const ApiGiftASmileStatusRoute = ApiGiftASmileStatusRouteImport.update({
+  id: '/api/gift-a-smile/status',
+  path: '/api/gift-a-smile/status',
+  getParentRoute: () => rootRouteImport,
+} as any)
 const ApiHealthReplicationRoute = ApiHealthReplicationRouteImport.update({
   id: '/replication',
   path: '/replication',
@@ -1264,6 +1276,8 @@ export interface FileRoutesByFullPath {
   '/api/donation-filings/$filingId': typeof ApiDonationFilingsFilingIdRoute
   '/api/email/unsubscribe': typeof ApiEmailUnsubscribeRoute
   '/api/email/webhook': typeof ApiEmailWebhookRoute
+  '/api/gift-a-smile/feed': typeof ApiGiftASmileFeedRoute
+  '/api/gift-a-smile/status': typeof ApiGiftASmileStatusRoute
   '/api/health/replication': typeof ApiHealthReplicationRoute
   '/api/jobs/$id': typeof ApiJobsIdRouteWithChildren
   '/api/jobs/stats': typeof ApiJobsStatsRoute
@@ -1438,6 +1452,8 @@ export interface FileRoutesByTo {
   '/api/donation-filings/$filingId': typeof ApiDonationFilingsFilingIdRoute
   '/api/email/unsubscribe': typeof ApiEmailUnsubscribeRoute
   '/api/email/webhook': typeof ApiEmailWebhookRoute
+  '/api/gift-a-smile/feed': typeof ApiGiftASmileFeedRoute
+  '/api/gift-a-smile/status': typeof ApiGiftASmileStatusRoute
   '/api/health/replication': typeof ApiHealthReplicationRoute
   '/api/jobs/$id': typeof ApiJobsIdRouteWithChildren
   '/api/jobs/stats': typeof ApiJobsStatsRoute
@@ -1625,6 +1641,8 @@ export interface FileRoutesById {
   '/api/donation-filings/$filingId': typeof ApiDonationFilingsFilingIdRoute
   '/api/email/unsubscribe': typeof ApiEmailUnsubscribeRoute
   '/api/email/webhook': typeof ApiEmailWebhookRoute
+  '/api/gift-a-smile/feed': typeof ApiGiftASmileFeedRoute
+  '/api/gift-a-smile/status': typeof ApiGiftASmileStatusRoute
   '/api/health/replication': typeof ApiHealthReplicationRoute
   '/api/jobs/$id': typeof ApiJobsIdRouteWithChildren
   '/api/jobs/stats': typeof ApiJobsStatsRoute
@@ -1814,6 +1832,8 @@ export interface FileRouteTypes {
     | '/api/donation-filings/$filingId'
     | '/api/email/unsubscribe'
     | '/api/email/webhook'
+    | '/api/gift-a-smile/feed'
+    | '/api/gift-a-smile/status'
     | '/api/health/replication'
     | '/api/jobs/$id'
     | '/api/jobs/stats'
@@ -1988,6 +2008,8 @@ export interface FileRouteTypes {
     | '/api/donation-filings/$filingId'
     | '/api/email/unsubscribe'
     | '/api/email/webhook'
+    | '/api/gift-a-smile/feed'
+    | '/api/gift-a-smile/status'
     | '/api/health/replication'
     | '/api/jobs/$id'
     | '/api/jobs/stats'
@@ -2174,6 +2196,8 @@ export interface FileRouteTypes {
     | '/api/donation-filings/$filingId'
     | '/api/email/unsubscribe'
     | '/api/email/webhook'
+    | '/api/gift-a-smile/feed'
+    | '/api/gift-a-smile/status'
     | '/api/health/replication'
     | '/api/jobs/$id'
     | '/api/jobs/stats'
@@ -2300,6 +2324,8 @@ export interface RootRouteChildren {
   ApiDonationFilingsFilingIdRoute: typeof ApiDonationFilingsFilingIdRoute
   ApiEmailUnsubscribeRoute: typeof ApiEmailUnsubscribeRoute
   ApiEmailWebhookRoute: typeof ApiEmailWebhookRoute
+  ApiGiftASmileFeedRoute: typeof ApiGiftASmileFeedRoute
+  ApiGiftASmileStatusRoute: typeof ApiGiftASmileStatusRoute
   ApiJobsIdRoute: typeof ApiJobsIdRouteWithChildren
   ApiJobsStatsRoute: typeof ApiJobsStatsRoute
   ApiLogIngestRoute: typeof ApiLogIngestRoute
@@ -3037,6 +3063,20 @@ declare module '@tanstack/react-router' {
       path: '/api/email/webhook'
       fullPath: '/api/email/webhook'
       preLoaderRoute: typeof ApiEmailWebhookRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/api/gift-a-smile/feed': {
+      id: '/api/gift-a-smile/feed'
+      path: '/api/gift-a-smile/feed'
+      fullPath: '/api/gift-a-smile/feed'
+      preLoaderRoute: typeof ApiGiftASmileFeedRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/api/gift-a-smile/status': {
+      id: '/api/gift-a-smile/status'
+      path: '/api/gift-a-smile/status'
+      fullPath: '/api/gift-a-smile/status'
+      preLoaderRoute: typeof ApiGiftASmileStatusRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/api/health/replication': {
@@ -4159,6 +4199,8 @@ const rootRouteChildren: RootRouteChildren = {
   ApiDonationFilingsFilingIdRoute: ApiDonationFilingsFilingIdRoute,
   ApiEmailUnsubscribeRoute: ApiEmailUnsubscribeRoute,
   ApiEmailWebhookRoute: ApiEmailWebhookRoute,
+  ApiGiftASmileFeedRoute: ApiGiftASmileFeedRoute,
+  ApiGiftASmileStatusRoute: ApiGiftASmileStatusRoute,
   ApiJobsIdRoute: ApiJobsIdRouteWithChildren,
   ApiJobsStatsRoute: ApiJobsStatsRoute,
   ApiLogIngestRoute: ApiLogIngestRoute,

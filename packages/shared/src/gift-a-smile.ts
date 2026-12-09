@@ -317,3 +317,154 @@ export function reviewWishImport(input: {
     rows,
   };
 }
+
+/** A Campaign as the public API reads it. */
+export interface PublicGiftCampaignSource {
+  closesAt: number;
+  handoverDates: string[];
+  opensAt: number;
+  slug: string;
+  status: GiftCampaignStatus;
+  title: string;
+}
+
+/** A Wish as the public API reads it: no child, no internal id. */
+export interface PublicGiftWishSource {
+  age: number;
+  item: string;
+  neighbourhood: string;
+  pricePaise: number;
+  publicId: string;
+  state: WishState;
+}
+
+export interface GiftFeedResults {
+  byCompanies: number;
+  byDonors: number;
+  byFundraisers: number;
+  covered: number;
+  granted: number;
+  neighbourhoods: string[];
+  photos: { alt: string; url: string }[];
+}
+
+export interface GiftFeedWish {
+  age: number;
+  id: string;
+  item: string;
+  neighbourhood: string;
+  /** Whole rupees. */
+  price: number;
+}
+
+export type GiftFeedResponse =
+  | { campaign: null }
+  | {
+      campaign: {
+        closesAt: string;
+        handoverDates: string[];
+        opensAt: string;
+        results: GiftFeedResults | null;
+        slug: string;
+        status: GiftCampaignStatus;
+        title: string;
+      };
+      wishes: GiftFeedWish[];
+    };
+
+export interface GiftStatusResponse {
+  counts: { available: number; funded: number; total: number };
+  /** Every Wish past Available and Held. */
+  funded: string[];
+  status: GiftCampaignStatus;
+  /** Wishes on Hold in someone's basket. */
+  unavailable: string[];
+}
+
+/** `GET /api/gift-a-smile/feed`. Each field is copied by name, so a new column never leaks. */
+export function buildGiftFeed(
+  campaign: PublicGiftCampaignSource | null,
+  wishes: readonly PublicGiftWishSource[],
+  now: number
+): GiftFeedResponse {
+  if (!campaign) {
+    return { campaign: null };
+  }
+  const status = publicCampaignStatus(campaign, now);
+  return {
+    campaign: {
+      closesAt: new Date(campaign.closesAt).toISOString(),
+      handoverDates: campaign.handoverDates,
+      opensAt: new Date(campaign.opensAt).toISOString(),
+      results: null,
+      slug: campaign.slug,
+      status,
+      title: campaign.title,
+    },
+    wishes:
+      status === "draft"
+        ? []
+        : wishes.map((wish) => ({
+            age: wish.age,
+            id: wish.publicId,
+            item: wish.item,
+            neighbourhood: wish.neighbourhood,
+            price: wish.pricePaise / 100,
+          })),
+  };
+}
+
+/** `GET /api/gift-a-smile/status`: which Wishes can be chosen right now. */
+export function buildGiftStatus(
+  campaign: Pick<
+    PublicGiftCampaignSource,
+    "closesAt" | "opensAt" | "status"
+  > | null,
+  wishes: readonly Pick<PublicGiftWishSource, "publicId" | "state">[],
+  now: number
+): GiftStatusResponse {
+  const status = campaign ? publicCampaignStatus(campaign, now) : "draft";
+  const unavailable: string[] = [];
+  const funded: string[] = [];
+  let total = 0;
+  if (status !== "draft") {
+    for (const wish of wishes) {
+      total += 1;
+      if (wish.state === "held") {
+        unavailable.push(wish.publicId);
+      } else if (wish.state !== "available") {
+        funded.push(wish.publicId);
+      }
+    }
+  }
+  return {
+    counts: {
+      available: total - unavailable.length - funded.length,
+      funded: funded.length,
+      total,
+    },
+    funded,
+    status,
+    unavailable,
+  };
+}
+
+const LOCALHOST_ORIGIN = /^http:\/\/(localhost|127\.0\.0\.1)(:\d+)?$/;
+
+/**
+ * The origin to name in `Access-Control-Allow-Origin`, or null to send none:
+ * the website, and localhost outside production.
+ */
+export function giftCorsOrigin(
+  origin: string | null,
+  websiteOrigin: string,
+  allowLocalhost: boolean
+): string | null {
+  if (!origin) {
+    return null;
+  }
+  if (origin === websiteOrigin) {
+    return origin;
+  }
+  return allowLocalhost && LOCALHOST_ORIGIN.test(origin) ? origin : null;
+}

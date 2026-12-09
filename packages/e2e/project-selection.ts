@@ -97,6 +97,7 @@ export const roleOnlySpecs = {
     "kalakriti/id-card-download.spec.ts",
     "reimbursements/requester-contact.spec.ts",
     "gift-a-smile/wishlist-admin.spec.ts",
+    "gift-a-smile/public-api.spec.ts",
   ],
   finance_admin: [
     "reimbursements/claim-for-others.spec.ts",
