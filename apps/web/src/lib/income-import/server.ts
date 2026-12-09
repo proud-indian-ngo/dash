@@ -58,6 +58,11 @@ import {
   type ChannelAccountSetup,
   channelAccountIssue,
 } from "@pi-dash/shared/contribution-channel";
+import {
+  GIFT_COLLECTION_CHANNEL,
+  GIFT_COLLECTION_NOTE,
+  giftMarkers,
+} from "@pi-dash/shared/gift-a-smile";
 import { defaultReportingMode, todayInKolkata } from "@pi-dash/shared/income";
 import {
   DIRECT_RECEIPT_CHANNELS,
@@ -1282,13 +1287,19 @@ async function executePlans(
     const sawNotice =
       ctx.batch.source === "razorpay_api" &&
       paidAtMs >= Date.parse(RAZORPAY_NOTICE.shownFrom);
+    // A Gift a Smile checkout showed its own notice and names its earmark.
+    const gift = giftMarkers(prepared.record.raw);
     await recordImportCollectionEvent(ctx.tx, {
-      channel: collection.channel,
+      channel: gift ? GIFT_COLLECTION_CHANNEL : collection.channel,
       createdBy: ctx.actorId,
-      evidenceNote: collection.note,
+      evidenceNote: gift ? GIFT_COLLECTION_NOTE : collection.note,
       id: uuidv7(),
       importBatchId: ctx.batch.id,
-      noticeVersion: sawNotice ? RAZORPAY_NOTICE.version : null,
+      noticeVersion: gift
+        ? gift.noticeVersion
+        : sawNotice
+          ? RAZORPAY_NOTICE.version
+          : null,
       occurredAt: ctx.now,
       partyId,
       processingBasis: "voluntary_provision_7a",
@@ -1313,7 +1324,7 @@ async function executePlans(
         notes: normalized.notes || null,
         orgAccountId: ctx.orgAccountId,
         partyId,
-        programmeId: ctx.programmeId,
+        programmeId: gift?.programmeId ?? ctx.programmeId,
         projectId: ctx.batch.projectId,
         receivedOn: normalized.receivedOn ?? "",
         reference: normalized.reference || null,

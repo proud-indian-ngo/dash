@@ -1,10 +1,13 @@
 import { db } from "@pi-dash/db";
 import {
+  giftBasket,
   giftCampaign,
   giftItem,
   giftWish,
   giftWishChild,
 } from "@pi-dash/db/schema/private/gift-a-smile";
+import { importRow } from "@pi-dash/db/schema/private/imports";
+import { eq, sql } from "drizzle-orm";
 
 /**
  * Database steps for the Gift a Smile specs, run as a script because the
@@ -13,7 +16,10 @@ import {
  */
 
 async function reset() {
-  // Children cascade with their Wishes, Items with their Campaign.
+  // Children cascade with their Wishes, Items with their Campaign, and a
+  // Basket's Wishes with the Basket.
+  await db.update(giftWish).set({ basketId: null });
+  await db.delete(giftBasket);
   await db.delete(giftWish);
   await db.delete(giftItem);
   await db.delete(giftCampaign);
@@ -80,10 +86,92 @@ async function seedPublic(status: "draft" | "open") {
   );
 }
 
+/** An open Campaign with four Available Wishes, for the checkout spec. */
+async function seedCheckout() {
+  await reset();
+  const now = new Date();
+  await db.insert(giftCampaign).values({
+    closesAt: new Date(now.getTime() + 20 * DAY),
+    createdAt: now,
+    handoverDates: ["2099-03-01"],
+    id: CAMPAIGN_ID,
+    opensAt: new Date(now.getTime() - DAY),
+    slug: "e2e-checkout",
+    status: "open",
+    title: "Gift a Smile checkout E2E",
+    updatedAt: now,
+  });
+  const ids = [1, 2, 3, 4].map(
+    (n) => `019f0000-0030-7000-8000-00000000020${n}`
+  );
+  await db.insert(giftWish).values(
+    ids.map((id, index) => ({
+      age: 8 + index,
+      campaignId: CAMPAIGN_ID,
+      createdAt: now,
+      id,
+      item: "School bag",
+      neighbourhood: "Bellandur, Bengaluru",
+      pricePaise: 85_000,
+      publicId: `e2ewish${index + 2}`,
+      updatedAt: now,
+    }))
+  );
+  await db.insert(giftWishChild).values(
+    ids.map((wishId, index) => ({
+      centre: "Secretcentre E2E",
+      className: "4",
+      firstName: `Checkoutchild${index}`,
+      fullName: `Checkoutchild${index} Synthetic`,
+      gender: "Boy",
+      wishId,
+    }))
+  );
+}
+
+/** Ends every open Hold now, as twenty minutes would. */
+async function lapseHolds() {
+  await db
+    .update(giftBasket)
+    .set({ holdExpiresAt: new Date(Date.now() - 60_000) })
+    .where(eq(giftBasket.status, "open"));
+}
+
+/** Moves the closing time into the past. */
+async function closeCampaign() {
+  await db
+    .update(giftCampaign)
+    .set({ closesAt: new Date(Date.now() - 60_000) });
+}
+
+/** What the donation path staged for a payment: only the keys a spec checks. */
+async function stagedPayment(paymentId: string) {
+  const [row] = await db
+    .select({
+      basket: sql<string | null>`${importRow.raw}->>'gift.basket'`,
+      email: sql<string | null>`${importRow.raw}->>'email'`,
+      name: sql<string | null>`${importRow.raw}->>'notes.name'`,
+      notice: sql<string | null>`${importRow.raw}->>'gift.notice_version'`,
+      pan: sql<string | null>`${importRow.raw}->>'notes.pan'`,
+    })
+    .from(importRow)
+    .where(eq(importRow.externalId, paymentId));
+  return row ?? null;
+}
+
 if (import.meta.main) {
-  const [action] = process.argv.slice(2);
+  const [action, argument = ""] = process.argv.slice(2);
+  let output: unknown = {};
   if (action === "reset") {
     await reset();
+  } else if (action === "checkout") {
+    await seedCheckout();
+  } else if (action === "lapse-holds") {
+    await lapseHolds();
+  } else if (action === "close") {
+    await closeCampaign();
+  } else if (action === "staged-payment") {
+    output = await stagedPayment(argument);
   } else if (action === "public-draft") {
     await seedPublic("draft");
   } else if (action === "public-open") {
@@ -91,6 +179,6 @@ if (import.meta.main) {
   } else {
     throw new Error(`Unknown action ${action}`);
   }
-  process.stdout.write("{}\n");
+  process.stdout.write(`${JSON.stringify(output)}\n`);
   process.exit(0);
 }

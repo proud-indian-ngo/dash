@@ -12,6 +12,7 @@ import { createRequestLogger } from "evlog";
 
 import { trustedClientIp } from "@/lib/client-ip";
 import { checkRateLimit, rateLimitResponse } from "@/lib/rate-limit";
+import { readRequestBody } from "@/lib/read-request-body";
 import { createTtlCache, type TtlCache } from "@/lib/ttl-cache";
 
 /**
@@ -124,5 +125,58 @@ export async function handleGiftRead(
       { error: "The wishlist is unavailable right now" },
       { headers: noStore, status: 500 }
     );
+  }
+}
+
+/** A JSON answer for the write side: never cached, CORS for the website only. */
+export function giftJson(
+  request: Request,
+  body: unknown,
+  status = 200
+): Response {
+  return Response.json(body, {
+    headers: { ...giftCorsHeaders(request), "Cache-Control": "no-store" },
+    status,
+  });
+}
+
+const MAX_WRITE_BODY_BYTES = 32 * 1024;
+
+/**
+ * The gate every public write passes: the rate limit, then a small JSON
+ * body. Answers with the refusal, or the parsed body.
+ */
+export async function giftWriteBody(
+  request: Request,
+  bucket: string,
+  perMinute: number
+): Promise<{ body: unknown } | { response: Response }> {
+  const rateLimit = checkRateLimit(
+    `gift-a-smile:${bucket}:${trustedClientIp(request) ?? "unknown"}`,
+    perMinute
+  );
+  if (!rateLimit.allowed) {
+    const limited = rateLimitResponse(rateLimit);
+    for (const [key, value] of Object.entries(giftCorsHeaders(request))) {
+      limited.headers.set(key, value);
+    }
+    return { response: limited };
+  }
+  const read = await readRequestBody(request, {
+    maxBytes: MAX_WRITE_BODY_BYTES,
+    timeoutMs: 3000,
+  });
+  if (!read.ok) {
+    return {
+      response: giftJson(request, { error: "unreadable_body" }, 400),
+    };
+  }
+  if (read.text.trim() === "") {
+    return { body: null };
+  }
+  try {
+    return { body: JSON.parse(read.text) as unknown };
+  } catch {
+    return { response: giftJson(request, { error: "invalid_json" }, 400) };
   }
 }

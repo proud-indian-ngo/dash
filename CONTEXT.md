@@ -196,6 +196,18 @@ _Avoid_: Product, gift type
 The public place label of a Wish, such as "Bellandur, Bengaluru". Never the child's centre or address.
 _Avoid_: Area, location, centre
 
+**Basket**:
+The Wishes one donor pays for in one payment, 1 to 10, with the donor's details and words for the children.
+_Avoid_: Cart, order, checkout
+
+**Hold**:
+A 20-minute reservation of a Wish by a Basket while its donor pays.
+_Avoid_: Lock, reservation
+
+**Message**:
+A donor's optional words for a child, with a sign-off, printed on the Card once a coordinator approves them.
+_Avoid_: Note, greeting
+
 **Coordinator**:
 A volunteer holding `gift_a_smile.manage`, who runs the Campaign without access to refunds or a donor's PAN and address.
 _Avoid_: Admin, manager

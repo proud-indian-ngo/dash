@@ -87,6 +87,7 @@ export async function getCurrentCampaign(): Promise<GiftCampaignView | null> {
   return {
     closesAt: campaign.closesAt.getTime(),
     handoverDates: campaign.handoverDates,
+    programmeId: campaign.programmeId,
     id: campaign.id,
     items: items.map((item) => ({
       id: item.id,
@@ -111,6 +112,7 @@ export async function saveCampaign(
     closesAt: new Date(input.closesAt),
     handoverDates: [...input.handoverDates].sort(),
     opensAt: new Date(input.opensAt),
+    programmeId: input.programmeId,
     slug: input.slug,
     title: input.title,
     updatedAt: now,

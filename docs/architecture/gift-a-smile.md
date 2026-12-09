@@ -25,6 +25,23 @@ The public sees a child's age, Neighbourhood, Item and price, and a Wish's publi
 - **One cached copy.** Feed and status share one copy of the Wishes, held for ten seconds in the server and for ten in browsers and CDNs. A coordinator's edit or a Hold shows on the website within that time.
 - **Rebuilds.** `sync-gift-a-smile-deploy` sends the website a `gift-a-smile-changed` dispatch when the feed changes ([jobs](jobs.md#schedules)). Hold and funded states are not in the feed, so payments never rebuild the site.
 
+## Checkout
+
+A donor's payment runs through `apps/web/src/lib/gift-a-smile/checkout.ts` and the Razorpay facts it depends on are in the build spec (section 6).
+
+- **A Hold is one conditional update.** `POST baskets` moves every chosen Wish from Available to Held in one statement, inside the transaction that inserts the Basket. If fewer rows move than were asked for, the transaction rolls back, nothing is held, and the answer names the Wishes lost.
+- **A lapsed Hold is takeable.** A Wish whose Basket's Hold has passed without a payment counts as Available to the next Basket, so no donor waits on the expiry job. `gift-a-smile-expire-holds` runs every minute for the status the website shows.
+- **The order carries our reference only.** `receipt` and the single note `gift_basket` hold the Basket's order reference. Wishes, the donor and PAN never go to Razorpay.
+- **A payment is applied once.** The webhook and `confirm` both call `settleGiftPayment`; the Basket's row lock and its payment id make the second a no-op. Razorpay does not promise an order between `payment.authorized`, `payment.captured` and `order.paid`, so all three are accepted.
+- **Every paid order is checked Wish by Wish** (`settleBasketWishes`), because an order cannot be cancelled: a Wish still held for this Basket, or free again after its Hold lapsed, becomes Funded; a Wish someone else took is refunded. `gift-a-smile-refund` sends one refund for the taken Wishes under an idempotency key, so a retry cannot refund twice.
+- **An authorised payment is captured first**, for its full amount: Razorpay refunds nothing before capture and refuses a partial capture.
+- **Release never touches a paid Basket.** It frees Holds only while no payment id is recorded, and answers 204 either way.
+- **The donation is the existing Razorpay path.** A Basket's payment is staged like any other; `giftBasketRaw` adds the donor's name, email and phone, and PAN and address when an 80G receipt was asked for, in the shape a Payment Page's notes have. The import then matches or creates the donor, records the contribution under the Campaign's earmark programme, and writes the collection event with the wishlist notice version the donor accepted. Refunds reach the contribution through `refund.processed`, as for any payment ([finance income](finance-income.md#refunds)).
+- **Tax details are kept a day.** PAN and address stay on an unpaid Basket for 24 hours after its Hold, because a donor can pay late and is owed the receipt, then are cleared.
+- **Turnstile** guards `POST baskets` with the action `gift-basket`. The website's hostname must be added to the Turnstile widget whose secret is `TURNSTILE_SECRET_KEY`.
+- **Orders need the key secret.** Without `RAZORPAY_KEY_SECRET`, or with a test key in production, `POST baskets` answers 503 and holds nothing.
+- **The confirmation is an email**, sent by `gift-a-smile-donor-message` once the payment is applied: the Wishes funded, or which were taken and refunded. Checkout requires an email address, so WhatsApp is not used. It tells the donor about their own payment, under the notice accepted at checkout ([collection records](finance-income.md#collection-records-dpdp)).
+
 ## Permissions
 
 `gift_a_smile.manage` is the coordinator: the Campaign, the import, Wishes with children's names. Refunds and a donor's PAN and address are not part of it; they stay with the finance permissions ([authorization](authorization.md)).
@@ -66,5 +83,7 @@ States: Available, Held, Funded, Covered, Bought, Handed over. Withdrawn is a fl
 Writes are audited with ids and counts. A child's name, a sheet's cells and its file name never enter the audit ledger ([audit ledger](audit-log.md#metadata)). The Wishes list and the import preview are reads and are not audited: the list is the coordinator's working view, gated by the permission.
 
 ## E2E
+
+The checkout spec pays through a fake Razorpay (`packages/e2e/fake-razorpay.ts`, served by the fake GoWA process). `RAZORPAY_E2E_API_URL` points the checkout at it and stands in for the key secret; it is ignored in production. The other Razorpay specs still run without a key secret.
 
 One Campaign at a time also holds in the test database. A Gift a Smile spec takes `lockGiftCampaign` for the whole file, clears the tables and builds the season it needs.

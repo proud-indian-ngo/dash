@@ -1,12 +1,15 @@
 import { describe, expect, it } from "vitest";
 
 import {
+  buildGiftDonorMessage,
   buildGiftFeed,
   buildGiftStatus,
   generateWishPublicId,
   giftCorsOrigin,
+  giftSignOff,
   publicCampaignStatus,
   reviewWishImport,
+  settleBasketWishes,
   WISH_IMPORT_HEADERS,
 } from "./gift-a-smile";
 
@@ -380,5 +383,123 @@ describe("giftCorsOrigin", () => {
     expect(
       giftCorsOrigin("http://localhost.evil.example", site, true)
     ).toBeNull();
+  });
+});
+
+describe("settleBasketWishes", () => {
+  const mine = "basket-a";
+  const wish = (
+    wishId: string,
+    state: "available" | "funded" | "held",
+    basketId: string | null,
+    withdrawn = false
+  ) => ({ basketId, pricePaise: 60_000, state, wishId, withdrawn });
+
+  it("funds wishes still held for the basket and ones free again", () => {
+    expect(
+      settleBasketWishes(mine, [
+        wish("w1", "held", mine),
+        wish("w2", "available", null),
+      ])
+    ).toEqual({
+      funded: ["w1", "w2"],
+      refundPaise: 0,
+      refunded: [],
+      status: "paid",
+    });
+  });
+
+  it("refunds a wish someone else holds or funded, as a partial refund", () => {
+    expect(
+      settleBasketWishes(mine, [
+        wish("w1", "held", mine),
+        wish("w2", "held", "basket-b"),
+        wish("w3", "funded", "basket-b"),
+      ])
+    ).toEqual({
+      funded: ["w1"],
+      refundPaise: 120_000,
+      refunded: ["w2", "w3"],
+      status: "partly_refunded",
+    });
+  });
+
+  it("refunds in full when every wish was taken or withdrawn", () => {
+    expect(
+      settleBasketWishes(mine, [
+        wish("w1", "funded", "basket-b"),
+        wish("w2", "available", null, true),
+      ])
+    ).toMatchObject({ funded: [], refundPaise: 120_000, status: "refunded" });
+  });
+});
+
+describe("giftSignOff", () => {
+  it("uses the first name, the donor's own words, or A friend", () => {
+    expect(giftSignOff("first_name", "  Kavya Example ", null)).toBe("Kavya");
+    expect(giftSignOff("custom", "Kavya Example", " The Example family ")).toBe(
+      "The Example family"
+    );
+    expect(giftSignOff("custom", "Kavya Example", " ")).toBe("A friend");
+    expect(giftSignOff("friend", "Kavya Example", null)).toBe("A friend");
+  });
+});
+
+describe("buildGiftDonorMessage", () => {
+  const child = {
+    age: 7,
+    item: "Badminton set",
+    neighbourhood: "Bellandur, Bengaluru",
+    pricePaise: 60_000,
+  };
+
+  it("confirms the wishes funded and mentions the receipt when asked for", () => {
+    const message = buildGiftDonorMessage({
+      funded: [child, { ...child, age: 9 }],
+      refunded: [],
+      wants80g: true,
+    });
+    expect(message.subject).toBe("Thank you for 2 gifts with Gift a Smile");
+    expect(message.lists).toEqual([
+      {
+        items: [
+          "Badminton set for a 7-year-old in Bellandur, Bengaluru (₹600.00)",
+          "Badminton set for a 9-year-old in Bellandur, Bengaluru (₹600.00)",
+        ],
+        title: "Wishes you funded",
+      },
+    ]);
+    expect(message.paragraphs.join(" ")).toContain("₹1,200.00");
+    expect(message.paragraphs.join(" ")).toContain("80G receipt");
+  });
+
+  it("says which wish was taken, the refund and how long it takes", () => {
+    const message = buildGiftDonorMessage({
+      funded: [child],
+      refunded: [{ ...child, age: 11 }],
+      wants80g: false,
+    });
+    expect(message.subject).toBe(
+      "One of your Gift a Smile wishes was already taken"
+    );
+    expect(message.lists.map((list) => list.title)).toEqual([
+      "Wishes you funded",
+      "Already taken, refunded",
+    ]);
+    const body = message.paragraphs.join(" ");
+    expect(body).toContain("₹600.00 is being refunded");
+    expect(body).toContain("5 to 7 working days");
+    expect(body).not.toContain("80G");
+  });
+
+  it("covers a full refund without thanking for a gift", () => {
+    const message = buildGiftDonorMessage({
+      funded: [],
+      refunded: [child],
+      wants80g: true,
+    });
+    expect(message.subject).toBe("Your Gift a Smile wish was already taken");
+    expect(message.paragraphs.join(" ")).toContain("refunded in full");
+    expect(message.paragraphs.join(" ")).not.toContain("80G receipt");
   });
 });

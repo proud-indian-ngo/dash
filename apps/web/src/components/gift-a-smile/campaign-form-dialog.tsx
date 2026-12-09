@@ -3,6 +3,8 @@ import { HugeiconsIcon } from "@hugeicons/react";
 import { Button } from "@pi-dash/design-system/components/ui/button";
 import { Label } from "@pi-dash/design-system/components/ui/label";
 import { useEventCallback } from "@pi-dash/design-system/hooks/use-event-callback";
+import { queries } from "@pi-dash/zero/queries";
+import { useQuery } from "@rocicorp/zero/react";
 import { useForm } from "@tanstack/react-form";
 import { useServerFn } from "@tanstack/react-start";
 import { format } from "date-fns";
@@ -16,6 +18,7 @@ import { DateField } from "@/components/form/date-field";
 import { FormActions } from "@/components/form/form-actions";
 import { FormLayout } from "@/components/form/form-layout";
 import { InputField } from "@/components/form/input-field";
+import { SelectField } from "@/components/form/select-field";
 import {
   Dialog,
   DialogContent,
@@ -31,6 +34,8 @@ import {
 import { localDateToIso } from "@/lib/local-date";
 
 const MAX_HANDOVER_DAYS = 10;
+/** The select's value for "not earmarked"; a select cannot hold an empty one. */
+const NO_PROGRAMME = "none";
 const DATE_TIME_INPUT = "yyyy-MM-dd'T'HH:mm";
 
 const dateTime = (label: string) =>
@@ -52,6 +57,7 @@ const formSchema = z
       })
     ),
     opensAt: dateTime("Opening time"),
+    programmeId: z.string(),
     slug: campaignInputSchema.shape.slug,
     title: campaignInputSchema.shape.title,
   })
@@ -70,6 +76,7 @@ interface FormValues {
   closesAt: string;
   handoverDays: HandoverDay[];
   opensAt: string;
+  programmeId: string;
   slug: string;
   title: string;
 }
@@ -82,7 +89,14 @@ interface ArrayFieldApi {
 
 function valuesFor(campaign: GiftCampaignView | null): FormValues {
   if (!campaign) {
-    return { closesAt: "", handoverDays: [], opensAt: "", slug: "", title: "" };
+    return {
+      closesAt: "",
+      handoverDays: [],
+      opensAt: "",
+      programmeId: NO_PROGRAMME,
+      slug: "",
+      title: "",
+    };
   }
   return {
     closesAt: format(new Date(campaign.closesAt), DATE_TIME_INPUT),
@@ -92,6 +106,7 @@ function valuesFor(campaign: GiftCampaignView | null): FormValues {
       key: uuidv7(),
     })),
     opensAt: format(new Date(campaign.opensAt), DATE_TIME_INPUT),
+    programmeId: campaign.programmeId ?? NO_PROGRAMME,
     slug: campaign.slug,
     title: campaign.title,
   };
@@ -137,6 +152,11 @@ function CampaignForm({
 }) {
   const save = useServerFn(saveGiftCampaign);
   const isEdit = campaign !== null;
+  const [programmes] = useQuery(queries.programme.active());
+  const programmeOptions = [
+    { label: "Not earmarked", value: NO_PROGRAMME },
+    ...programmes.map((p) => ({ label: p.name, value: p.id })),
+  ];
   // Fixed for the life of the form so a retried create cannot duplicate.
   const [campaignId] = useState(() => campaign?.id ?? uuidv7());
 
@@ -151,6 +171,8 @@ function CampaignForm({
         id: campaignId,
         mode: isEdit ? "update" : "create",
         opensAt: new Date(value.opensAt).getTime(),
+        programmeId:
+          value.programmeId === NO_PROGRAMME ? null : value.programmeId,
         slug: value.slug,
         title: value.title,
       });
@@ -197,6 +219,12 @@ function CampaignForm({
         isRequired
         label="Short name"
         name="slug"
+      />
+      <SelectField
+        description="Each Wish donation is recorded under this programme."
+        label="Earmark donations for"
+        name="programmeId"
+        options={programmeOptions}
       />
       <div className="grid gap-4 sm:grid-cols-2">
         <InputField

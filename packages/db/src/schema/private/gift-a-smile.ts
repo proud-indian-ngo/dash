@@ -1,13 +1,20 @@
 import {
+  giftBasketStatusValues,
+  giftBasketWishResultValues,
   giftCampaignStatusValues,
+  giftMessageStatusValues,
+  giftSignOffKindValues,
   wishStateValues,
 } from "@pi-dash/shared/gift-a-smile";
 import { sql } from "drizzle-orm";
 import {
+  type AnyPgColumn,
   bigint,
+  boolean,
   date,
   index,
   integer,
+  primaryKey,
   text,
   timestamp,
   uniqueIndex,
@@ -15,6 +22,7 @@ import {
 } from "drizzle-orm/pg-core";
 
 import { user } from "../auth";
+import { programme } from "../finance-dimensions";
 import { privateSchema } from "./party-private";
 
 /**
@@ -50,6 +58,10 @@ export const giftCampaign = privateSchema.table(
       .notNull(),
     id: uuid("id").primaryKey(),
     opensAt: timestamp("opens_at").notNull(),
+    /** The programme a Wish donation is earmarked for; none leaves it unearmarked. */
+    programmeId: uuid("programme_id").references(() => programme.id, {
+      onDelete: "restrict",
+    }),
     /** The season's name in public addresses and the feed, for example "2027". */
     slug: text("slug").notNull(),
     status: giftCampaignStatusEnum("status").default("draft").notNull(),
@@ -83,6 +95,10 @@ export const giftWish = privateSchema.table(
   "gift_wish",
   {
     age: integer("age").notNull(),
+    /** The Basket holding the Wish (Held) or that paid for it (Funded). */
+    basketId: uuid("basket_id").references((): AnyPgColumn => giftBasket.id, {
+      onDelete: "set null",
+    }),
     campaignId: uuid("campaign_id")
       .notNull()
       .references(() => giftCampaign.id, { onDelete: "restrict" }),
@@ -91,6 +107,8 @@ export const giftWish = privateSchema.table(
     /** The Item name, copied so the Wish reads alone; renaming the Item rewrites it. */
     item: text("item").notNull(),
     neighbourhood: text("neighbourhood").notNull(),
+    /** What the donor paid; a later price change never touches it. */
+    paidPricePaise: bigint("paid_price_paise", { mode: "number" }),
     pricePaise: bigint("price_paise", { mode: "number" }).notNull(),
     /** The only id that leaves the dashboard. */
     publicId: text("public_id").notNull(),
@@ -102,6 +120,7 @@ export const giftWish = privateSchema.table(
   (t) => [
     uniqueIndex("gift_wish_public_id_uidx").on(t.publicId),
     index("gift_wish_campaign_state_idx").on(t.campaignId, t.state),
+    index("gift_wish_basket_idx").on(t.basketId),
   ]
 );
 
@@ -116,3 +135,101 @@ export const giftWishChild = privateSchema.table("gift_wish_child", {
     .primaryKey()
     .references(() => giftWish.id, { onDelete: "cascade" }),
 });
+
+export const giftBasketStatusEnum = privateSchema.enum(
+  "gift_basket_status",
+  giftBasketStatusValues
+);
+export const giftBasketWishResultEnum = privateSchema.enum(
+  "gift_basket_wish_result",
+  giftBasketWishResultValues
+);
+export const giftMessageStatusEnum = privateSchema.enum(
+  "gift_message_status",
+  giftMessageStatusValues
+);
+export const giftSignOffKindEnum = privateSchema.enum(
+  "gift_sign_off_kind",
+  giftSignOffKindValues
+);
+
+/**
+ * The Wishes one donor pays for in one payment. The id is random (UUIDv4,
+ * not the usual v7): the website holds it as the only key to confirm or
+ * release, so it must not be guessable from another Basket's.
+ */
+export const giftBasket = privateSchema.table(
+  "gift_basket",
+  {
+    addressLine1: text("address_line1"),
+    addressLine2: text("address_line2"),
+    amountPaise: bigint("amount_paise", { mode: "number" }).notNull(),
+    campaignId: uuid("campaign_id")
+      .notNull()
+      .references(() => giftCampaign.id, { onDelete: "restrict" }),
+    city: text("city"),
+    createdAt: timestamp("created_at").notNull(),
+    donorEmail: text("donor_email").notNull(),
+    donorName: text("donor_name").notNull(),
+    donorPhone: text("donor_phone").notNull(),
+    /** The Fundraiser the donor came through, as sent; linked when Fundraisers exist. */
+    fundraiserShowAs: text("fundraiser_show_as"),
+    fundraiserSlug: text("fundraiser_slug"),
+    holdExpiresAt: timestamp("hold_expires_at").notNull(),
+    id: uuid("id").primaryKey(),
+    /** The donor's words for every child, unless a Wish has its own. */
+    message: text("message"),
+    /** The wishlist privacy notice the donor accepted, and when. */
+    noticeAcceptedAt: timestamp("notice_accepted_at").notNull(),
+    noticeVersion: text("notice_version").notNull(),
+    /** Our reference: the Razorpay order's receipt and its one note. */
+    orderRef: text("order_ref").notNull(),
+    paidAt: timestamp("paid_at"),
+    /** Only with `wants80g`; cleared when an unpaid Basket expires. */
+    pan: text("pan"),
+    paymentId: text("payment_id"),
+    pincode: text("pincode"),
+    razorpayOrderId: text("razorpay_order_id"),
+    /** The automatic refund for Wishes someone else took. */
+    refundId: text("refund_id"),
+    refundPaise: bigint("refund_paise", { mode: "number" })
+      .default(0)
+      .notNull(),
+    signOffKind: giftSignOffKindEnum("sign_off_kind").notNull(),
+    signOffText: text("sign_off_text"),
+    state: text("state"),
+    status: giftBasketStatusEnum("status").default("open").notNull(),
+    updatedAt: timestamp("updated_at").notNull(),
+    wants80g: boolean("wants_80g").default(false).notNull(),
+  },
+  (t) => [
+    uniqueIndex("gift_basket_order_ref_uidx").on(t.orderRef),
+    uniqueIndex("gift_basket_razorpay_order_uidx").on(t.razorpayOrderId),
+    index("gift_basket_open_hold_idx").on(t.status, t.holdExpiresAt),
+  ]
+);
+
+/** One Wish of a Basket: its price then, the donor's words and the outcome. */
+export const giftBasketWish = privateSchema.table(
+  "gift_basket_wish",
+  {
+    basketId: uuid("basket_id")
+      .notNull()
+      .references(() => giftBasket.id, { onDelete: "cascade" }),
+    /** The text the Card prints, once a coordinator has settled the Message. */
+    cardText: text("card_text"),
+    messageStatus: giftMessageStatusEnum("message_status")
+      .default("none")
+      .notNull(),
+    messageText: text("message_text"),
+    pricePaise: bigint("price_paise", { mode: "number" }).notNull(),
+    result: giftBasketWishResultEnum("result").default("pending").notNull(),
+    wishId: uuid("wish_id")
+      .notNull()
+      .references(() => giftWish.id, { onDelete: "restrict" }),
+  },
+  (t) => [
+    primaryKey({ columns: [t.basketId, t.wishId] }),
+    index("gift_basket_wish_wish_idx").on(t.wishId),
+  ]
+);

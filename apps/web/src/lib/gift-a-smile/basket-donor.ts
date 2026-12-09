@@ -1,0 +1,78 @@
+import { db } from "@pi-dash/db";
+import {
+  giftBasket,
+  giftCampaign,
+} from "@pi-dash/db/schema/private/gift-a-smile";
+import { GIFT_RAW_KEYS } from "@pi-dash/shared/gift-a-smile";
+import { eq } from "drizzle-orm";
+
+import {
+  DEFAULT_NOTES_KEYS,
+  type NotesField,
+  type NotesKeys,
+} from "@/lib/razorpay/notes-keys";
+
+/**
+ * Server-only. What a Basket adds to its payment's staged import row, so
+ * the existing donation path records the donor the checkout collected: the
+ * name and, when the donor asked for an 80G receipt, PAN and address, under
+ * the notes keys the import reads; the Basket's email and phone; and the
+ * Gift a Smile markers (`giftMarkers`). Empty for any other payment.
+ */
+export async function giftBasketRaw(
+  orderId: unknown,
+  keys: NotesKeys
+): Promise<Record<string, string>> {
+  if (typeof orderId !== "string" || orderId === "") {
+    return {};
+  }
+  const [basket] = await db
+    .select({
+      addressLine1: giftBasket.addressLine1,
+      addressLine2: giftBasket.addressLine2,
+      city: giftBasket.city,
+      email: giftBasket.donorEmail,
+      name: giftBasket.donorName,
+      noticeVersion: giftBasket.noticeVersion,
+      orderRef: giftBasket.orderRef,
+      pan: giftBasket.pan,
+      phone: giftBasket.donorPhone,
+      pincode: giftBasket.pincode,
+      programmeId: giftCampaign.programmeId,
+      state: giftBasket.state,
+      wants80g: giftBasket.wants80g,
+    })
+    .from(giftBasket)
+    .innerJoin(giftCampaign, eq(giftCampaign.id, giftBasket.campaignId))
+    .where(eq(giftBasket.razorpayOrderId, orderId));
+  if (!basket) {
+    return {};
+  }
+  const raw: Record<string, string> = {
+    contact: basket.phone,
+    email: basket.email,
+    [GIFT_RAW_KEYS.basket]: basket.orderRef,
+    [GIFT_RAW_KEYS.noticeVersion]: basket.noticeVersion,
+  };
+  if (basket.programmeId) {
+    raw[GIFT_RAW_KEYS.programmeId] = basket.programmeId;
+  }
+  const note = (field: NotesField, value: string | null) => {
+    if (value) {
+      const key = keys[field][0] ?? DEFAULT_NOTES_KEYS[field][0];
+      raw[`notes.${key}`] = value;
+    }
+  };
+  note("name", basket.name);
+  if (basket.wants80g) {
+    note("pan", basket.pan);
+    note(
+      "address",
+      [basket.addressLine1, basket.addressLine2].filter(Boolean).join(", ")
+    );
+    note("city", basket.city);
+    note("state", basket.state);
+    note("pincode", basket.pincode);
+  }
+  return raw;
+}

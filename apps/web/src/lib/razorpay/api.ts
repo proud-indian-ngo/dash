@@ -1,3 +1,5 @@
+import z from "zod";
+
 import { type RazorpayPayment, razorpayPaymentSchema } from "./payment";
 import { type RazorpayRefund, razorpayRefundSchema } from "./refund-schema";
 import {
@@ -43,6 +45,8 @@ export interface RazorpayKey {
 }
 
 export interface ClientOptions {
+  /** Another host for the API: the E2E fake. Defaults to Razorpay. */
+  baseUrl?: string;
   fetchImpl?: typeof fetch;
   /** Least time between two calls, in milliseconds. */
   gapMs?: number;
@@ -76,7 +80,41 @@ export interface ReconDay {
   year: number;
 }
 
+/** The fields of an order the checkout reads. */
+export const razorpayOrderSchema = z.object({
+  amount: z.number().int(),
+  currency: z.string(),
+  id: z.string().regex(/^order_\w{1,40}$/),
+  status: z.string(),
+});
+export type RazorpayOrder = z.infer<typeof razorpayOrderSchema>;
+
 export interface RazorpayClient {
+  /** Captures an authorised payment; the amount must be the whole authorised amount. */
+  capturePayment(
+    paymentId: string,
+    amountPaise: number
+  ): Promise<RazorpayPayment>;
+  /**
+   * One order with a single note. `receipt` is ours, at most 40 characters,
+   * and Razorpay refuses a second order with the same one.
+   */
+  createOrder(input: {
+    amountPaise: number;
+    notes: Record<string, string>;
+    receipt: string;
+  }): Promise<RazorpayOrder>;
+  /**
+   * A normal-speed refund of part or all of a captured payment. The
+   * idempotency key makes a retry return the first refund's conflict rather
+   * than a second refund.
+   */
+  refundPayment(input: {
+    amountPaise: number;
+    idempotencyKey: string;
+    paymentId: string;
+    receipt: string;
+  }): Promise<RazorpayRefund>;
   fetchPayment(paymentId: string): Promise<RazorpayPayment | null>;
   fetchRefund(refundId: string): Promise<RazorpayRefund | null>;
   fetchSettlement(settlementId: string): Promise<RazorpaySettlement | null>;
@@ -144,6 +182,7 @@ function parseCollection<T>(
 export function createRazorpayClient(
   key: RazorpayKey,
   {
+    baseUrl = API_BASE,
     fetchImpl = fetch,
     gapMs = 0,
     now = Date.now,
@@ -161,7 +200,7 @@ export function createRazorpayClient(
     const search = new URLSearchParams(
       Object.entries(query).map(([k, v]) => [k, String(v)])
     ).toString();
-    const url = `${API_BASE}${path}${search ? `?${search}` : ""}`;
+    const url = `${baseUrl}${path}${search ? `?${search}` : ""}`;
     for (let attempt = 0; ; attempt += 1) {
       if (lastCallAt !== null && gapMs > 0) {
         const wait = lastCallAt + gapMs - now();
@@ -188,6 +227,37 @@ export function createRazorpayClient(
       }
       return await response.json();
     }
+  }
+
+  /** One write, never retried here: the caller decides what a failure means. */
+  async function post<T>(
+    path: string,
+    body: Record<string, unknown>,
+    schema: Parser<T>,
+    what: string,
+    headers: Record<string, string> = {}
+  ): Promise<T> {
+    const response = await fetchImpl(`${baseUrl}${path}`, {
+      body: JSON.stringify(body),
+      headers: {
+        accept: "application/json",
+        authorization,
+        "content-type": "application/json",
+        ...headers,
+      },
+      method: "POST",
+      signal: AbortSignal.timeout(TIMEOUT_MS),
+    });
+    if (!response.ok) {
+      throw new RazorpayApiError(response.status);
+    }
+    const parsed = schema.safeParse(await response.json());
+    if (!(parsed.success && parsed.data !== undefined)) {
+      throw new Error(
+        `Razorpay API returned a ${what} the dashboard cannot read`
+      );
+    }
+    return parsed.data;
   }
 
   async function list<T>(
@@ -248,6 +318,28 @@ export function createRazorpayClient(
   }
 
   return {
+    capturePayment: (paymentId, amountPaise) =>
+      post(
+        `/payments/${encodeURIComponent(paymentId)}/capture`,
+        { amount: amountPaise, currency: "INR" },
+        razorpayPaymentSchema,
+        "payment"
+      ),
+    createOrder: ({ amountPaise, notes, receipt }) =>
+      post(
+        "/orders",
+        { amount: amountPaise, currency: "INR", notes, receipt },
+        razorpayOrderSchema,
+        "order"
+      ),
+    refundPayment: ({ amountPaise, idempotencyKey, paymentId, receipt }) =>
+      post(
+        `/payments/${encodeURIComponent(paymentId)}/refund`,
+        { amount: amountPaise, receipt, speed: "normal" },
+        razorpayRefundSchema,
+        "refund",
+        { "X-Refund-Idempotency": idempotencyKey }
+      ),
     fetchPayment: (paymentId) =>
       one(
         `/payments/${encodeURIComponent(paymentId)}`,
