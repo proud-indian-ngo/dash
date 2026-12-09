@@ -27,6 +27,7 @@ import { Route as AppDataRequestsRouteImport } from './routes/_app/data-requests
 import { Route as AppDonorsRouteRouteImport } from './routes/_app/donors/route'
 import { Route as AppEventsRouteRouteImport } from './routes/_app/events/route'
 import { Route as AppExportRouteImport } from './routes/_app/export'
+import { Route as AppGiftASmileRouteRouteImport } from './routes/_app/gift-a-smile/route'
 import { Route as AppGovernanceRouteRouteImport } from './routes/_app/governance/route'
 import { Route as AppIncomeRouteRouteImport } from './routes/_app/income/route'
 import { Route as AppJobsRouteImport } from './routes/_app/jobs'
@@ -58,6 +59,9 @@ import { Route as AppDonorsIndexRouteImport } from './routes/_app/donors/index'
 import { Route as AppEventsIndexRouteImport } from './routes/_app/events/index'
 import { Route as AppEventsIdRouteImport } from './routes/_app/events/$id'
 import { Route as AppFinanceBudgetsRouteImport } from './routes/_app/finance/budgets'
+import { Route as AppGiftASmileIndexRouteImport } from './routes/_app/gift-a-smile/index'
+import { Route as AppGiftASmileImportRouteImport } from './routes/_app/gift-a-smile/import'
+import { Route as AppGiftASmileWishesRouteImport } from './routes/_app/gift-a-smile/wishes'
 import { Route as AppGovernanceIndexRouteImport } from './routes/_app/governance/index'
 import { Route as AppGovernanceComplianceRouteImport } from './routes/_app/governance/compliance'
 import { Route as AppGovernanceDeclarationsRouteImport } from './routes/_app/governance/declarations'
@@ -282,6 +286,11 @@ const AppExportRoute = AppExportRouteImport.update({
   path: '/export',
   getParentRoute: () => AppRoute,
 } as any)
+const AppGiftASmileRouteRoute = AppGiftASmileRouteRouteImport.update({
+  id: '/gift-a-smile',
+  path: '/gift-a-smile',
+  getParentRoute: () => AppRoute,
+} as any)
 const AppGovernanceRouteRoute = AppGovernanceRouteRouteImport.update({
   id: '/governance',
   path: '/governance',
@@ -436,6 +445,21 @@ const AppFinanceBudgetsRoute = AppFinanceBudgetsRouteImport.update({
   id: '/finance/budgets',
   path: '/finance/budgets',
   getParentRoute: () => AppRoute,
+} as any)
+const AppGiftASmileIndexRoute = AppGiftASmileIndexRouteImport.update({
+  id: '/',
+  path: '/',
+  getParentRoute: () => AppGiftASmileRouteRoute,
+} as any)
+const AppGiftASmileImportRoute = AppGiftASmileImportRouteImport.update({
+  id: '/import',
+  path: '/import',
+  getParentRoute: () => AppGiftASmileRouteRoute,
+} as any)
+const AppGiftASmileWishesRoute = AppGiftASmileWishesRouteImport.update({
+  id: '/wishes',
+  path: '/wishes',
+  getParentRoute: () => AppGiftASmileRouteRoute,
 } as any)
 const AppGovernanceIndexRoute = AppGovernanceIndexRouteImport.update({
   id: '/',
@@ -1162,6 +1186,7 @@ export interface FileRoutesByFullPath {
   '/unsubscribe': typeof UnsubscribeRoute
   '/donors': typeof AppDonorsRouteRouteWithChildren
   '/events': typeof AppEventsRouteRouteWithChildren
+  '/gift-a-smile': typeof AppGiftASmileRouteRouteWithChildren
   '/governance': typeof AppGovernanceRouteRouteWithChildren
   '/income': typeof AppIncomeRouteRouteWithChildren
   '/kalakriti': typeof AppKalakritiRouteRouteWithChildren
@@ -1200,6 +1225,8 @@ export interface FileRoutesByFullPath {
   '/settings/roles': typeof AppSettingsRolesRouteRouteWithChildren
   '/events/$id': typeof AppEventsIdRoute
   '/finance/budgets': typeof AppFinanceBudgetsRoute
+  '/gift-a-smile/import': typeof AppGiftASmileImportRoute
+  '/gift-a-smile/wishes': typeof AppGiftASmileWishesRoute
   '/governance/compliance': typeof AppGovernanceComplianceRoute
   '/governance/declarations': typeof AppGovernanceDeclarationsRoute
   '/governance/deed': typeof AppGovernanceDeedRoute
@@ -1256,6 +1283,7 @@ export interface FileRoutesByFullPath {
   '/verify/r/$receiptId': typeof VerifyRReceiptIdRoute
   '/donors/': typeof AppDonorsIndexRoute
   '/events/': typeof AppEventsIndexRoute
+  '/gift-a-smile/': typeof AppGiftASmileIndexRoute
   '/governance/': typeof AppGovernanceIndexRoute
   '/income/': typeof AppIncomeIndexRoute
   '/kalakriti/': typeof AppKalakritiIndexRoute
@@ -1371,6 +1399,8 @@ export interface FileRoutesByTo {
   '/oauth/consent': typeof OauthConsentRoute
   '/events/$id': typeof AppEventsIdRoute
   '/finance/budgets': typeof AppFinanceBudgetsRoute
+  '/gift-a-smile/import': typeof AppGiftASmileImportRoute
+  '/gift-a-smile/wishes': typeof AppGiftASmileWishesRoute
   '/governance/compliance': typeof AppGovernanceComplianceRoute
   '/governance/declarations': typeof AppGovernanceDeclarationsRoute
   '/governance/deed': typeof AppGovernanceDeedRoute
@@ -1427,6 +1457,7 @@ export interface FileRoutesByTo {
   '/verify/r/$receiptId': typeof VerifyRReceiptIdRoute
   '/donors': typeof AppDonorsIndexRoute
   '/events': typeof AppEventsIndexRoute
+  '/gift-a-smile': typeof AppGiftASmileIndexRoute
   '/governance': typeof AppGovernanceIndexRoute
   '/income': typeof AppIncomeIndexRoute
   '/kalakriti': typeof AppKalakritiIndexRoute
@@ -1515,6 +1546,7 @@ export interface FileRoutesById {
   '/unsubscribe': typeof UnsubscribeRoute
   '/_app/donors': typeof AppDonorsRouteRouteWithChildren
   '/_app/events': typeof AppEventsRouteRouteWithChildren
+  '/_app/gift-a-smile': typeof AppGiftASmileRouteRouteWithChildren
   '/_app/governance': typeof AppGovernanceRouteRouteWithChildren
   '/_app/income': typeof AppIncomeRouteRouteWithChildren
   '/_app/kalakriti': typeof AppKalakritiRouteRouteWithChildren
@@ -1554,6 +1586,8 @@ export interface FileRoutesById {
   '/_app/settings/roles': typeof AppSettingsRolesRouteRouteWithChildren
   '/_app/events/$id': typeof AppEventsIdRoute
   '/_app/finance/budgets': typeof AppFinanceBudgetsRoute
+  '/_app/gift-a-smile/import': typeof AppGiftASmileImportRoute
+  '/_app/gift-a-smile/wishes': typeof AppGiftASmileWishesRoute
   '/_app/governance/compliance': typeof AppGovernanceComplianceRoute
   '/_app/governance/declarations': typeof AppGovernanceDeclarationsRoute
   '/_app/governance/deed': typeof AppGovernanceDeedRoute
@@ -1610,6 +1644,7 @@ export interface FileRoutesById {
   '/verify/r/$receiptId': typeof VerifyRReceiptIdRoute
   '/_app/donors/': typeof AppDonorsIndexRoute
   '/_app/events/': typeof AppEventsIndexRoute
+  '/_app/gift-a-smile/': typeof AppGiftASmileIndexRoute
   '/_app/governance/': typeof AppGovernanceIndexRoute
   '/_app/income/': typeof AppIncomeIndexRoute
   '/_app/kalakriti/': typeof AppKalakritiIndexRoute
@@ -1701,6 +1736,7 @@ export interface FileRouteTypes {
     | '/unsubscribe'
     | '/donors'
     | '/events'
+    | '/gift-a-smile'
     | '/governance'
     | '/income'
     | '/kalakriti'
@@ -1739,6 +1775,8 @@ export interface FileRouteTypes {
     | '/settings/roles'
     | '/events/$id'
     | '/finance/budgets'
+    | '/gift-a-smile/import'
+    | '/gift-a-smile/wishes'
     | '/governance/compliance'
     | '/governance/declarations'
     | '/governance/deed'
@@ -1795,6 +1833,7 @@ export interface FileRouteTypes {
     | '/verify/r/$receiptId'
     | '/donors/'
     | '/events/'
+    | '/gift-a-smile/'
     | '/governance/'
     | '/income/'
     | '/kalakriti/'
@@ -1910,6 +1949,8 @@ export interface FileRouteTypes {
     | '/oauth/consent'
     | '/events/$id'
     | '/finance/budgets'
+    | '/gift-a-smile/import'
+    | '/gift-a-smile/wishes'
     | '/governance/compliance'
     | '/governance/declarations'
     | '/governance/deed'
@@ -1966,6 +2007,7 @@ export interface FileRouteTypes {
     | '/verify/r/$receiptId'
     | '/donors'
     | '/events'
+    | '/gift-a-smile'
     | '/governance'
     | '/income'
     | '/kalakriti'
@@ -2053,6 +2095,7 @@ export interface FileRouteTypes {
     | '/unsubscribe'
     | '/_app/donors'
     | '/_app/events'
+    | '/_app/gift-a-smile'
     | '/_app/governance'
     | '/_app/income'
     | '/_app/kalakriti'
@@ -2092,6 +2135,8 @@ export interface FileRouteTypes {
     | '/_app/settings/roles'
     | '/_app/events/$id'
     | '/_app/finance/budgets'
+    | '/_app/gift-a-smile/import'
+    | '/_app/gift-a-smile/wishes'
     | '/_app/governance/compliance'
     | '/_app/governance/declarations'
     | '/_app/governance/deed'
@@ -2148,6 +2193,7 @@ export interface FileRouteTypes {
     | '/verify/r/$receiptId'
     | '/_app/donors/'
     | '/_app/events/'
+    | '/_app/gift-a-smile/'
     | '/_app/governance/'
     | '/_app/income/'
     | '/_app/kalakriti/'
@@ -2419,6 +2465,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof AppExportRouteImport
       parentRoute: typeof AppRoute
     }
+    '/_app/gift-a-smile': {
+      id: '/_app/gift-a-smile'
+      path: '/gift-a-smile'
+      fullPath: '/gift-a-smile'
+      preLoaderRoute: typeof AppGiftASmileRouteRouteImport
+      parentRoute: typeof AppRoute
+    }
     '/_app/governance': {
       id: '/_app/governance'
       path: '/governance'
@@ -2635,6 +2688,27 @@ declare module '@tanstack/react-router' {
       fullPath: '/finance/budgets'
       preLoaderRoute: typeof AppFinanceBudgetsRouteImport
       parentRoute: typeof AppRoute
+    }
+    '/_app/gift-a-smile/': {
+      id: '/_app/gift-a-smile/'
+      path: '/'
+      fullPath: '/gift-a-smile/'
+      preLoaderRoute: typeof AppGiftASmileIndexRouteImport
+      parentRoute: typeof AppGiftASmileRouteRoute
+    }
+    '/_app/gift-a-smile/import': {
+      id: '/_app/gift-a-smile/import'
+      path: '/import'
+      fullPath: '/gift-a-smile/import'
+      preLoaderRoute: typeof AppGiftASmileImportRouteImport
+      parentRoute: typeof AppGiftASmileRouteRoute
+    }
+    '/_app/gift-a-smile/wishes': {
+      id: '/_app/gift-a-smile/wishes'
+      path: '/wishes'
+      fullPath: '/gift-a-smile/wishes'
+      preLoaderRoute: typeof AppGiftASmileWishesRouteImport
+      parentRoute: typeof AppGiftASmileRouteRoute
     }
     '/_app/governance/': {
       id: '/_app/governance/'
@@ -3603,6 +3677,21 @@ const AppEventsRouteRouteWithChildren = AppEventsRouteRoute._addFileChildren(
   AppEventsRouteRouteChildren,
 )
 
+interface AppGiftASmileRouteRouteChildren {
+  AppGiftASmileImportRoute: typeof AppGiftASmileImportRoute
+  AppGiftASmileWishesRoute: typeof AppGiftASmileWishesRoute
+  AppGiftASmileIndexRoute: typeof AppGiftASmileIndexRoute
+}
+
+const AppGiftASmileRouteRouteChildren: AppGiftASmileRouteRouteChildren = {
+  AppGiftASmileImportRoute: AppGiftASmileImportRoute,
+  AppGiftASmileWishesRoute: AppGiftASmileWishesRoute,
+  AppGiftASmileIndexRoute: AppGiftASmileIndexRoute,
+}
+
+const AppGiftASmileRouteRouteWithChildren =
+  AppGiftASmileRouteRoute._addFileChildren(AppGiftASmileRouteRouteChildren)
+
 interface AppGovernanceRouteRouteChildren {
   AppGovernanceComplianceRoute: typeof AppGovernanceComplianceRoute
   AppGovernanceDeclarationsRoute: typeof AppGovernanceDeclarationsRoute
@@ -3922,6 +4011,7 @@ const AppVendorsRouteRouteWithChildren = AppVendorsRouteRoute._addFileChildren(
 interface AppRouteChildren {
   AppDonorsRouteRoute: typeof AppDonorsRouteRouteWithChildren
   AppEventsRouteRoute: typeof AppEventsRouteRouteWithChildren
+  AppGiftASmileRouteRoute: typeof AppGiftASmileRouteRouteWithChildren
   AppGovernanceRouteRoute: typeof AppGovernanceRouteRouteWithChildren
   AppIncomeRouteRoute: typeof AppIncomeRouteRouteWithChildren
   AppKalakritiRouteRoute: typeof AppKalakritiRouteRouteWithChildren
@@ -3954,6 +4044,7 @@ interface AppRouteChildren {
 const AppRouteChildren: AppRouteChildren = {
   AppDonorsRouteRoute: AppDonorsRouteRouteWithChildren,
   AppEventsRouteRoute: AppEventsRouteRouteWithChildren,
+  AppGiftASmileRouteRoute: AppGiftASmileRouteRouteWithChildren,
   AppGovernanceRouteRoute: AppGovernanceRouteRouteWithChildren,
   AppIncomeRouteRoute: AppIncomeRouteRouteWithChildren,
   AppKalakritiRouteRoute: AppKalakritiRouteRouteWithChildren,

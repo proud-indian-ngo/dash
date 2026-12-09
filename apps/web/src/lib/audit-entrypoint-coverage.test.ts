@@ -120,6 +120,13 @@ const AUDITED_SERVER_FUNCTIONS = [
   "uploadDonationCertificates",
   "uploadPhotoToImmich",
   "voidContributionReceipt",
+  "saveGiftCampaign",
+  "setGiftWishlistOpen",
+  "saveGiftItem",
+  "deleteGiftItem",
+  "saveGiftWish",
+  "withdrawGiftWish",
+  "confirmGiftWishImport",
 ];
 
 const EXEMPT_SERVER_FUNCTIONS = [
@@ -171,6 +178,10 @@ const EXEMPT_SERVER_FUNCTIONS = [
   "listNotificationDeliveries",
   "searchDebitMatches",
   "updateKalakritiGuardian",
+  // Gift a Smile reads; the import preview checks a sheet and saves nothing.
+  "getGiftCampaign",
+  "listGiftWishes",
+  "previewGiftWishImport",
 ];
 
 const CLASSIFIED_API_POST_FILES = [

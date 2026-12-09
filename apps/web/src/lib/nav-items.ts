@@ -23,6 +23,7 @@ import {
   Calendar04Icon,
   Certificate01Icon,
   Files01Icon,
+  GiftIcon,
   LegalDocument01Icon,
   MeetingRoomIcon,
   Shield01Icon,
@@ -142,6 +143,12 @@ const donorsNavItem: NavItem = {
   icon: FavouriteIcon,
   title: "Donors",
   url: "/donors",
+};
+
+const giftASmileNavItem: NavItem = {
+  icon: GiftIcon,
+  title: "Gift a Smile",
+  url: "/gift-a-smile",
 };
 
 const incomeNavItem: NavItem = {
@@ -556,6 +563,9 @@ export function buildNavItems(permissions: string[] = []): NavItem[] {
   if (has(permissions, "kalakriti.view")) {
     items.push(kalakritiNavItem);
   }
+  if (has(permissions, "gift_a_smile.manage")) {
+    items.push(giftASmileNavItem);
+  }
   if (hasAny(permissions, "requests.view_own", "requests.view_all")) {
     items.push(reimbursementsNavItem);
     items.push(vendorPaymentsNavItem);
@@ -663,6 +673,9 @@ export function buildNavGroups(permissions: string[] = []): NavGroup[] {
   }
   if (has(permissions, "kalakriti.view")) {
     orgItems.push(kalakritiNavItem);
+  }
+  if (has(permissions, "gift_a_smile.manage")) {
+    orgItems.push(giftASmileNavItem);
   }
   if (orgItems.length > 0) {
     groups.push({ items: orgItems, label: "Organization" });
