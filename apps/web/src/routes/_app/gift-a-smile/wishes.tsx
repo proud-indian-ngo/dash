@@ -3,6 +3,8 @@ import { HugeiconsIcon } from "@hugeicons/react";
 import { Button } from "@pi-dash/design-system/components/ui/button";
 import { useEventCallback } from "@pi-dash/design-system/hooks/use-event-callback";
 import { env } from "@pi-dash/env/web";
+import { GIFT_REFUND_PERMISSION } from "@pi-dash/shared/gift-a-smile";
+import { formatPaise } from "@pi-dash/shared/money";
 import { createFileRoute } from "@tanstack/react-router";
 import { useServerFn } from "@tanstack/react-start";
 import { log } from "evlog";
@@ -18,7 +20,12 @@ import { WishFormDialog } from "@/components/gift-a-smile/wish-form-dialog";
 import { WishesTable } from "@/components/gift-a-smile/wishes-table";
 import { ConfirmDialog } from "@/components/shared/confirm-dialog";
 import { PageHeader } from "@/components/shared/page-header";
-import { listGiftWishes, withdrawGiftWish } from "@/functions/gift-a-smile";
+import { useApp } from "@/context/app-context";
+import {
+  listGiftWishes,
+  refundGiftWish,
+  withdrawGiftWish,
+} from "@/functions/gift-a-smile";
 import { useConfirmAction } from "@/hooks/use-confirm-action";
 import type { GiftWishRow } from "@/lib/gift-a-smile/schema";
 
@@ -97,6 +104,25 @@ function GiftWishesRoute() {
       reload();
     },
   });
+  const { hasPermission } = useApp();
+  const refund = useServerFn(refundGiftWish);
+  const refundAction = useConfirmAction<GiftWishRow>({
+    onConfirm: (wish) =>
+      asActionResult("giftWish.refund", () =>
+        refund({ data: { wishId: wish.id } })
+      ),
+    onError: (message) =>
+      toast.error("Couldn't refund the Wish", { description: message }),
+    onSuccess: () => {
+      toast.success("Refund sent");
+      reload();
+    },
+  });
+  const handleRefundOpenChange = useEventCallback((open: boolean) => {
+    if (!open) {
+      refundAction.cancel();
+    }
+  });
   const startAdd = useEventCallback(() => {
     setEditing(null);
     setFormOpen(true);
@@ -150,6 +176,11 @@ function GiftWishesRoute() {
             data={rows}
             isLoading={state.kind === "loading" || isLoading}
             onCorrect={startCorrect}
+            onRefund={
+              hasPermission(GIFT_REFUND_PERMISSION)
+                ? refundAction.trigger
+                : undefined
+            }
             onWithdraw={withdrawAction.trigger}
           />
         )}
@@ -172,6 +203,16 @@ function GiftWishesRoute() {
         onOpenChange={handleWithdrawOpenChange}
         open={withdrawAction.isOpen}
         title="Withdraw Wish"
+      />
+      <ConfirmDialog
+        confirmLabel="Refund"
+        description={`${formatPaise(refundAction.payload?.pricePaise ?? 0)} goes back to the donor of ${refundAction.payload?.fullName ?? "this child"}'s Wish through Razorpay, and the donor is emailed. The Wish becomes Available again while the wishlist is open and the gift is not bought; otherwise it is Covered.`}
+        loading={refundAction.isLoading}
+        loadingLabel="Refunding..."
+        onConfirm={refundAction.confirm}
+        onOpenChange={handleRefundOpenChange}
+        open={refundAction.isOpen}
+        title="Refund this Wish?"
       />
     </div>
   );

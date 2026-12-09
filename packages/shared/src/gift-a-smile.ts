@@ -802,3 +802,27 @@ export function buildGiftResults(
     photos: [...photos],
   };
 }
+
+/** Why a payment waits on the Needs attention list. */
+export const giftAttentionKindValues = [
+  "unmatched_payment",
+  "amount_mismatch",
+  "refund_failed",
+] as const;
+export type GiftAttentionKind = (typeof giftAttentionKindValues)[number];
+
+export const GIFT_ATTENTION_KIND_LABELS: Record<GiftAttentionKind, string> = {
+  amount_mismatch: "Amount differs from the Basket",
+  refund_failed: "Automatic refund failed",
+  unmatched_payment: "No Basket for this payment",
+};
+
+/** How a person settled a Needs attention item. */
+export const giftAttentionResolutionValues = [
+  "assigned",
+  "kept",
+  "refunded",
+] as const;
+
+/** Refunds stay with finance; a coordinator's permission never reaches them. */
+export const GIFT_REFUND_PERMISSION = "finance.manage";

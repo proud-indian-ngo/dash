@@ -4,6 +4,7 @@ import { db } from "@pi-dash/db";
 import { contribution } from "@pi-dash/db/schema/income";
 import { party } from "@pi-dash/db/schema/party";
 import {
+  giftAttention,
   giftBasket,
   giftCampaign,
   giftItem,
@@ -23,6 +24,7 @@ import { and, eq, sql } from "drizzle-orm";
 async function reset() {
   // Children cascade with their Wishes, Items with their Campaign, and a
   // Basket's Wishes with the Basket.
+  await db.delete(giftAttention);
   await db.update(giftWish).set({ basketId: null });
   await db.delete(giftBasket);
   await db.delete(giftWish);

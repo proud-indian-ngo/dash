@@ -14,10 +14,16 @@ import {
   buildGiftDonorMessage,
   giftNoticeCoversHandoverNote,
 } from "@pi-dash/shared/gift-a-smile";
+import { formatPaise } from "@pi-dash/shared/money";
 import { and, eq } from "drizzle-orm";
 import { createRequestLogger } from "evlog";
 
-import { expireGiftHolds, refundTakenWishes } from "./checkout";
+import { reconcileGiftPayments, resolveRefundFailed } from "./attention";
+import {
+  expireGiftHolds,
+  recordGiftAttention,
+  refundTakenWishes,
+} from "./checkout";
 import { handoverNoteDue, handoverNoteOptOutUrl } from "./fulfilment";
 
 const REGISTERED_KEY = "__gift_a_smile_worker_registered__";
@@ -115,6 +121,78 @@ async function sendDeliveryNote(basketId: string): Promise<string> {
   return result.status;
 }
 
+/**
+ * The automatic refund for taken Wishes. A failure puts the payment on the
+ * Needs attention list and still throws, so pg-boss retries; a later success
+ * takes it off again.
+ */
+async function refundOrList(basketId: string): Promise<string> {
+  const [basket] = await db
+    .select({
+      paymentId: giftBasket.paymentId,
+      refundPaise: giftBasket.refundPaise,
+    })
+    .from(giftBasket)
+    .where(eq(giftBasket.id, basketId));
+  try {
+    const outcome = await refundTakenWishes(basketId);
+    if (basket?.paymentId) {
+      await resolveRefundFailed(basket.paymentId);
+    }
+    return outcome;
+  } catch (error) {
+    if (basket?.paymentId) {
+      await recordGiftAttention({
+        amountPaise: basket.refundPaise,
+        basketId,
+        kind: "refund_failed",
+        paymentId: basket.paymentId,
+      });
+    }
+    throw error;
+  }
+}
+
+/** Tells a donor about a refund finance made: the amount and when it arrives. */
+async function sendRefundNote(basketId: string, wishId: string) {
+  const [line] = await db
+    .select({
+      age: giftWish.age,
+      email: giftBasket.donorEmail,
+      item: giftWish.item,
+      neighbourhood: giftWish.neighbourhood,
+      orderRef: giftBasket.orderRef,
+      pricePaise: giftBasketWish.pricePaise,
+      publicId: giftWish.publicId,
+    })
+    .from(giftBasketWish)
+    .innerJoin(giftBasket, eq(giftBasket.id, giftBasketWish.basketId))
+    .innerJoin(giftWish, eq(giftWish.id, giftBasketWish.wishId))
+    .where(
+      and(
+        eq(giftBasketWish.basketId, basketId),
+        eq(giftBasketWish.wishId, wishId),
+        eq(giftBasketWish.result, "refunded")
+      )
+    );
+  if (!line) {
+    return "not_refunded";
+  }
+  const result = await sendEmail({
+    html: await renderNotificationEmail({
+      heading: "Your Gift a Smile refund",
+      paragraphs: [
+        `We have refunded ${formatPaise(line.pricePaise)} for the ${line.item} for a child aged ${line.age} in ${line.neighbourhood}.`,
+        "Refunds take 5 to 7 working days to reach the account you paid from.",
+      ],
+    }),
+    idempotencyKey: `gift-a-smile-refund-${line.orderRef}-${line.publicId}`,
+    subject: "Your Gift a Smile refund",
+    to: line.email,
+  });
+  return result.status;
+}
+
 /** One logged run of a Basket job; a failure throws so pg-boss retries it. */
 function basketJob(
   path: string,
@@ -168,8 +246,49 @@ export async function registerGiftASmileWorker(
   await boss.work<GiftBasketJobPayload>(
     "gift-a-smile-refund",
     withDefaultOutput<GiftBasketJobPayload>(
-      basketJob("gift-a-smile-refund", refundTakenWishes)
+      basketJob("gift-a-smile-refund", refundOrList)
     )
+  );
+  await boss.work<GiftBasketJobPayload & { wishId: string }>(
+    "gift-a-smile-refund-note",
+    withDefaultOutput<GiftBasketJobPayload & { wishId: string }>(
+      async (jobs) => {
+        for (const job of jobs) {
+          const log = createRequestLogger({
+            method: "JOB",
+            path: "gift-a-smile-refund-note",
+          });
+          log.set({ basketId: job.data.basketId });
+          try {
+            log.set({
+              outcome: await sendRefundNote(job.data.basketId, job.data.wishId),
+            });
+          } catch (error) {
+            log.error(error instanceof Error ? error : String(error));
+            throw error;
+          } finally {
+            log.emit();
+          }
+        }
+      }
+    )
+  );
+  await boss.work<Record<string, never>>(
+    "gift-a-smile-reconcile",
+    withDefaultOutput<Record<string, never>>(async () => {
+      const log = createRequestLogger({
+        method: "JOB",
+        path: "gift-a-smile-reconcile",
+      });
+      try {
+        log.set(await reconcileGiftPayments());
+      } catch (error) {
+        log.error(error instanceof Error ? error : String(error));
+        throw error;
+      } finally {
+        log.emit();
+      }
+    })
   );
   await boss.work<GiftBasketJobPayload>(
     "gift-a-smile-delivery-note",

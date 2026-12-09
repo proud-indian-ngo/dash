@@ -49,7 +49,7 @@ A donor's payment runs through `apps/web/src/lib/gift-a-smile/checkout.ts` and t
 
 ## Permissions
 
-`gift_a_smile.manage` is the coordinator: the Campaign, the import, Wishes with children's names. Refunds and a donor's PAN and address are not part of it; they stay with the finance permissions ([authorization](authorization.md)).
+`gift_a_smile.manage` is the coordinator: the Campaign, the import, Wishes with children's names. Refunds and a donor's PAN and address are not part of it; they stay with the finance permissions ([authorization](authorization.md)). A refund needs both: the screens are the coordinator's, the action is finance's ([needs attention](#needs-attention-and-refunds)).
 
 ## Campaign
 
@@ -97,6 +97,14 @@ States: Available, Held, Funded, Covered, Bought, Handed over. Withdrawn is a fl
 - **Handover is per Neighbourhood** and needs the wishlist closed and every gift there Bought. A gift for an absent child stays with the centre and counts as Handed over. When the last Neighbourhood is done the Campaign is Handed over.
 - **Results are published by hand** after the handover: totals computed from the Wishes (`buildGiftResults`) and group photos a coordinator lists by link. Only then does the feed carry `results`. Photos are links to images hosted elsewhere; the dashboard stores no handover photo.
 - **The delivery note goes once, on recorded consent.** The wishlist notice a donor accepts at checkout says they will get the confirmation and one note after the handover; that accepted, versioned notice is the consent. `GIFT_NOTICE_BEFORE_HANDOVER_NOTE` is the last version without that wording, so a Basket on it or on an earlier one gets no note (`handoverNoteDue`). The confirmation carries a signed link to `/api/gift-a-smile/handover-note`, where one button records the donor's no on the Basket; opening the link changes nothing, because mail scanners open links. `gift-a-smile-delivery-note` sends one email per Basket that is due it, after results are published, and checks again when it runs.
+
+## Needs attention and refunds
+
+- **Three things reach the list** (`gift_attention`, one row per kind and payment): a paid payment that names a Basket the dashboard does not have, a payment whose amount differs from its Basket's, and an automatic refund that failed. The refund job lists its failure and still throws, so pg-boss keeps retrying; a later success takes the item off again.
+- **A coordinator has two ways out**, neither of which moves money: keep it as a general donation (the Razorpay import has already recorded the donation, so this only ends the wait), or assign Available Wishes that add up to exactly what was paid. Assigning needs a Basket, because a payment without one has no donor to print on a Card or write to.
+- **Refunds need `finance.manage`**, which the admin role does not hold. Finance refunds a listed payment in full, retries a failed automatic refund, or refunds one Wish of a paid Basket from the Wishes list.
+- **Razorpay first, then the Wish.** Every refund goes out under an idempotency key derived from the Basket and Wish, so a second press is the same refund. Afterwards the Wish leaves the donor: Available again while the wishlist is open and the gift is not bought, otherwise Covered, so a child's gift never depends on a refund. The contribution and its receipt follow through `refund.processed` ([finance income](finance-income.md#refunds)).
+- **The daily comparison** (`gift-a-smile-reconcile`, also the "Check Razorpay now" button) reads three days of Razorpay payments and runs each Gift a Smile one through the same settle step the webhook uses. Settling is idempotent, so known payments pass and a missed webhook is made good.
 
 ## Audit
 

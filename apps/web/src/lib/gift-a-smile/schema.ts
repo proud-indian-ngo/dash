@@ -113,6 +113,8 @@ export interface GiftWishRow {
   id: string;
   item: string;
   neighbourhood: string;
+  /** Whether a donor's payment is on the Wish, so finance can refund it. */
+  paidByDonor: boolean;
   pricePaise: number;
   publicId: string;
   state: WishState;

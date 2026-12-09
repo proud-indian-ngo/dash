@@ -61,6 +61,7 @@ import { Route as AppEventsIndexRouteImport } from './routes/_app/events/index'
 import { Route as AppEventsIdRouteImport } from './routes/_app/events/$id'
 import { Route as AppFinanceBudgetsRouteImport } from './routes/_app/finance/budgets'
 import { Route as AppGiftASmileIndexRouteImport } from './routes/_app/gift-a-smile/index'
+import { Route as AppGiftASmileAttentionRouteImport } from './routes/_app/gift-a-smile/attention'
 import { Route as AppGiftASmileBuyingRouteImport } from './routes/_app/gift-a-smile/buying'
 import { Route as AppGiftASmileHandoverRouteImport } from './routes/_app/gift-a-smile/handover'
 import { Route as AppGiftASmileImportRouteImport } from './routes/_app/gift-a-smile/import'
@@ -465,6 +466,11 @@ const AppFinanceBudgetsRoute = AppFinanceBudgetsRouteImport.update({
 const AppGiftASmileIndexRoute = AppGiftASmileIndexRouteImport.update({
   id: '/',
   path: '/',
+  getParentRoute: () => AppGiftASmileRouteRoute,
+} as any)
+const AppGiftASmileAttentionRoute = AppGiftASmileAttentionRouteImport.update({
+  id: '/attention',
+  path: '/attention',
   getParentRoute: () => AppGiftASmileRouteRoute,
 } as any)
 const AppGiftASmileBuyingRoute = AppGiftASmileBuyingRouteImport.update({
@@ -1297,6 +1303,7 @@ export interface FileRoutesByFullPath {
   '/settings/roles': typeof AppSettingsRolesRouteRouteWithChildren
   '/events/$id': typeof AppEventsIdRoute
   '/finance/budgets': typeof AppFinanceBudgetsRoute
+  '/gift-a-smile/attention': typeof AppGiftASmileAttentionRoute
   '/gift-a-smile/buying': typeof AppGiftASmileBuyingRoute
   '/gift-a-smile/handover': typeof AppGiftASmileHandoverRoute
   '/gift-a-smile/import': typeof AppGiftASmileImportRoute
@@ -1482,6 +1489,7 @@ export interface FileRoutesByTo {
   '/oauth/consent': typeof OauthConsentRoute
   '/events/$id': typeof AppEventsIdRoute
   '/finance/budgets': typeof AppFinanceBudgetsRoute
+  '/gift-a-smile/attention': typeof AppGiftASmileAttentionRoute
   '/gift-a-smile/buying': typeof AppGiftASmileBuyingRoute
   '/gift-a-smile/handover': typeof AppGiftASmileHandoverRoute
   '/gift-a-smile/import': typeof AppGiftASmileImportRoute
@@ -1680,6 +1688,7 @@ export interface FileRoutesById {
   '/_app/settings/roles': typeof AppSettingsRolesRouteRouteWithChildren
   '/_app/events/$id': typeof AppEventsIdRoute
   '/_app/finance/budgets': typeof AppFinanceBudgetsRoute
+  '/_app/gift-a-smile/attention': typeof AppGiftASmileAttentionRoute
   '/_app/gift-a-smile/buying': typeof AppGiftASmileBuyingRoute
   '/_app/gift-a-smile/handover': typeof AppGiftASmileHandoverRoute
   '/_app/gift-a-smile/import': typeof AppGiftASmileImportRoute
@@ -1880,6 +1889,7 @@ export interface FileRouteTypes {
     | '/settings/roles'
     | '/events/$id'
     | '/finance/budgets'
+    | '/gift-a-smile/attention'
     | '/gift-a-smile/buying'
     | '/gift-a-smile/handover'
     | '/gift-a-smile/import'
@@ -2065,6 +2075,7 @@ export interface FileRouteTypes {
     | '/oauth/consent'
     | '/events/$id'
     | '/finance/budgets'
+    | '/gift-a-smile/attention'
     | '/gift-a-smile/buying'
     | '/gift-a-smile/handover'
     | '/gift-a-smile/import'
@@ -2262,6 +2273,7 @@ export interface FileRouteTypes {
     | '/_app/settings/roles'
     | '/_app/events/$id'
     | '/_app/finance/budgets'
+    | '/_app/gift-a-smile/attention'
     | '/_app/gift-a-smile/buying'
     | '/_app/gift-a-smile/handover'
     | '/_app/gift-a-smile/import'
@@ -2846,6 +2858,13 @@ declare module '@tanstack/react-router' {
       path: '/'
       fullPath: '/gift-a-smile/'
       preLoaderRoute: typeof AppGiftASmileIndexRouteImport
+      parentRoute: typeof AppGiftASmileRouteRoute
+    }
+    '/_app/gift-a-smile/attention': {
+      id: '/_app/gift-a-smile/attention'
+      path: '/attention'
+      fullPath: '/gift-a-smile/attention'
+      preLoaderRoute: typeof AppGiftASmileAttentionRouteImport
       parentRoute: typeof AppGiftASmileRouteRoute
     }
     '/_app/gift-a-smile/buying': {
@@ -3900,6 +3919,7 @@ const AppEventsRouteRouteWithChildren = AppEventsRouteRoute._addFileChildren(
 )
 
 interface AppGiftASmileRouteRouteChildren {
+  AppGiftASmileAttentionRoute: typeof AppGiftASmileAttentionRoute
   AppGiftASmileBuyingRoute: typeof AppGiftASmileBuyingRoute
   AppGiftASmileHandoverRoute: typeof AppGiftASmileHandoverRoute
   AppGiftASmileImportRoute: typeof AppGiftASmileImportRoute
@@ -3909,6 +3929,7 @@ interface AppGiftASmileRouteRouteChildren {
 }
 
 const AppGiftASmileRouteRouteChildren: AppGiftASmileRouteRouteChildren = {
+  AppGiftASmileAttentionRoute: AppGiftASmileAttentionRoute,
   AppGiftASmileBuyingRoute: AppGiftASmileBuyingRoute,
   AppGiftASmileHandoverRoute: AppGiftASmileHandoverRoute,
   AppGiftASmileImportRoute: AppGiftASmileImportRoute,

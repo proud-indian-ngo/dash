@@ -1,9 +1,22 @@
-import type { WishImportReview } from "@pi-dash/shared/gift-a-smile";
+import {
+  GIFT_REFUND_PERMISSION,
+  type WishImportReview,
+} from "@pi-dash/shared/gift-a-smile";
 import { createServerFn } from "@tanstack/react-start";
 import z from "zod";
 
 import { assertServerPermission } from "@/lib/api-auth";
 import { runSessionAuditedAction } from "@/lib/audit";
+import {
+  assignInputSchema,
+  assignWishes,
+  type GiftAttentionRow,
+  keepAsDonation,
+  listAttention,
+  reconcileGiftPayments,
+  refundAttention,
+  refundWish,
+} from "@/lib/gift-a-smile/attention";
 import {
   buyingList,
   closeCampaign,
@@ -52,6 +65,7 @@ import { authMiddleware } from "@/middleware/auth";
  */
 
 const PERMISSION = "gift_a_smile.manage";
+const REFUND_PERMISSION = GIFT_REFUND_PERMISSION;
 
 /** The current Campaign with its Items and Wish counts. A read, not audited. */
 export const getGiftCampaign = createServerFn({ method: "POST" })
@@ -422,5 +436,113 @@ export const sendGiftDeliveryNotes = createServerFn({ method: "POST" })
         target: { id: data.campaignId, type: "gift_campaign" },
       },
       async () => await sendDeliveryNotes(data.campaignId)
+    );
+  });
+
+/** Payments waiting for a person. A read, not audited. */
+export const listGiftAttention = createServerFn({ method: "POST" })
+  .middleware([authMiddleware])
+  .handler(async ({ context }): Promise<GiftAttentionRow[]> => {
+    await assertServerPermission(context.session, PERMISSION);
+    return await listAttention();
+  });
+
+const attentionRef = z.object({ id: z.uuid() });
+
+export const keepGiftAttention = createServerFn({ method: "POST" })
+  .middleware([authMiddleware])
+  .validator(attentionRef)
+  .handler(async ({ context, data }) => {
+    await assertServerPermission(context.session, PERMISSION);
+    const session = context.session;
+    if (!session) {
+      throw new HttpError(401, "Unauthorized");
+    }
+    await runSessionAuditedAction(
+      session,
+      context.headers,
+      {
+        action: "gift_a_smile.attention.keep",
+        target: { id: data.id, type: "gift_attention" },
+      },
+      async () => await keepAsDonation(data.id, session.user.id)
+    );
+  });
+
+export const assignGiftAttention = createServerFn({ method: "POST" })
+  .middleware([authMiddleware])
+  .validator(assignInputSchema)
+  .handler(async ({ context, data }) => {
+    await assertServerPermission(context.session, PERMISSION);
+    const session = context.session;
+    if (!session) {
+      throw new HttpError(401, "Unauthorized");
+    }
+    await runSessionAuditedAction(
+      session,
+      context.headers,
+      {
+        action: "gift_a_smile.attention.assign",
+        metadata: { wishes: data.wishIds.length },
+        target: { id: data.id, type: "gift_attention" },
+      },
+      async () => await assignWishes(data, session.user.id)
+    );
+  });
+
+/** Finance only: sends money back through Razorpay. */
+export const refundGiftAttention = createServerFn({ method: "POST" })
+  .middleware([authMiddleware])
+  .validator(attentionRef)
+  .handler(async ({ context, data }) => {
+    await assertServerPermission(context.session, REFUND_PERMISSION);
+    const session = context.session;
+    if (!session) {
+      throw new HttpError(401, "Unauthorized");
+    }
+    await runSessionAuditedAction(
+      session,
+      context.headers,
+      {
+        action: "gift_a_smile.attention.refund",
+        target: { id: data.id, type: "gift_attention" },
+      },
+      async () => await refundAttention(data.id, session.user.id)
+    );
+  });
+
+/** Finance only: refunds one Wish of a paid Basket and frees the Wish. */
+export const refundGiftWish = createServerFn({ method: "POST" })
+  .middleware([authMiddleware])
+  .validator(z.object({ wishId: z.uuid() }))
+  .handler(async ({ context, data }) => {
+    await assertServerPermission(context.session, REFUND_PERMISSION);
+    if (!context.session) {
+      throw new HttpError(401, "Unauthorized");
+    }
+    await runSessionAuditedAction(
+      context.session,
+      context.headers,
+      {
+        action: "gift_a_smile.wish.refund",
+        target: { id: data.wishId, type: "gift_wish" },
+      },
+      async () => await refundWish(data.wishId)
+    );
+  });
+
+/** Runs the daily comparison with Razorpay now, for a payment someone is waiting on. */
+export const checkGiftPaymentsNow = createServerFn({ method: "POST" })
+  .middleware([authMiddleware])
+  .handler(async ({ context }) => {
+    await assertServerPermission(context.session, PERMISSION);
+    if (!context.session) {
+      throw new HttpError(401, "Unauthorized");
+    }
+    return await runSessionAuditedAction(
+      context.session,
+      context.headers,
+      { action: "gift_a_smile.payments.check" },
+      async () => await reconcileGiftPayments()
     );
   });

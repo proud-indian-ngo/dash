@@ -1,4 +1,6 @@
 import {
+  giftAttentionKindValues,
+  giftAttentionResolutionValues,
   giftBasketStatusValues,
   giftBasketWishResultValues,
   giftCampaignStatusValues,
@@ -252,5 +254,42 @@ export const giftBasketWish = privateSchema.table(
   (t) => [
     primaryKey({ columns: [t.basketId, t.wishId] }),
     index("gift_basket_wish_wish_idx").on(t.wishId),
+  ]
+);
+
+export const giftAttentionKindEnum = privateSchema.enum(
+  "gift_attention_kind",
+  giftAttentionKindValues
+);
+export const giftAttentionResolutionEnum = privateSchema.enum(
+  "gift_attention_resolution",
+  giftAttentionResolutionValues
+);
+
+/**
+ * A payment a person must look at: it matched no Basket, its amount differs
+ * from its Basket's, or its automatic refund failed. One row per kind and
+ * payment; open until `resolvedAt` is set.
+ */
+export const giftAttention = privateSchema.table(
+  "gift_attention",
+  {
+    amountPaise: bigint("amount_paise", { mode: "number" }).notNull(),
+    basketId: uuid("basket_id").references(() => giftBasket.id, {
+      onDelete: "set null",
+    }),
+    createdAt: timestamp("created_at").notNull(),
+    id: uuid("id").primaryKey(),
+    kind: giftAttentionKindEnum("kind").notNull(),
+    paymentId: text("payment_id").notNull(),
+    resolution: giftAttentionResolutionEnum("resolution"),
+    resolvedAt: timestamp("resolved_at"),
+    resolvedBy: text("resolved_by").references(() => user.id, {
+      onDelete: "set null",
+    }),
+  },
+  (t) => [
+    uniqueIndex("gift_attention_kind_payment_uidx").on(t.kind, t.paymentId),
+    index("gift_attention_open_idx").on(t.resolvedAt),
   ]
 );

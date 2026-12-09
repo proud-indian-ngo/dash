@@ -9,8 +9,8 @@
  *
  * A spec plays the donor: `POST /razorpay/__pay { orderId, status }` makes
  * the payment Checkout would, `GET /razorpay/__refunds?payment=<id>` lists
- * its refunds and `GET /razorpay/__orders/<id>` shows what the order
- * carried.
+ * its refunds, `GET /razorpay/__orders/<id>` shows what the order carried
+ * and `POST /razorpay/__reset` forgets everything.
  */
 interface Order {
   amount: number;
@@ -76,7 +76,13 @@ export const razorpayRoutes: Record<string, Record<string, Handler>> = {
   },
   "/razorpay/__pay": {
     POST: async (request) => {
-      const { orderId, status = "captured" } = (await request.json()) as {
+      const {
+        amount,
+        orderId,
+        status = "captured",
+      } = (await request.json()) as {
+        /** A different amount than the order's, for the mismatch case. */
+        amount?: number;
         orderId: string;
         status?: "authorized" | "captured";
       };
@@ -85,7 +91,7 @@ export const razorpayRoutes: Record<string, Record<string, Handler>> = {
         return refuse("no such order", 404);
       }
       const payment: Payment = {
-        amount: order.amount,
+        amount: amount ?? order.amount,
         amount_refunded: 0,
         captured: status === "captured",
         contact: null,
@@ -104,6 +110,17 @@ export const razorpayRoutes: Record<string, Record<string, Handler>> = {
         order.status = "paid";
       }
       return Response.json(payment);
+    },
+  },
+  "/razorpay/__reset": {
+    // A spec that lists payments starts from none: other specs' payments
+    // belong to Baskets that no longer exist.
+    POST: () => {
+      orders.clear();
+      payments.clear();
+      refunds.clear();
+      refundsByKey.clear();
+      return Response.json({});
     },
   },
   "/razorpay/__refunds": {
@@ -144,6 +161,25 @@ export const razorpayRoutes: Record<string, Record<string, Handler>> = {
       const items = [...payments.values()].filter(
         (payment) => payment.order_id === request.params.id
       );
+      return Response.json({
+        count: items.length,
+        entity: "collection",
+        items,
+      });
+    },
+  },
+  "/razorpay/v1/payments": {
+    GET: (request) => {
+      const query = new URL(request.url).searchParams;
+      const from = Number(query.get("from") ?? 0);
+      const to = Number(query.get("to") ?? Number.MAX_SAFE_INTEGER);
+      const skip = Number(query.get("skip") ?? 0);
+      const count = Number(query.get("count") ?? 10);
+      const items = [...payments.values()]
+        .filter(
+          (payment) => payment.created_at >= from && payment.created_at <= to
+        )
+        .slice(skip, skip + count);
       return Response.json({
         count: items.length,
         entity: "collection",

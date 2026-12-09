@@ -7,6 +7,7 @@ const SECTIONS = [
   { label: "Messages", to: "/gift-a-smile/messages" },
   { label: "Buying list", to: "/gift-a-smile/buying" },
   { label: "Handover", to: "/gift-a-smile/handover" },
+  { label: "Needs attention", to: "/gift-a-smile/attention" },
 ] as const;
 
 /** The Gift a Smile screens, as one row of links under each page's header. */

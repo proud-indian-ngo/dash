@@ -7,6 +7,7 @@ import { SectionListSkeleton } from "@/components/shared/page-skeleton";
 
 /** The frame of a Gift a Smile list screen: header, sections, then one of four states. */
 export function GiftListPage({
+  actions,
   children,
   description,
   empty,
@@ -16,6 +17,7 @@ export function GiftListPage({
   onRetry,
   title,
 }: {
+  actions?: ReactNode;
   children: ReactNode;
   description: string;
   empty: string;
@@ -49,7 +51,7 @@ export function GiftListPage({
   }
   return (
     <div className="app-container mx-auto max-w-7xl px-2 py-6 sm:px-4">
-      <PageHeader description={description} title={title} />
+      <PageHeader actions={actions} description={description} title={title} />
       <GiftNav />
       <div className="mt-4">{body}</div>
     </div>

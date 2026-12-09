@@ -134,6 +134,11 @@ const AUDITED_SERVER_FUNCTIONS = [
   "sendGiftDeliveryNotes",
   "setGiftSubstituteNote",
   "untickGiftWishBought",
+  "keepGiftAttention",
+  "assignGiftAttention",
+  "refundGiftAttention",
+  "refundGiftWish",
+  "checkGiftPaymentsNow",
   "confirmGiftWishImport",
 ];
 
@@ -192,6 +197,7 @@ const EXEMPT_SERVER_FUNCTIONS = [
   "getGiftBuyingList",
   "getGiftHandoverList",
   "listGiftMessages",
+  "listGiftAttention",
   "previewGiftWishImport",
 ];
 

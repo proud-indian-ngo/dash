@@ -878,7 +878,9 @@ export interface JobPayloads {
   "gift-a-smile-delivery-note": GiftBasketJobPayload;
   "gift-a-smile-donor-message": GiftBasketJobPayload;
   "gift-a-smile-expire-holds": Record<string, never>;
+  "gift-a-smile-reconcile": Record<string, never>;
   "gift-a-smile-refund": GiftBasketJobPayload;
+  "gift-a-smile-refund-note": GiftBasketJobPayload & { wishId: string };
   "razorpay-sync-refund": RazorpaySyncRefundPayload;
   "razorpay-sync-settlement": RazorpaySyncSettlementPayload;
   "process-post-event-reminders": ProcessPostEventRemindersPayload;

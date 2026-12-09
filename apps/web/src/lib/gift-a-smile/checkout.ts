@@ -8,6 +8,7 @@ import {
 import { db } from "@pi-dash/db";
 import { encryptSecret, hasEncryptionKey } from "@pi-dash/db/encryption";
 import {
+  giftAttention,
   giftBasket,
   giftBasketWish,
   giftCampaign,
@@ -18,6 +19,7 @@ import { env } from "@pi-dash/env/server";
 import { enqueue, inTransaction } from "@pi-dash/jobs/enqueue";
 import {
   GIFT_BASKET_MAX_WISHES,
+  type GiftAttentionKind,
   GIFT_CHECKOUT_TIMEOUT_SECONDS,
   GIFT_HOLD_MINUTES,
   GIFT_MESSAGE_MAX_LENGTH,
@@ -41,6 +43,7 @@ import {
 } from "drizzle-orm";
 import { createRequestLogger } from "evlog";
 import { parsePhoneNumberFromString } from "libphonenumber-js";
+import { uuidv7 } from "uuidv7";
 import z from "zod";
 
 import { PAN_PATTERN } from "@/lib/donor-schema";
@@ -202,6 +205,22 @@ class WishesUnavailable extends Error {
     super("wishes_unavailable");
     this.unavailable = unavailable;
   }
+}
+
+/**
+ * Puts a payment on the Needs attention list, once per kind. A repeat (the
+ * webhook again, the daily comparison) changes nothing.
+ */
+export async function recordGiftAttention(input: {
+  amountPaise: number;
+  basketId: string | null;
+  kind: GiftAttentionKind;
+  paymentId: string;
+}): Promise<void> {
+  await db
+    .insert(giftAttention)
+    .values({ ...input, createdAt: new Date(), id: uuidv7() })
+    .onConflictDoNothing();
 }
 
 const newOrderRef = () => `gas_${randomBytes(12).toString("hex")}`;
@@ -752,7 +771,7 @@ export async function settleGiftPayment(
       return "not_paid";
     }
   }
-  return await db.transaction(async (tx) => {
+  const outcome = await db.transaction(async (tx) => {
     const [basket] = await tx
       .select()
       .from(giftBasket)
@@ -799,13 +818,13 @@ export async function settleGiftPayment(
       ...wish,
       pricePaise: priceOf.get(wish.wishId) ?? 0,
     }));
-    const outcome = settleBasketWishes(
+    const wishOutcome = settleBasketWishes(
       basket.id,
       wishes.map((wish) => ({ ...wish, withdrawn: wish.withdrawnAt !== null }))
     );
-    if (outcome.funded.length > 0) {
+    if (wishOutcome.funded.length > 0) {
       // At most ten Wishes; each keeps the price this donor paid.
-      for (const id of outcome.funded) {
+      for (const id of wishOutcome.funded) {
         await tx
           .update(giftWish)
           .set({
@@ -822,18 +841,18 @@ export async function settleGiftPayment(
         .where(
           and(
             eq(giftBasketWish.basketId, basket.id),
-            inArray(giftBasketWish.wishId, outcome.funded)
+            inArray(giftBasketWish.wishId, wishOutcome.funded)
           )
         );
     }
-    if (outcome.refunded.length > 0) {
+    if (wishOutcome.refunded.length > 0) {
       await tx
         .update(giftBasketWish)
         .set({ result: "refunded" })
         .where(
           and(
             eq(giftBasketWish.basketId, basket.id),
-            inArray(giftBasketWish.wishId, outcome.refunded)
+            inArray(giftBasketWish.wishId, wishOutcome.refunded)
           )
         );
     }
@@ -842,13 +861,13 @@ export async function settleGiftPayment(
       .set({
         paidAt: now,
         paymentId: paid.id,
-        refundPaise: outcome.refundPaise,
-        status: outcome.status,
+        refundPaise: wishOutcome.refundPaise,
+        status: wishOutcome.status,
         updatedAt: now,
       })
       .where(eq(giftBasket.id, basket.id));
     // Queued with the commit, so a crash after it loses neither.
-    if (outcome.refundPaise > 0) {
+    if (wishOutcome.refundPaise > 0) {
       await enqueue(
         "gift-a-smile-refund",
         { basketId: basket.id },
@@ -862,6 +881,15 @@ export async function settleGiftPayment(
     );
     return "settled";
   });
+  if (outcome === "amount_mismatch") {
+    await recordGiftAttention({
+      amountPaise: paid.amount,
+      basketId: known.id,
+      kind: "amount_mismatch",
+      paymentId: paid.id,
+    });
+  }
+  return outcome;
 }
 
 export type ConfirmResult =
@@ -993,5 +1021,32 @@ export async function settleGiftWebhook(body: unknown): Promise<SettleOutcome> {
   const parsed = razorpayPaymentSchema.safeParse(
     delivery.payload?.payment?.entity
   );
-  return parsed.success ? await settleGiftPayment(parsed.data) : "not_a_basket";
+  return parsed.success
+    ? await settleOrListGiftPayment(parsed.data)
+    : "not_a_basket";
+}
+
+/**
+ * Settles a payment, or puts it on the Needs attention list when it is paid
+ * and names a Basket this dashboard does not have. Used by the webhook and
+ * by the daily comparison with Razorpay.
+ */
+export async function settleOrListGiftPayment(
+  payment: RazorpayPayment
+): Promise<SettleOutcome> {
+  const outcome = await settleGiftPayment(payment);
+  const notes = Array.isArray(payment.notes) ? null : payment.notes;
+  if (
+    outcome === "not_a_basket" &&
+    notes?.gift_basket &&
+    isCapturedPayment(payment)
+  ) {
+    await recordGiftAttention({
+      amountPaise: payment.amount,
+      basketId: null,
+      kind: "unmatched_payment",
+      paymentId: payment.id,
+    });
+  }
+  return outcome;
 }

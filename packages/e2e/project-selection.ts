@@ -102,6 +102,7 @@ export const roleOnlySpecs = {
     "gift-a-smile/fulfilment.spec.ts",
   ],
   finance_admin: [
+    "gift-a-smile/attention.spec.ts",
     "reimbursements/claim-for-others.spec.ts",
     "reimbursements/lead-approval.spec.ts",
     "income/receipts.spec.ts",
