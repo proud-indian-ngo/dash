@@ -8,6 +8,7 @@ CREATE TABLE "private"."gift_basket" (
 	"amount_paise" bigint NOT NULL,
 	"campaign_id" uuid NOT NULL,
 	"city" text,
+	"client_key" uuid,
 	"created_at" timestamp NOT NULL,
 	"donor_email" text NOT NULL,
 	"donor_name" text NOT NULL,
@@ -54,6 +55,7 @@ ALTER TABLE "private"."gift_basket_wish" ADD CONSTRAINT "gift_basket_wish_basket
 ALTER TABLE "private"."gift_basket_wish" ADD CONSTRAINT "gift_basket_wish_wish_id_gift_wish_id_fk" FOREIGN KEY ("wish_id") REFERENCES "private"."gift_wish"("id") ON DELETE restrict ON UPDATE no action;--> statement-breakpoint
 CREATE UNIQUE INDEX "gift_basket_order_ref_uidx" ON "private"."gift_basket" USING btree ("order_ref");--> statement-breakpoint
 CREATE UNIQUE INDEX "gift_basket_razorpay_order_uidx" ON "private"."gift_basket" USING btree ("razorpay_order_id");--> statement-breakpoint
+CREATE UNIQUE INDEX "gift_basket_client_key_uidx" ON "private"."gift_basket" USING btree ("client_key");--> statement-breakpoint
 CREATE INDEX "gift_basket_open_hold_idx" ON "private"."gift_basket" USING btree ("status","hold_expires_at");--> statement-breakpoint
 CREATE INDEX "gift_basket_wish_wish_idx" ON "private"."gift_basket_wish" USING btree ("wish_id");--> statement-breakpoint
 ALTER TABLE "private"."gift_campaign" ADD CONSTRAINT "gift_campaign_programme_id_programme_id_fk" FOREIGN KEY ("programme_id") REFERENCES "public"."programme"("id") ON DELETE restrict ON UPDATE no action;--> statement-breakpoint

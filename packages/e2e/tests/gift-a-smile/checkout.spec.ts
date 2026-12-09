@@ -217,39 +217,75 @@ test.describe("Gift a Smile checkout", () => {
       });
     });
 
-    let paidOne: FakePayment;
-    await test.step("release frees the Wishes; a paid Basket funds them", async () => {
+    const stateOf = async (basketId: string) =>
+      (await (await donor.get(`${API}/baskets/${basketId}`)).json()) as {
+        funded: string[];
+        status: string;
+      };
+
+    await test.step("release frees an unpaid Basket's Wishes", async () => {
+      expect(await stateOf(first.basketId)).toMatchObject({ status: "open" });
       expect(
         (await donor.post(`${API}/baskets/${first.basketId}/release`)).status()
       ).toBe(204);
-      const basket = await created([W1], true);
+      expect(await stateOf(first.basketId)).toEqual({
+        funded: [],
+        receipt: false,
+        refunded: [],
+        status: "expired",
+      });
+      expect(
+        (
+          await donor.get(`${API}/baskets/00000000-0000-4000-8000-000000000000`)
+        ).status()
+      ).toBe(404);
+    });
+
+    let paidOne: FakePayment;
+    await test.step("a repeated Pay is one Basket, and release keeps a Basket being paid", async () => {
+      const body = {
+        ...basketBody([W1]),
+        clientKey: "0a0a0a0a-1111-4222-8333-444444444444",
+      };
+      const once = await donor.post(`${API}/baskets`, { data: body });
+      expect(once.status()).toBe(201);
+      const basket = (await once.json()) as Basket;
+      // The same press of Pay, sent again: nothing more is held or ordered.
+      const twice = await donor.post(`${API}/baskets`, { data: body });
+      expect(twice.status()).toBe(201);
+      expect(await twice.json()).toMatchObject({
+        basketId: basket.basketId,
+        orderId: basket.orderId,
+      });
+
       const payment = await pay(basket.orderId);
       paidOne = payment;
       expect((await confirm(basket, payment, "0".repeat(64))).status()).toBe(
         400
       );
-      // Nothing is funded on a bad signature.
+      // Nothing is funded on a bad signature, and with a payment at Razorpay
+      // a release (the page was hidden mid-payment) frees nothing.
       expect(
         (await donor.post(`${API}/baskets/${basket.basketId}/release`)).status()
       ).toBe(204);
-      const basketAgain = await start([W1]);
-      expect(basketAgain.status()).toBe(201);
-      const second = (await basketAgain.json()) as Basket;
-      const secondPayment = await pay(second.orderId);
-      paidOne = secondPayment;
+      expect(await stateOf(basket.basketId)).toMatchObject({ status: "open" });
+      expect((await start([W1])).status()).toBe(409);
+
       const paid = {
         funded: [W1],
         receipt: false,
         refunded: [],
         status: "paid",
       };
-      const confirmed = await confirm(second, secondPayment);
+      const confirmed = await confirm(basket, payment);
       expect(confirmed.status()).toBe(200);
       expect(await confirmed.json()).toEqual(paid);
-      // Safe to repeat, and a release after payment frees nothing.
-      expect(await (await confirm(second, secondPayment)).json()).toEqual(paid);
-      await donor.post(`${API}/baskets/${second.basketId}/release`);
-      expect(await (await confirm(second, secondPayment)).json()).toEqual(paid);
+      // Safe to repeat, a release after payment frees nothing, and a page
+      // that reloads reads the same result.
+      expect(await (await confirm(basket, payment)).json()).toEqual(paid);
+      await donor.post(`${API}/baskets/${basket.basketId}/release`);
+      expect(await (await confirm(basket, payment)).json()).toEqual(paid);
+      expect(await stateOf(basket.basketId)).toEqual(paid);
     });
 
     await test.step("the webhook hands the donor to the donation path", async () => {

@@ -195,6 +195,7 @@ import { Route as AppKalakritiYearSettingsCategoriesRouteImport } from './routes
 import { Route as AppKalakritiYearSettingsEditionRouteImport } from './routes/_app/kalakriti/$year/settings/edition'
 import { Route as AppKalakritiYearSettingsEligibilityRouteImport } from './routes/_app/kalakriti/$year/settings/eligibility'
 import { Route as AppKalakritiYearSettingsVenuesRouteImport } from './routes/_app/kalakriti/$year/settings/venues'
+import { Route as ApiGiftASmileBasketsIdIndexRouteImport } from './routes/api/gift-a-smile/baskets/$id/index'
 import { Route as ApiGiftASmileBasketsIdConfirmRouteImport } from './routes/api/gift-a-smile/baskets/$id/confirm'
 import { Route as ApiGiftASmileBasketsIdReleaseRouteImport } from './routes/api/gift-a-smile/baskets/$id/release'
 import { Route as ApiKalakritiYearPeopleLookupRouteImport } from './routes/api/kalakriti/$year/people/lookup'
@@ -1172,6 +1173,12 @@ const AppKalakritiYearSettingsVenuesRoute =
     path: '/venues',
     getParentRoute: () => AppKalakritiYearSettingsRouteRoute,
   } as any)
+const ApiGiftASmileBasketsIdIndexRoute =
+  ApiGiftASmileBasketsIdIndexRouteImport.update({
+    id: '/api/gift-a-smile/baskets/$id/',
+    path: '/api/gift-a-smile/baskets/$id/',
+    getParentRoute: () => rootRouteImport,
+  } as any)
 const ApiGiftASmileBasketsIdConfirmRoute =
   ApiGiftASmileBasketsIdConfirmRouteImport.update({
     id: '/api/gift-a-smile/baskets/$id/confirm',
@@ -1397,6 +1404,7 @@ export interface FileRoutesByFullPath {
   '/kalakriti/$year/competitions/': typeof AppKalakritiYearCompetitionsIndexRoute
   '/kalakriti/$year/entries/': typeof AppKalakritiYearEntriesIndexRoute
   '/kalakriti/$year/settings/': typeof AppKalakritiYearSettingsIndexRoute
+  '/api/gift-a-smile/baskets/$id/': typeof ApiGiftASmileBasketsIdIndexRoute
   '/kalakriti/$year/competitions/sessions/$id': typeof AppKalakritiYearCompetitionsSessionsIdRoute
   '/api/social/v1/events/$id/photos': typeof ApiSocialV1EventsIdPhotosRoute
   '/api/social/v1/media/$photoId/$variant': typeof ApiSocialV1MediaPhotoIdVariantRoute
@@ -1573,6 +1581,7 @@ export interface FileRoutesByTo {
   '/kalakriti/$year/competitions': typeof AppKalakritiYearCompetitionsIndexRoute
   '/kalakriti/$year/entries': typeof AppKalakritiYearEntriesIndexRoute
   '/kalakriti/$year/settings': typeof AppKalakritiYearSettingsIndexRoute
+  '/api/gift-a-smile/baskets/$id': typeof ApiGiftASmileBasketsIdIndexRoute
   '/kalakriti/$year/competitions/sessions/$id': typeof AppKalakritiYearCompetitionsSessionsIdRoute
   '/api/social/v1/events/$id/photos': typeof ApiSocialV1EventsIdPhotosRoute
   '/api/social/v1/media/$photoId/$variant': typeof ApiSocialV1MediaPhotoIdVariantRoute
@@ -1768,6 +1777,7 @@ export interface FileRoutesById {
   '/_app/kalakriti/$year/competitions/': typeof AppKalakritiYearCompetitionsIndexRoute
   '/_app/kalakriti/$year/entries/': typeof AppKalakritiYearEntriesIndexRoute
   '/_app/kalakriti/$year/settings/': typeof AppKalakritiYearSettingsIndexRoute
+  '/api/gift-a-smile/baskets/$id/': typeof ApiGiftASmileBasketsIdIndexRoute
   '/_app/kalakriti/$year/competitions/sessions/$id': typeof AppKalakritiYearCompetitionsSessionsIdRoute
   '/api/social/v1/events/$id/photos': typeof ApiSocialV1EventsIdPhotosRoute
   '/api/social/v1/media/$photoId/$variant': typeof ApiSocialV1MediaPhotoIdVariantRoute
@@ -1962,6 +1972,7 @@ export interface FileRouteTypes {
     | '/kalakriti/$year/competitions/'
     | '/kalakriti/$year/entries/'
     | '/kalakriti/$year/settings/'
+    | '/api/gift-a-smile/baskets/$id/'
     | '/kalakriti/$year/competitions/sessions/$id'
     | '/api/social/v1/events/$id/photos'
     | '/api/social/v1/media/$photoId/$variant'
@@ -2138,6 +2149,7 @@ export interface FileRouteTypes {
     | '/kalakriti/$year/competitions'
     | '/kalakriti/$year/entries'
     | '/kalakriti/$year/settings'
+    | '/api/gift-a-smile/baskets/$id'
     | '/kalakriti/$year/competitions/sessions/$id'
     | '/api/social/v1/events/$id/photos'
     | '/api/social/v1/media/$photoId/$variant'
@@ -2332,6 +2344,7 @@ export interface FileRouteTypes {
     | '/_app/kalakriti/$year/competitions/'
     | '/_app/kalakriti/$year/entries/'
     | '/_app/kalakriti/$year/settings/'
+    | '/api/gift-a-smile/baskets/$id/'
     | '/_app/kalakriti/$year/competitions/sessions/$id'
     | '/api/social/v1/events/$id/photos'
     | '/api/social/v1/media/$photoId/$variant'
@@ -2402,6 +2415,7 @@ export interface RootRouteChildren {
   ApiGiftASmileBasketsIdConfirmRoute: typeof ApiGiftASmileBasketsIdConfirmRoute
   ApiGiftASmileBasketsIdReleaseRoute: typeof ApiGiftASmileBasketsIdReleaseRoute
   ApiKalakritiYearPeopleLookupRoute: typeof ApiKalakritiYearPeopleLookupRoute
+  ApiGiftASmileBasketsIdIndexRoute: typeof ApiGiftASmileBasketsIdIndexRoute
   ApiSocialV1MediaPhotoIdVariantRoute: typeof ApiSocialV1MediaPhotoIdVariantRoute
 }
 
@@ -3709,6 +3723,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof AppKalakritiYearSettingsVenuesRouteImport
       parentRoute: typeof AppKalakritiYearSettingsRouteRoute
     }
+    '/api/gift-a-smile/baskets/$id/': {
+      id: '/api/gift-a-smile/baskets/$id/'
+      path: '/api/gift-a-smile/baskets/$id'
+      fullPath: '/api/gift-a-smile/baskets/$id/'
+      preLoaderRoute: typeof ApiGiftASmileBasketsIdIndexRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/api/gift-a-smile/baskets/$id/confirm': {
       id: '/api/gift-a-smile/baskets/$id/confirm'
       path: '/api/gift-a-smile/baskets/$id/confirm'
@@ -4303,6 +4324,7 @@ const rootRouteChildren: RootRouteChildren = {
   ApiGiftASmileBasketsIdConfirmRoute: ApiGiftASmileBasketsIdConfirmRoute,
   ApiGiftASmileBasketsIdReleaseRoute: ApiGiftASmileBasketsIdReleaseRoute,
   ApiKalakritiYearPeopleLookupRoute: ApiKalakritiYearPeopleLookupRoute,
+  ApiGiftASmileBasketsIdIndexRoute: ApiGiftASmileBasketsIdIndexRoute,
   ApiSocialV1MediaPhotoIdVariantRoute: ApiSocialV1MediaPhotoIdVariantRoute,
 }
 export const routeTree = rootRouteImport

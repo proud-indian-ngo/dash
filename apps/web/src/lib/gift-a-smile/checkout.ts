@@ -145,6 +145,8 @@ export const basketInputSchema = z.object({
     kind: z.enum(giftSignOffKindValues),
     text: z.string().trim().max(60).nullish(),
   }),
+  /** One per press of Pay, so a repeated request holds nothing twice. */
+  clientKey: z.uuid().nullish(),
   turnstileToken: z.string().min(1).max(4096),
   wishes: z
     .array(wishId)
@@ -235,6 +237,48 @@ async function releaseHolds(basketId: string, now: Date): Promise<boolean> {
   });
 }
 
+/**
+ * The Basket an earlier request with this key made, as that request answered
+ * it. Null when the key is new. A repeat is answered before the Turnstile
+ * check, whose token works once.
+ */
+export async function basketForClientKey(
+  clientKey: string
+): Promise<CreateBasketResult | null> {
+  const [basket] = await db
+    .select({
+      amountPaise: giftBasket.amountPaise,
+      holdExpiresAt: giftBasket.holdExpiresAt,
+      id: giftBasket.id,
+      razorpayOrderId: giftBasket.razorpayOrderId,
+    })
+    .from(giftBasket)
+    .where(eq(giftBasket.clientKey, clientKey));
+  if (!basket) {
+    return null;
+  }
+  const razorpay = giftRazorpay();
+  // No order: the first request is still running, or its order failed.
+  if (!(razorpay && basket.razorpayOrderId)) {
+    return { kind: "payment_unavailable" };
+  }
+  return {
+    amount: basket.amountPaise,
+    basketId: basket.id,
+    holdExpiresAt: basket.holdExpiresAt.toISOString(),
+    keyId: razorpay.keyId,
+    kind: "created",
+    orderId: basket.razorpayOrderId,
+  };
+}
+
+const UNIQUE_VIOLATION = "23505";
+const isUniqueViolation = (error: unknown) =>
+  [error, (error as { cause?: unknown } | null)?.cause].some(
+    (e) =>
+      (e as { code?: unknown } | null | undefined)?.code === UNIQUE_VIOLATION
+  );
+
 export async function createBasket(
   input: BasketInput,
   now: Date = new Date()
@@ -273,6 +317,7 @@ export async function createBasket(
         amountPaise: 0,
         campaignId: campaign.id,
         city: input.receipt?.address.city ?? null,
+        clientKey: input.clientKey ?? null,
         createdAt: now,
         donorEmail: input.donor.email.toLowerCase(),
         donorName: input.donor.name,
@@ -338,6 +383,13 @@ export async function createBasket(
     if (error instanceof WishesUnavailable) {
       return { kind: "unavailable", unavailable: error.unavailable };
     }
+    // Two requests with one key raced: the other one made the Basket.
+    if (input.clientKey && isUniqueViolation(error)) {
+      const earlier = await basketForClientKey(input.clientKey);
+      if (earlier) {
+        return earlier;
+      }
+    }
     throw error;
   }
   try {
@@ -377,11 +429,56 @@ export const GIFT_CHECKOUT_TIMEOUT = GIFT_CHECKOUT_TIMEOUT_SECONDS;
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 export const isBasketId = (value: string) => UUID.test(value);
 
-/** Checkout was dismissed or failed: free the Wishes now. False when there was nothing to free. */
+/** A payment attempt that may still succeed, or already has. */
+const IN_FLIGHT = new Set(["authorized", "captured", "created"]);
+
+/**
+ * Checkout was dismissed, timed out or the page was hidden: free the Wishes
+ * now, unless Razorpay knows of a payment attempt that has not failed. Then
+ * the Holds stay and the webhook or the Hold's end decides. If Razorpay
+ * cannot be asked, the Holds stay too.
+ */
 export async function releaseBasket(
   basketId: string,
   now: Date = new Date()
 ): Promise<boolean> {
+  const [basket] = await db
+    .select({
+      paymentId: giftBasket.paymentId,
+      razorpayOrderId: giftBasket.razorpayOrderId,
+      status: giftBasket.status,
+    })
+    .from(giftBasket)
+    .where(eq(giftBasket.id, basketId));
+  if (!basket || basket.status !== "open" || basket.paymentId) {
+    return false;
+  }
+  if (basket.razorpayOrderId) {
+    const razorpay = giftRazorpay();
+    if (!razorpay) {
+      return false;
+    }
+    try {
+      const attempts = await razorpay.client.listOrderPayments(
+        basket.razorpayOrderId
+      );
+      if (
+        attempts.unreadable > 0 ||
+        attempts.items.some((payment) => IN_FLIGHT.has(payment.status))
+      ) {
+        return false;
+      }
+    } catch (error) {
+      const log = createRequestLogger({
+        method: "POST",
+        path: "/api/gift-a-smile/baskets/:id/release",
+      });
+      log.set({ step: "order_payments" });
+      log.error(error instanceof Error ? error : String(error));
+      log.emit();
+      return false;
+    }
+  }
   return await releaseHolds(basketId, now);
 }
 
@@ -443,6 +540,44 @@ const PAID: readonly GiftBasketStatus[] = [
   "partly_refunded",
   "refunded",
 ];
+
+export interface BasketState {
+  funded: string[];
+  receipt: boolean;
+  refunded: string[];
+  status: BasketResult["status"] | "expired" | "open";
+}
+
+/**
+ * `GET baskets/:id`: where a Basket stands, for a page that reloaded or lost
+ * its Checkout sheet. `open` while the Hold lasts, `expired` once it has
+ * ended unpaid, otherwise what the payment did.
+ */
+export async function basketState(
+  basketId: string,
+  now: Date = new Date()
+): Promise<BasketState | null> {
+  const [basket] = await db
+    .select({
+      holdExpiresAt: giftBasket.holdExpiresAt,
+      status: giftBasket.status,
+    })
+    .from(giftBasket)
+    .where(eq(giftBasket.id, basketId));
+  if (!basket) {
+    return null;
+  }
+  if (PAID.includes(basket.status)) {
+    return await basketResult(basketId);
+  }
+  const live = basket.status === "open" && basket.holdExpiresAt > now;
+  return {
+    funded: [],
+    receipt: false,
+    refunded: [],
+    status: live ? "open" : "expired",
+  };
+}
 
 /** What the website shows after Checkout; `pending` until a payment is recorded. */
 export async function basketResult(

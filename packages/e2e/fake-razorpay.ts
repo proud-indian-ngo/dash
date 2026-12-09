@@ -1,6 +1,6 @@
 /**
  * A stand-in for the Razorpay API calls the Gift a Smile checkout makes
- * (orders, payment fetch, capture, refund), served by the fake GoWA server
+ * (orders, an order's payments, payment fetch, capture, refund), served by the fake GoWA server
  * under `/razorpay/v1` so E2E needs no further port. The app reaches it
  * through `RAZORPAY_E2E_API_URL`. It follows the rules pi-dash depends on:
  * a capture must equal the authorised amount, nothing is refunded before
@@ -134,6 +134,18 @@ export const razorpayRoutes: Record<string, Record<string, Handler>> = {
       };
       orders.set(order.id, order);
       return Response.json(order);
+    },
+  },
+  "/razorpay/v1/orders/:id/payments": {
+    GET: (request) => {
+      const items = [...payments.values()].filter(
+        (payment) => payment.order_id === request.params.id
+      );
+      return Response.json({
+        count: items.length,
+        entity: "collection",
+        items,
+      });
     },
   },
   "/razorpay/v1/payments/:id": {

@@ -168,6 +168,8 @@ export const giftBasket = privateSchema.table(
       .notNull()
       .references(() => giftCampaign.id, { onDelete: "restrict" }),
     city: text("city"),
+    /** The website's key for one press of Pay; a repeat finds this Basket. */
+    clientKey: uuid("client_key"),
     createdAt: timestamp("created_at").notNull(),
     donorEmail: text("donor_email").notNull(),
     donorName: text("donor_name").notNull(),
@@ -205,6 +207,7 @@ export const giftBasket = privateSchema.table(
   (t) => [
     uniqueIndex("gift_basket_order_ref_uidx").on(t.orderRef),
     uniqueIndex("gift_basket_razorpay_order_uidx").on(t.razorpayOrderId),
+    uniqueIndex("gift_basket_client_key_uidx").on(t.clientKey),
     index("gift_basket_open_hold_idx").on(t.status, t.holdExpiresAt),
   ]
 );

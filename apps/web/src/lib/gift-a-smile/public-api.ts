@@ -142,6 +142,26 @@ export function giftJson(
 
 const MAX_WRITE_BODY_BYTES = 32 * 1024;
 
+/** The rate limit of the Basket routes; a refusal, or null to go on. */
+export function giftRateLimited(
+  request: Request,
+  bucket: string,
+  perMinute: number
+): Response | null {
+  const rateLimit = checkRateLimit(
+    `gift-a-smile:${bucket}:${trustedClientIp(request) ?? "unknown"}`,
+    perMinute
+  );
+  if (rateLimit.allowed) {
+    return null;
+  }
+  const limited = rateLimitResponse(rateLimit);
+  for (const [key, value] of Object.entries(giftCorsHeaders(request))) {
+    limited.headers.set(key, value);
+  }
+  return limited;
+}
+
 /**
  * The gate every public write passes: the rate limit, then a small JSON
  * body. Answers with the refusal, or the parsed body.
@@ -151,15 +171,8 @@ export async function giftWriteBody(
   bucket: string,
   perMinute: number
 ): Promise<{ body: unknown } | { response: Response }> {
-  const rateLimit = checkRateLimit(
-    `gift-a-smile:${bucket}:${trustedClientIp(request) ?? "unknown"}`,
-    perMinute
-  );
-  if (!rateLimit.allowed) {
-    const limited = rateLimitResponse(rateLimit);
-    for (const [key, value] of Object.entries(giftCorsHeaders(request))) {
-      limited.headers.set(key, value);
-    }
+  const limited = giftRateLimited(request, bucket, perMinute);
+  if (limited) {
     return { response: limited };
   }
   const read = await readRequestBody(request, {

@@ -4,7 +4,9 @@ import { createRequestLogger } from "evlog";
 
 import { trustedClientIp } from "@/lib/client-ip";
 import {
+  basketForClientKey,
   basketInputSchema,
+  type CreateBasketResult,
   createBasket,
   fieldErrors,
   GIFT_CHECKOUT_TIMEOUT,
@@ -45,28 +47,34 @@ export const Route = createFileRoute("/api/gift-a-smile/baskets/")({
             422
           );
         }
-        const human = await verifyTurnstileToken(
-          parsed.data.turnstileToken,
-          GIFT_BASKET_TURNSTILE_ACTION,
-          trustedClientIp(request) ?? null
-        );
-        if (!human) {
-          return giftJson(
-            request,
-            {
-              error: "invalid",
-              fields: { turnstileToken: "The check failed; try again" },
-            },
-            422
-          );
-        }
         const log = createRequestLogger({
           method: "POST",
           path: "/api/gift-a-smile/baskets",
         });
         log.set({ wishes: parsed.data.wishes.length });
         try {
-          const result = await createBasket(parsed.data);
+          // A repeat of one press of Pay gets the Basket it already made.
+          let result: CreateBasketResult | null = parsed.data.clientKey
+            ? await basketForClientKey(parsed.data.clientKey)
+            : null;
+          if (!result) {
+            const human = await verifyTurnstileToken(
+              parsed.data.turnstileToken,
+              GIFT_BASKET_TURNSTILE_ACTION,
+              trustedClientIp(request) ?? null
+            );
+            if (!human) {
+              return giftJson(
+                request,
+                {
+                  error: "invalid",
+                  fields: { turnstileToken: "The check failed; try again" },
+                },
+                422
+              );
+            }
+            result = await createBasket(parsed.data);
+          }
           log.set({ outcome: result.kind });
           log.emit();
           if (result.kind === "closed") {

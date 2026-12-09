@@ -118,6 +118,8 @@ export interface RazorpayClient {
   fetchPayment(paymentId: string): Promise<RazorpayPayment | null>;
   fetchRefund(refundId: string): Promise<RazorpayRefund | null>;
   fetchSettlement(settlementId: string): Promise<RazorpaySettlement | null>;
+  /** Every payment attempt against one order, failed ones included. */
+  listOrderPayments(orderId: string): Promise<Listing<RazorpayPayment>>;
   listPaymentRefunds(paymentId: string): Promise<Listing<RazorpayRefund>>;
   listPayments(window: UnixWindow): Promise<Listing<RazorpayPayment>>;
   listRefunds(window: UnixWindow): Promise<Listing<RazorpayRefund>>;
@@ -351,6 +353,12 @@ export function createRazorpayClient(
         `/refunds/${encodeURIComponent(refundId)}`,
         razorpayRefundSchema,
         "refund"
+      ),
+    listOrderPayments: (orderId) =>
+      list(
+        `/orders/${encodeURIComponent(orderId)}/payments`,
+        null,
+        razorpayPaymentSchema
       ),
     listPaymentRefunds: (paymentId) =>
       list(
