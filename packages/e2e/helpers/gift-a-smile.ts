@@ -275,6 +275,16 @@ async function handoverNoteQueued(basketId: string) {
   return Number(row?.n ?? 0) > 0;
 }
 
+/** True once no automatic refund job is queued, retrying or running. */
+async function refundJobsSettled() {
+  const [row] = await db.execute<{ n: number }>(
+    sql`select count(*)::int as n from pgboss.job
+        where name = 'gift-a-smile-refund'
+          and state in ('created', 'retry', 'active')`
+  );
+  return Number(row?.n ?? 0) === 0;
+}
+
 if (import.meta.main) {
   const [action, argument = ""] = process.argv.slice(2);
   let output: unknown = {};
@@ -288,6 +298,8 @@ if (import.meta.main) {
     await lapseHolds();
   } else if (action === "close") {
     await closeCampaign();
+  } else if (action === "refund-jobs-settled") {
+    output = await refundJobsSettled();
   } else if (action === "handover-note-queued") {
     output = await handoverNoteQueued(argument);
   } else if (action === "handover-note-link") {

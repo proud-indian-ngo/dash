@@ -212,7 +212,11 @@ export const giftBasket = privateSchema.table(
     paymentId: text("payment_id"),
     pincode: text("pincode"),
     razorpayOrderId: text("razorpay_order_id"),
-    /** The automatic refund for Wishes someone else took. */
+    /**
+     * The automatic refund for Wishes someone else took: its amount is set
+     * once, when the payment is settled, and its id once Razorpay made it.
+     * A refund finance makes for one Wish is not counted here.
+     */
     refundId: text("refund_id"),
     refundPaise: bigint("refund_paise", { mode: "number" })
       .default(0)

@@ -162,7 +162,7 @@ function GiftAttentionRoute() {
             </div>
             {row.kind === "refund_failed" ? null : (
               <>
-                {row.hasBasket ? (
+                {row.hasBasket && row.kind !== "second_payment" ? (
                   <Button
                     onClick={() => setAssigning(row)}
                     size="sm"

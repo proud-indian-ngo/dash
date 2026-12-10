@@ -9,8 +9,10 @@
  *
  * A spec plays the donor: `POST /razorpay/__pay { orderId, status }` makes
  * the payment Checkout would, `GET /razorpay/__refunds?payment=<id>` lists
- * its refunds, `GET /razorpay/__orders/<id>` shows what the order carried
- * and `POST /razorpay/__reset` forgets everything.
+ * its refunds, `GET /razorpay/__orders/<id>` shows what the order carried,
+ * `POST /razorpay/__fail-refunds { suffix }` refuses refunds whose
+ * idempotency key ends so (null stops it) and `POST /razorpay/__reset`
+ * forgets everything.
  */
 interface Order {
   amount: number;
@@ -49,6 +51,8 @@ const orders = new Map<string, Order>();
 const payments = new Map<string, Payment>();
 const refunds = new Map<string, Refund>();
 const refundsByKey = new Map<string, Refund>();
+/** Refunds whose idempotency key ends with this are refused, as an outage would. */
+let failingRefundSuffix: string | null = null;
 
 const run = Date.now().toString(36);
 let counter = 0;
@@ -68,6 +72,13 @@ type Handler = (
 ) => Promise<Response> | Response;
 
 export const razorpayRoutes: Record<string, Record<string, Handler>> = {
+  "/razorpay/__fail-refunds": {
+    POST: async (request) => {
+      const { suffix } = (await request.json()) as { suffix: string | null };
+      failingRefundSuffix = suffix;
+      return Response.json({});
+    },
+  },
   "/razorpay/__orders/:id": {
     GET: (request) => {
       const order = orders.get(request.params.id ?? "");
@@ -120,6 +131,7 @@ export const razorpayRoutes: Record<string, Record<string, Handler>> = {
       payments.clear();
       refunds.clear();
       refundsByKey.clear();
+      failingRefundSuffix = null;
       return Response.json({});
     },
   },
@@ -221,6 +233,9 @@ export const razorpayRoutes: Record<string, Record<string, Handler>> = {
         return refuse("The id provided does not exist", 404);
       }
       const key = request.headers.get("x-refund-idempotency") ?? "";
+      if (failingRefundSuffix !== null && key.endsWith(failingRefundSuffix)) {
+        return refuse("The server encountered an error", 500);
+      }
       const repeated = refundsByKey.get(key);
       if (repeated) {
         return Response.json(repeated);

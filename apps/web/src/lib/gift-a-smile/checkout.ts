@@ -722,6 +722,19 @@ function secondPayment(paymentId: string): "second_payment" {
   return "second_payment";
 }
 
+/** Lists a second payment for a person to keep or refund. */
+async function listSecondPayment(
+  payment: PaymentFacts,
+  basketId: string
+): Promise<void> {
+  await recordGiftAttention({
+    amountPaise: payment.amount,
+    basketId,
+    kind: "second_payment",
+    paymentId: payment.id,
+  });
+}
+
 /**
  * Applies a payment to its Basket, once. Called by the webhook and by
  * confirm, in either order; the Basket's row lock and its payment id make
@@ -744,9 +757,11 @@ export async function settleGiftPayment(
     return "not_a_basket";
   }
   if (known.paymentId) {
-    return known.paymentId !== payment.id && isCapturedPayment(payment)
-      ? secondPayment(payment.id)
-      : "already_settled";
+    if (known.paymentId !== payment.id && isCapturedPayment(payment)) {
+      await listSecondPayment(payment, known.id);
+      return secondPayment(payment.id);
+    }
+    return "already_settled";
   }
   let paid = payment;
   if (!isCapturedPayment(payment)) {
@@ -881,6 +896,9 @@ export async function settleGiftPayment(
     );
     return "settled";
   });
+  if (outcome === "second_payment") {
+    await listSecondPayment(paid, known.id);
+  }
   if (outcome === "amount_mismatch") {
     await recordGiftAttention({
       amountPaise: paid.amount,

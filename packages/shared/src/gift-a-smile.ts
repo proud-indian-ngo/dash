@@ -808,12 +808,14 @@ export const giftAttentionKindValues = [
   "unmatched_payment",
   "amount_mismatch",
   "refund_failed",
+  "second_payment",
 ] as const;
 export type GiftAttentionKind = (typeof giftAttentionKindValues)[number];
 
 export const GIFT_ATTENTION_KIND_LABELS: Record<GiftAttentionKind, string> = {
   amount_mismatch: "Amount differs from the Basket",
   refund_failed: "Automatic refund failed",
+  second_payment: "Second payment for one Basket",
   unmatched_payment: "No Basket for this payment",
 };
 

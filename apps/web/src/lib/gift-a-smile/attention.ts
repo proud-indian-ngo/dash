@@ -15,6 +15,7 @@ import z from "zod";
 import { HttpError } from "@/lib/http-error";
 
 import {
+  currentItemPrice,
   giftRazorpay,
   refundTakenWishes,
   settleOrListGiftPayment,
@@ -114,6 +115,12 @@ export async function assignWishes(
     if (item.kind === "refund_failed") {
       throw new HttpError(409, "This donor is owed a refund");
     }
+    if (item.kind === "second_payment") {
+      throw new HttpError(
+        409,
+        "This Basket is already paid. Keep the second payment as a donation or refund it."
+      );
+    }
     if (!item.basketId) {
       throw new HttpError(
         409,
@@ -133,7 +140,12 @@ export async function assignWishes(
     // them, and one of them may be picked again here.
     await tx
       .update(giftWish)
-      .set({ basketId: null, state: "available", updatedAt: now })
+      .set({
+        basketId: null,
+        pricePaise: currentItemPrice,
+        state: "available",
+        updatedAt: now,
+      })
       .where(and(eq(giftWish.basketId, basket.id), eq(giftWish.state, "held")));
     const wishes = await tx
       .select({ id: giftWish.id, pricePaise: giftWish.pricePaise })
@@ -164,9 +176,12 @@ export async function assignWishes(
     await tx.insert(giftBasketWish).values(
       wishes.map((wish) => ({
         basketId: basket.id,
-        messageStatus: basket.message
-          ? ("pending" as const)
-          : ("none" as const),
+        // The donor's words wait for a coordinator: a Message, or a typed
+        // sign-off alone.
+        messageStatus:
+          basket.message || basket.signOffKind === "custom"
+            ? ("pending" as const)
+            : ("none" as const),
         messageText: basket.message,
         pricePaise: wish.pricePaise,
         result: "funded" as const,
@@ -243,10 +258,22 @@ export async function refundAttention(
       receipt: `gas_att_${item.id.replaceAll("-", "")}`.slice(0, 40),
     });
   }
-  await db
-    .update(giftAttention)
-    .set(resolved("refunded", userId))
-    .where(and(eq(giftAttention.id, id), isNull(giftAttention.resolvedAt)));
+  await db.transaction(async (tx) => {
+    const settled = await tx
+      .update(giftAttention)
+      .set(resolved("refunded", userId))
+      .where(and(eq(giftAttention.id, id), isNull(giftAttention.resolvedAt)))
+      .returning({ id: giftAttention.id });
+    // The donor hears of a whole payment sent back, when the Basket tells
+    // us who they are. A failed automatic refund was announced when paid.
+    if (settled.length > 0 && item.basketId && item.kind !== "refund_failed") {
+      await enqueue(
+        "gift-a-smile-refund-note",
+        { attentionId: item.id, basketId: item.basketId },
+        { db: inTransaction(tx), singletonKey: `attention:${item.id}` }
+      );
+    }
+  });
 }
 
 /** The automatic refund went through after all: its item needs nobody. */
@@ -303,10 +330,7 @@ export async function refundWish(
   });
   await db.transaction(async (tx) => {
     const [basket] = await tx
-      .select({
-        campaignId: giftBasket.campaignId,
-        refundPaise: giftBasket.refundPaise,
-      })
+      .select({ campaignId: giftBasket.campaignId })
       .from(giftBasket)
       .where(eq(giftBasket.id, line.basketId))
       .for("update");
@@ -341,7 +365,14 @@ export async function refundWish(
     }
     await tx
       .update(giftWish)
-      .set({ basketId: null, paidPricePaise: null, state, updatedAt: now })
+      .set({
+        basketId: null,
+        paidPricePaise: null,
+        // Back on the list, it takes its Item's price again.
+        ...(state === "available" ? { pricePaise: currentItemPrice } : {}),
+        state,
+        updatedAt: now,
+      })
       .where(eq(giftWish.id, wishId));
     const [kept] = await tx
       .select({ wishId: giftBasketWish.wishId })
@@ -355,8 +386,10 @@ export async function refundWish(
       .limit(1);
     await tx
       .update(giftBasket)
+      // `refundPaise` is the automatic refund alone and stays as settled:
+      // adding this Wish to it would send it again with a failed
+      // automatic refund's retry.
       .set({
-        refundPaise: basket.refundPaise + line.pricePaise,
         status: kept ? "partly_refunded" : "refunded",
         updatedAt: now,
       })

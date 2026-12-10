@@ -9,16 +9,18 @@ import { ListPage } from "../../pages/list-page";
 
 const execFileAsync = promisify(execFile);
 
-async function giftFixture(action: string) {
-  await execFileAsync(
+async function giftFixture<T = unknown>(action: string, argument?: string) {
+  const { stdout } = await execFileAsync(
     "bun",
     [
       "run",
       path.resolve(import.meta.dirname, "../../helpers/gift-a-smile.ts"),
       action,
+      ...(argument ? [argument] : []),
     ],
     { env: process.env }
   );
+  return JSON.parse(stdout.trim()) as T;
 }
 
 const API = "/api/gift-a-smile";
@@ -257,6 +259,79 @@ test.describe("Gift a Smile needs attention and refunds", () => {
         .getByRole("button", { name: "Keep as donation" })
         .click();
       await expect(page.getByText("Nothing needs attention.")).toBeVisible();
+    });
+
+    await test.step("a failed automatic refund is retried for the taken Wish alone", async () => {
+      // Razorpay refuses the automatic refund, and only that one.
+      await donor.post(`${fake}/__fail-refunds`, {
+        data: { suffix: "_taken" },
+      });
+      const confirm = async (basket: Basket, payment: FakePayment) =>
+        (await (
+          await donor.post(`${API}/baskets/${basket.basketId}/confirm`, {
+            data: {
+              razorpay_order_id: basket.orderId,
+              razorpay_payment_id: payment.id,
+              razorpay_signature: createHmac("sha256", KEY_SECRET)
+                .update(`${basket.orderId}|${payment.id}`)
+                .digest("hex"),
+            },
+          })
+        ).json()) as { funded: string[]; refunded: string[]; status: string };
+      // Two Wishes are held, the Hold lapses, and someone else pays for one.
+      const slow = await basketFor([W1, W2]);
+      await giftFixture("lapse-holds");
+      const quick = await basketFor([W2]);
+      expect(await confirm(quick, await pay(quick.orderId))).toMatchObject({
+        funded: [W2],
+      });
+      const late = await pay(slow.orderId);
+      expect(await confirm(slow, late)).toMatchObject({
+        funded: [W1],
+        refunded: [W2],
+        status: "partly_refunded",
+      });
+      const refundsOf = async () =>
+        (
+          (await (
+            await donor.get(`${fake}/__refunds?payment=${late.id}`)
+          ).json()) as { amount: number }[]
+        ).map((refund) => refund.amount);
+      await expect
+        .poll(() => giftFixture("refund-jobs-settled"), { timeout: 90_000 })
+        .toBe(true);
+      expect(await refundsOf()).toEqual([]);
+      await page.goto("/gift-a-smile/attention");
+      await expect(items).toHaveCount(1);
+      await expect(items).toContainText("Automatic refund failed");
+      await expect(items).toContainText("₹850.00");
+
+      // Meanwhile finance refunds the Wish the donor did get.
+      await page.goto("/gift-a-smile/wishes");
+      const row = page.getByRole("row").filter({ hasText: "Giftchild1" });
+      await new ListPage(page).openRowActionAndClick(row, "Refund");
+      await page
+        .getByRole("alertdialog")
+        .getByRole("button", { name: "Refund" })
+        .click();
+      await expect(page.getByText("Refund sent")).toBeVisible();
+      expect(await refundsOf()).toEqual([PRICE]);
+
+      // Razorpay is back: the retry sends the taken Wish's price, not both.
+      await donor.post(`${fake}/__fail-refunds`, { data: { suffix: null } });
+      await page.goto("/gift-a-smile/attention");
+      await items.getByRole("button", { name: "Retry refund" }).click();
+      await page
+        .getByRole("alertdialog")
+        .getByRole("button", { name: "Refund" })
+        .click();
+      await expect(page.getByText("Nothing needs attention.")).toBeVisible();
+      expect(await refundsOf()).toEqual([PRICE, PRICE]);
+      expect(await stateOf(slow.basketId)).toMatchObject({
+        funded: [],
+        refunded: [W1, W2],
+        status: "refunded",
+      });
     });
     await donor.dispose();
   });

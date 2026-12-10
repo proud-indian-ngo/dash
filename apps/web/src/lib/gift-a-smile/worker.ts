@@ -1,5 +1,6 @@
 import { db } from "@pi-dash/db";
 import {
+  giftAttention,
   giftBasket,
   giftBasketWish,
   giftCampaign,
@@ -25,6 +26,9 @@ import {
   refundTakenWishes,
 } from "./checkout";
 import { handoverNoteDue, handoverNoteOptOutUrl } from "./fulfilment";
+
+type GiftRefundNotePayload = GiftBasketJobPayload &
+  ({ attentionId: string } | { wishId: string });
 
 const REGISTERED_KEY = "__gift_a_smile_worker_registered__";
 
@@ -153,8 +157,28 @@ async function refundOrList(basketId: string): Promise<string> {
   }
 }
 
-/** Tells a donor about a refund finance made: the amount and when it arrives. */
-async function sendRefundNote(basketId: string, wishId: string) {
+const REFUND_ARRIVES =
+  "Refunds take 5 to 7 working days to reach the account you paid from.";
+
+async function sendRefundEmail(input: {
+  email: string;
+  key: string;
+  what: string;
+}): Promise<string> {
+  const result = await sendEmail({
+    html: await renderNotificationEmail({
+      heading: "Your Gift a Smile refund",
+      paragraphs: [input.what, REFUND_ARRIVES],
+    }),
+    idempotencyKey: `gift-a-smile-refund-${input.key}`,
+    subject: "Your Gift a Smile refund",
+    to: input.email,
+  });
+  return result.status;
+}
+
+/** Tells a donor about one Wish finance refunded: the amount and when it arrives. */
+async function sendWishRefundNote(basketId: string, wishId: string) {
   const [line] = await db
     .select({
       age: giftWish.age,
@@ -178,19 +202,38 @@ async function sendRefundNote(basketId: string, wishId: string) {
   if (!line) {
     return "not_refunded";
   }
-  const result = await sendEmail({
-    html: await renderNotificationEmail({
-      heading: "Your Gift a Smile refund",
-      paragraphs: [
-        `We have refunded ${formatPaise(line.pricePaise)} for the ${line.item} for a child aged ${line.age} in ${line.neighbourhood}.`,
-        "Refunds take 5 to 7 working days to reach the account you paid from.",
-      ],
-    }),
-    idempotencyKey: `gift-a-smile-refund-${line.orderRef}-${line.publicId}`,
-    subject: "Your Gift a Smile refund",
-    to: line.email,
+  return await sendRefundEmail({
+    email: line.email,
+    key: `${line.orderRef}-${line.publicId}`,
+    what: `We have refunded ${formatPaise(line.pricePaise)} for the ${line.item} for a child aged ${line.age} in ${line.neighbourhood}.`,
   });
-  return result.status;
+}
+
+/** Tells a donor that finance sent a whole payment back from Needs attention. */
+async function sendPaymentRefundNote(basketId: string, attentionId: string) {
+  const [item] = await db
+    .select({
+      amountPaise: giftAttention.amountPaise,
+      email: giftBasket.donorEmail,
+      orderRef: giftBasket.orderRef,
+    })
+    .from(giftAttention)
+    .innerJoin(giftBasket, eq(giftBasket.id, giftAttention.basketId))
+    .where(
+      and(
+        eq(giftAttention.id, attentionId),
+        eq(giftAttention.basketId, basketId),
+        eq(giftAttention.resolution, "refunded")
+      )
+    );
+  if (!item) {
+    return "not_refunded";
+  }
+  return await sendRefundEmail({
+    email: item.email,
+    key: `${item.orderRef}-${attentionId}`,
+    what: `We have refunded your Gift a Smile payment of ${formatPaise(item.amountPaise)} in full.`,
+  });
 }
 
 /** One logged run of a Basket job; a failure throws so pg-boss retries it. */
@@ -249,29 +292,33 @@ export async function registerGiftASmileWorker(
       basketJob("gift-a-smile-refund", refundOrList)
     )
   );
-  await boss.work<GiftBasketJobPayload & { wishId: string }>(
+  await boss.work<GiftRefundNotePayload>(
     "gift-a-smile-refund-note",
-    withDefaultOutput<GiftBasketJobPayload & { wishId: string }>(
-      async (jobs) => {
-        for (const job of jobs) {
-          const log = createRequestLogger({
-            method: "JOB",
-            path: "gift-a-smile-refund-note",
+    withDefaultOutput<GiftRefundNotePayload>(async (jobs) => {
+      for (const job of jobs) {
+        const log = createRequestLogger({
+          method: "JOB",
+          path: "gift-a-smile-refund-note",
+        });
+        log.set({ basketId: job.data.basketId });
+        try {
+          log.set({
+            outcome:
+              "wishId" in job.data
+                ? await sendWishRefundNote(job.data.basketId, job.data.wishId)
+                : await sendPaymentRefundNote(
+                    job.data.basketId,
+                    job.data.attentionId
+                  ),
           });
-          log.set({ basketId: job.data.basketId });
-          try {
-            log.set({
-              outcome: await sendRefundNote(job.data.basketId, job.data.wishId),
-            });
-          } catch (error) {
-            log.error(error instanceof Error ? error : String(error));
-            throw error;
-          } finally {
-            log.emit();
-          }
+        } catch (error) {
+          log.error(error instanceof Error ? error : String(error));
+          throw error;
+        } finally {
+          log.emit();
         }
       }
-    )
+    })
   );
   await boss.work<Record<string, never>>(
     "gift-a-smile-reconcile",

@@ -1,4 +1,4 @@
-CREATE TYPE "private"."gift_attention_kind" AS ENUM('unmatched_payment', 'amount_mismatch', 'refund_failed');--> statement-breakpoint
+CREATE TYPE "private"."gift_attention_kind" AS ENUM('unmatched_payment', 'amount_mismatch', 'refund_failed', 'second_payment');--> statement-breakpoint
 CREATE TYPE "private"."gift_attention_resolution" AS ENUM('assigned', 'kept', 'refunded');--> statement-breakpoint
 CREATE TABLE "private"."gift_attention" (
 	"amount_paise" bigint NOT NULL,
