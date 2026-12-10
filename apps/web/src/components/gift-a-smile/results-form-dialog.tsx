@@ -9,7 +9,6 @@ import z from "zod";
 import { FormActions } from "@/components/form/form-actions";
 import { FormLayout } from "@/components/form/form-layout";
 import { InputField } from "@/components/form/input-field";
-import { TextareaField } from "@/components/form/textarea-field";
 import {
   Dialog,
   DialogContent,
@@ -26,34 +25,7 @@ const httpsLink = z
   .max(500)
   .refine((value) => value.startsWith("https://"), "Use an https link");
 
-/** One photo per line: its link, a space, then what the photo shows. */
-function parsePhotos(text: string): { alt: string; url: string }[] | null {
-  const photos: { alt: string; url: string }[] = [];
-  for (const line of text.split("\n")) {
-    const trimmed = line.trim();
-    if (!trimmed) {
-      continue;
-    }
-    const gap = trimmed.search(/\s/);
-    const url = gap === -1 ? trimmed : trimmed.slice(0, gap);
-    const alt = gap === -1 ? "" : trimmed.slice(gap).trim();
-    if (!(httpsLink.safeParse(url).success && alt) || alt.length > 200) {
-      return null;
-    }
-    photos.push({ alt, url });
-  }
-  return photos.length > 12 ? null : photos;
-}
-
-const formSchema = z.object({
-  photos: z
-    .string()
-    .refine(
-      (value) => parsePhotos(value) !== null,
-      "Each line needs an https link, then a short description. Twelve photos at most."
-    ),
-  photosUrl: httpsLink,
-});
+const formSchema = z.object({ photosUrl: httpsLink });
 
 interface ResultsFormProps {
   campaign: GiftCampaignView;
@@ -65,18 +37,13 @@ function ResultsForm({ campaign, onOpenChange, onSaved }: ResultsFormProps) {
   const publish = useServerFn(publishGiftResults);
   const form = useForm({
     defaultValues: {
-      photos: campaign.resultPhotos
-        .map((photo) => `${photo.url} ${photo.alt}`)
-        .join("\n"),
       photosUrl: campaign.photosUrl ?? "",
     },
     onSubmit: async ({ value }) => {
-      const photos = parsePhotos(value.photos) ?? [];
       try {
         await publish({
           data: {
             campaignId: campaign.id,
-            photos,
             photosUrl: value.photosUrl.trim(),
           },
         });
@@ -107,12 +74,6 @@ function ResultsForm({ campaign, onOpenChange, onSaved }: ResultsFormProps) {
         name="photosUrl"
         placeholder="https://"
       />
-      <TextareaField
-        description="Group photos only, approved for the public. One per line: the image link, a space, then what the photo shows."
-        label="Photos on the website"
-        name="photos"
-        rows={5}
-      />
       <FormActions
         disableWhenInvalid={false}
         onCancel={cancel}
@@ -123,7 +84,7 @@ function ResultsForm({ campaign, onOpenChange, onSaved }: ResultsFormProps) {
   );
 }
 
-/** Publishes the season's totals and photos to the website's feed. */
+/** Publishes the season's totals and the approved photos to the website's feed. */
 export function ResultsFormDialog({
   open,
   ...props

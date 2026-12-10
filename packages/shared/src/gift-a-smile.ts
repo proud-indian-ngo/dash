@@ -808,6 +808,11 @@ export function giftCardFor(input: {
   };
 }
 
+/** Where the dashboard at `origin` serves an approved handover photo. */
+export function giftPhotoUrlAt(origin: string, photoId: string): string {
+  return new URL(`/api/gift-a-smile/photos/${photoId}`, origin).toString();
+}
+
 /** The totals the feed publishes after handover, split by who paid. */
 export function buildGiftResults(
   wishes: readonly {

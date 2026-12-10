@@ -30,6 +30,11 @@ export const avatarUploadSchema = z.object({
   fileSize: imageUploadFields.fileSize.max(MAX_AVATAR_IMAGE_SIZE_BYTES),
 });
 
+export const giftImageUploadSchema = z.object({
+  ...imageUploadFields,
+  fileSize: imageUploadFields.fileSize.max(MAX_IMAGE_SIZE_BYTES),
+});
+
 export const eventEditorUploadSchema = z.object({
   ...imageUploadFields,
   eventId: z.string().refine(isAssetId, "Invalid event ID"),

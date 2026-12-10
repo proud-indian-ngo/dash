@@ -510,14 +510,11 @@ const publicUrl = z
 
 export const resultsInputSchema = z.object({
   campaignId: z.uuid(),
-  photos: z
-    .array(z.object({ alt: z.string().trim().min(1).max(200), url: publicUrl }))
-    .max(12),
   photosUrl: publicUrl,
 });
 export type ResultsInput = z.infer<typeof resultsInputSchema>;
 
-/** Publishes the totals and photos to the website's feed. Group photos only, approved beforehand. */
+/** Publishes the totals and the approved photos to the website's feed. */
 export async function publishResults(input: ResultsInput): Promise<void> {
   const campaign = await campaignOf(input.campaignId);
   if (campaign.status !== "handed_over") {
@@ -528,7 +525,6 @@ export async function publishResults(input: ResultsInput): Promise<void> {
     .update(giftCampaign)
     .set({
       photosUrl: input.photosUrl,
-      resultPhotos: input.photos,
       resultsPublishedAt: now,
       updatedAt: now,
     })

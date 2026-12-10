@@ -57,6 +57,7 @@ const normalizeMimeType = (mimeType: string): string =>
 function uploadPolicy(sourceKey: string, mimeType: string) {
   if (
     sourceKey.includes("/avatars/tmp/") ||
+    sourceKey.includes("/gift-a-smile/tmp/") ||
     sourceKey.includes("/updates/tmp/")
   ) {
     return {

@@ -63,7 +63,7 @@ const R2_SUBFOLDERS = {
 
 function assertImageUploadRateLimit(
   userId: string,
-  surface: "avatars" | "updates",
+  surface: "avatars" | "gift-a-smile" | "updates",
   action: "sign" | "finalize"
 ): void {
   const limit = surface === "avatars" ? 20 : 100;

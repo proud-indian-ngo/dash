@@ -79,6 +79,10 @@ export async function isProtectedR2ObjectReferenced(
       SELECT 1 FROM private.contribution_receipt_snapshot WHERE pdf_key = ${r2Key}
       UNION ALL
       SELECT 1 FROM private.contribution_receipt_snapshot WHERE signature_key = ${r2Key}
+      UNION ALL
+      SELECT 1 FROM private.gift_photo WHERE object_key = ${r2Key}
+      UNION ALL
+      SELECT 1 FROM private.gift_block WHERE logo_key = ${r2Key}
     ) AS referenced
   `);
 

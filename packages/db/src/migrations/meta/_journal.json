@@ -1506,6 +1506,13 @@
       "when": 1796885081026,
       "tag": "0214_gift_a_smile_whatsapp",
       "breakpoints": true
+    },
+    {
+      "idx": 215,
+      "version": "7",
+      "when": 1796886085684,
+      "tag": "0215_gift_a_smile_photos",
+      "breakpoints": true
     }
   ]
 }

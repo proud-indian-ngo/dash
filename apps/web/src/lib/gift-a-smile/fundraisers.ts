@@ -41,6 +41,8 @@ import z from "zod";
 
 import { HttpError } from "@/lib/http-error";
 
+import { giftLogoUrl } from "./images";
+
 /**
  * Server-only. Fundraisers: donor-made pages that count Wishes funded
  * through them. Rules: docs/architecture/gift-a-smile-fundraisers.md.
@@ -216,7 +218,8 @@ export async function publicFundraiser(
   // A company's Fundraiser also counts the Wishes its Block has paid for.
   const [block] = await db
     .select({
-      logoUrl: giftBlock.logoUrl,
+      id: giftBlock.id,
+      logoKey: giftBlock.logoKey,
       name: giftBlock.companyName,
       wishes: count(giftWish.id),
     })
@@ -232,7 +235,12 @@ export async function publicFundraiser(
     .limit(1);
   const donors = await progress(row);
   return {
-    company: block ? { logoUrl: block.logoUrl, name: block.name } : null,
+    company: block
+      ? {
+          logoUrl: block.logoKey ? giftLogoUrl(block.id, block.logoKey) : null,
+          name: block.name,
+        }
+      : null,
     contributors:
       block && block.wishes > 0
         ? [{ name: block.name, wishes: block.wishes }, ...donors.contributors]

@@ -68,7 +68,7 @@ export function giftMethodNotAllowed(
 export interface GiftReadDeps {
   cache: TtlCache<PublicGiftSource>;
   checkRateLimit: typeof checkRateLimit;
-  getSource: typeof getPublicGiftSource;
+  getSource: () => Promise<PublicGiftSource>;
   now: () => number;
 }
 
@@ -78,7 +78,7 @@ const defaultDeps: GiftReadDeps = {
     ttlMs: SOURCE_TTL_MS,
   }),
   checkRateLimit,
-  getSource: getPublicGiftSource,
+  getSource: () => getPublicGiftSource(env.BETTER_AUTH_URL),
   now: Date.now,
 };
 

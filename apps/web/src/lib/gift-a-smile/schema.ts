@@ -91,7 +91,8 @@ export interface GiftCampaignView {
   handoverDates: string[];
   photosUrl: string | null;
   programmeId: string | null;
-  resultPhotos: { alt: string; url: string }[];
+  /** Uploaded handover photos; the website shows the approved ones. */
+  photos: { alt: string; approved: boolean; id: string; url: string }[];
   resultsPublishedAt: number | null;
   id: string;
   items: GiftItemView[];

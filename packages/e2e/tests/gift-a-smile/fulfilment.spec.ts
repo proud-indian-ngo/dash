@@ -1,5 +1,6 @@
 import { execFile } from "node:child_process";
 import { createHmac } from "node:crypto";
+import { readFile } from "node:fs/promises";
 import path from "node:path";
 import { promisify } from "node:util";
 
@@ -27,6 +28,12 @@ const API = "/api/gift-a-smile";
 const KEY_SECRET = "e2e-razorpay-key-secret";
 const [W1, W2] = ["e2eful01", "e2eful02"];
 const BELLANDUR = "Bellandur, Bengaluru";
+/** A synthetic 8 by 8 image standing in for a group photo. */
+const PHOTO = path.resolve(
+  import.meta.dirname,
+  "../../fixtures/images/payment-screenshot.png"
+);
+const PHOTO_ALT = "Children at the Bellandur centre with their gifts";
 const WHITEFIELD = "Whitefield, Bengaluru";
 
 test.describe("Gift a Smile fulfilment", () => {
@@ -232,20 +239,52 @@ test.describe("Gift a Smile fulfilment", () => {
       ).toBeVisible();
     });
 
+    let photoUrl = "";
+    await test.step("a photo is checked by a coordinator before it is public", async () => {
+      await page.getByRole("button", { name: "Add photo" }).click();
+      const dialog = page.getByRole("dialog", { name: "Add photo" });
+      await dialog.getByLabel("Image").setInputFiles(PHOTO);
+      // A description naming a child on the list is refused.
+      await dialog
+        .getByLabel("What the photo shows")
+        .fill("Giftchild1 with her gift");
+      await dialog.getByRole("button", { name: "Add photo" }).click();
+      await expect(page.getByText(/names a child on the list/)).toBeVisible();
+      await dialog.getByLabel("Image").setInputFiles(PHOTO);
+      await dialog.getByLabel("What the photo shows").fill(PHOTO_ALT);
+      await dialog.getByRole("button", { name: "Add photo" }).click();
+      await expect(dialog).toBeHidden();
+      const row = page.getByRole("listitem").filter({ hasText: PHOTO_ALT });
+      await expect(row.getByText("Waiting for a check")).toBeVisible();
+      photoUrl =
+        (await row.getByRole("img", { name: PHOTO_ALT }).getAttribute("src")) ??
+        "";
+      expect(photoUrl).toMatch(/\/api\/gift-a-smile\/photos\/[0-9a-f-]{36}$/);
+      // The coordinator sees it to check it; the public does not.
+      const preview = await page.request.get(photoUrl);
+      expect(preview.status()).toBe(200);
+      expect(preview.headers()["cache-control"]).toContain("no-store");
+      expect((await donor.get(photoUrl)).status()).toBe(404);
+      await row.getByRole("button", { name: "Row actions" }).click();
+      await page.getByRole("menuitem", { name: "Approve" }).click();
+      await page
+        .getByRole("alertdialog")
+        .getByRole("button", { name: "Approve" })
+        .click();
+      await expect(row.getByText("Approved", { exact: true })).toBeVisible();
+      // Approved, but the results are not out yet.
+      expect((await donor.get(photoUrl)).status()).toBe(404);
+    });
+
     await test.step("results reach the feed and the delivery note goes once", async () => {
       await page.getByRole("button", { name: "Publish results" }).click();
       const dialog = page.getByRole("dialog", { name: "Publish results" });
       await dialog
         .getByLabel("Photos link")
         .fill("https://photos.example.com/gift-a-smile");
-      await dialog
-        .getByLabel("Photos on the website")
-        .fill(
-          "https://photos.example.com/group-1.jpg Children at the Bellandur centre with their gifts"
-        );
       await dialog.getByRole("button", { name: "Publish results" }).click();
       await expect(
-        page.getByText(/Published on .* with 1 photo\./)
+        page.getByText(/Published on .* with 1 approved photo\./)
       ).toBeVisible();
       await expect
         .poll(
@@ -258,13 +297,16 @@ test.describe("Gift a Smile fulfilment", () => {
           covered: 2,
           granted: 4,
           neighbourhoods: [BELLANDUR, WHITEFIELD],
-          photos: [
-            {
-              alt: "Children at the Bellandur centre with their gifts",
-              url: "https://photos.example.com/group-1.jpg",
-            },
-          ],
+          photos: [{ alt: PHOTO_ALT, url: photoUrl }],
         });
+      // Served from the dashboard's origin, the same bytes that were uploaded.
+      const served = await donor.get(photoUrl);
+      expect(served.status()).toBe(200);
+      expect(served.headers()["content-type"]).toBe("image/png");
+      expect(served.headers()["cache-control"]).toContain("public");
+      expect(Buffer.compare(await served.body(), await readFile(PHOTO))).toBe(
+        0
+      );
       // One donor says no through the link in the confirmation. Opening
       // the link asks; only the button records the choice.
       const link = await giftFixture<string>("handover-note-link", optingOut);

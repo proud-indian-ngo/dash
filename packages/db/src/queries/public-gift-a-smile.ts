@@ -1,14 +1,16 @@
-import type {
-  PublicGiftCampaignSource,
-  PublicGiftWishSource,
+import {
+  giftPhotoUrlAt,
+  type PublicGiftCampaignSource,
+  type PublicGiftWishSource,
 } from "@pi-dash/shared/gift-a-smile";
-import { and, asc, desc, eq, inArray, isNull } from "drizzle-orm";
+import { and, asc, desc, eq, inArray, isNotNull, isNull } from "drizzle-orm";
 
 import { db } from "..";
 import {
   giftBasket,
   giftCampaign,
   giftFundraiser,
+  giftPhoto,
   giftWish,
 } from "../schema/private/gift-a-smile";
 
@@ -20,15 +22,17 @@ export interface PublicGiftSource {
 /**
  * What the public Gift a Smile API may read: the newest Campaign and its
  * Wishes that are not withdrawn. Allow-list: it never joins `gift_wish_child`.
+ * Approved photos show once the results are published, served from `origin`.
  */
-export async function getPublicGiftSource(): Promise<PublicGiftSource> {
+export async function getPublicGiftSource(
+  origin: string
+): Promise<PublicGiftSource> {
   const [campaign] = await db
     .select({
       closesAt: giftCampaign.closesAt,
       handoverDates: giftCampaign.handoverDates,
       id: giftCampaign.id,
       opensAt: giftCampaign.opensAt,
-      resultPhotos: giftCampaign.resultPhotos,
       resultsPublishedAt: giftCampaign.resultsPublishedAt,
       slug: giftCampaign.slug,
       status: giftCampaign.status,
@@ -67,12 +71,28 @@ export async function getPublicGiftSource(): Promise<PublicGiftSource> {
     )
     // A stable order, so the website's rebuild check sees no false changes.
     .orderBy(asc(giftWish.neighbourhood), asc(giftWish.publicId));
+  const photos = campaign.resultsPublishedAt
+    ? await db
+        .select({ alt: giftPhoto.alt, id: giftPhoto.id })
+        .from(giftPhoto)
+        .where(
+          and(
+            eq(giftPhoto.campaignId, campaign.id),
+            isNotNull(giftPhoto.approvedAt)
+          )
+        )
+        .orderBy(asc(giftPhoto.createdAt))
+    : null;
   return {
     campaign: {
       closesAt: campaign.closesAt.getTime(),
       handoverDates: campaign.handoverDates,
       opensAt: campaign.opensAt.getTime(),
-      resultPhotos: campaign.resultsPublishedAt ? campaign.resultPhotos : null,
+      resultPhotos:
+        photos?.map((photo) => ({
+          alt: photo.alt,
+          url: giftPhotoUrlAt(origin, photo.id),
+        })) ?? null,
       slug: campaign.slug,
       status: campaign.status,
       title: campaign.title,

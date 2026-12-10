@@ -21,7 +21,7 @@ const WEBSITE_DISPATCH_EVENT = "gift-a-smile-changed";
  */
 const checkGiftASmileDeploy = createPublicEventsDeployCheck({
   fetchEvents: async () => {
-    const source = await getPublicGiftSource();
+    const source = await getPublicGiftSource(env.BETTER_AUTH_URL);
     return buildGiftFeed(source.campaign, source.wishes, Date.now());
   },
   postHook: (token) =>

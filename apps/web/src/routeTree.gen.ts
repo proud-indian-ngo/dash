@@ -173,6 +173,8 @@ import { Route as AppWhatsappGroupsGroupIdJoinRouteImport } from './routes/_app/
 import { Route as ApiGiftASmileBasketsIndexRouteImport } from './routes/api/gift-a-smile/baskets/index'
 import { Route as ApiGiftASmileFundraisersIndexRouteImport } from './routes/api/gift-a-smile/fundraisers/index'
 import { Route as ApiGiftASmileFundraisersSlugRouteImport } from './routes/api/gift-a-smile/fundraisers/$slug'
+import { Route as ApiGiftASmileLogosIdRouteImport } from './routes/api/gift-a-smile/logos.$id'
+import { Route as ApiGiftASmilePhotosIdRouteImport } from './routes/api/gift-a-smile/photos.$id'
 import { Route as ApiImmichOriginalIdRouteImport } from './routes/api/immich/original.$id'
 import { Route as ApiImmichThumbnailIdRouteImport } from './routes/api/immich/thumbnail.$id'
 import { Route as ApiJobsIdCancelRouteImport } from './routes/api/jobs/$id/cancel'
@@ -1061,6 +1063,16 @@ const ApiGiftASmileFundraisersSlugRoute =
     path: '/api/gift-a-smile/fundraisers/$slug',
     getParentRoute: () => rootRouteImport,
   } as any)
+const ApiGiftASmileLogosIdRoute = ApiGiftASmileLogosIdRouteImport.update({
+  id: '/api/gift-a-smile/logos/$id',
+  path: '/api/gift-a-smile/logos/$id',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const ApiGiftASmilePhotosIdRoute = ApiGiftASmilePhotosIdRouteImport.update({
+  id: '/api/gift-a-smile/photos/$id',
+  path: '/api/gift-a-smile/photos/$id',
+  getParentRoute: () => rootRouteImport,
+} as any)
 const ApiImmichOriginalIdRoute = ApiImmichOriginalIdRouteImport.update({
   id: '/api/immich/original/$id',
   path: '/api/immich/original/$id',
@@ -1447,6 +1459,8 @@ export interface FileRoutesByFullPath {
   '/settings/roles/$roleId': typeof AppSettingsRolesRoleIdRoute
   '/whatsapp-groups/$groupId/join': typeof AppWhatsappGroupsGroupIdJoinRoute
   '/api/gift-a-smile/fundraisers/$slug': typeof ApiGiftASmileFundraisersSlugRoute
+  '/api/gift-a-smile/logos/$id': typeof ApiGiftASmileLogosIdRoute
+  '/api/gift-a-smile/photos/$id': typeof ApiGiftASmilePhotosIdRoute
   '/api/immich/original/$id': typeof ApiImmichOriginalIdRoute
   '/api/immich/thumbnail/$id': typeof ApiImmichThumbnailIdRoute
   '/api/jobs/$id/cancel': typeof ApiJobsIdCancelRoute
@@ -1636,6 +1650,8 @@ export interface FileRoutesByTo {
   '/settings/roles/$roleId': typeof AppSettingsRolesRoleIdRoute
   '/whatsapp-groups/$groupId/join': typeof AppWhatsappGroupsGroupIdJoinRoute
   '/api/gift-a-smile/fundraisers/$slug': typeof ApiGiftASmileFundraisersSlugRoute
+  '/api/gift-a-smile/logos/$id': typeof ApiGiftASmileLogosIdRoute
+  '/api/gift-a-smile/photos/$id': typeof ApiGiftASmilePhotosIdRoute
   '/api/immich/original/$id': typeof ApiImmichOriginalIdRoute
   '/api/immich/thumbnail/$id': typeof ApiImmichThumbnailIdRoute
   '/api/jobs/$id/cancel': typeof ApiJobsIdCancelRoute
@@ -1844,6 +1860,8 @@ export interface FileRoutesById {
   '/_app/settings/roles/$roleId': typeof AppSettingsRolesRoleIdRoute
   '/_app/whatsapp-groups/$groupId/join': typeof AppWhatsappGroupsGroupIdJoinRoute
   '/api/gift-a-smile/fundraisers/$slug': typeof ApiGiftASmileFundraisersSlugRoute
+  '/api/gift-a-smile/logos/$id': typeof ApiGiftASmileLogosIdRoute
+  '/api/gift-a-smile/photos/$id': typeof ApiGiftASmilePhotosIdRoute
   '/api/immich/original/$id': typeof ApiImmichOriginalIdRoute
   '/api/immich/thumbnail/$id': typeof ApiImmichThumbnailIdRoute
   '/api/jobs/$id/cancel': typeof ApiJobsIdCancelRoute
@@ -2051,6 +2069,8 @@ export interface FileRouteTypes {
     | '/settings/roles/$roleId'
     | '/whatsapp-groups/$groupId/join'
     | '/api/gift-a-smile/fundraisers/$slug'
+    | '/api/gift-a-smile/logos/$id'
+    | '/api/gift-a-smile/photos/$id'
     | '/api/immich/original/$id'
     | '/api/immich/thumbnail/$id'
     | '/api/jobs/$id/cancel'
@@ -2240,6 +2260,8 @@ export interface FileRouteTypes {
     | '/settings/roles/$roleId'
     | '/whatsapp-groups/$groupId/join'
     | '/api/gift-a-smile/fundraisers/$slug'
+    | '/api/gift-a-smile/logos/$id'
+    | '/api/gift-a-smile/photos/$id'
     | '/api/immich/original/$id'
     | '/api/immich/thumbnail/$id'
     | '/api/jobs/$id/cancel'
@@ -2447,6 +2469,8 @@ export interface FileRouteTypes {
     | '/_app/settings/roles/$roleId'
     | '/_app/whatsapp-groups/$groupId/join'
     | '/api/gift-a-smile/fundraisers/$slug'
+    | '/api/gift-a-smile/logos/$id'
+    | '/api/gift-a-smile/photos/$id'
     | '/api/immich/original/$id'
     | '/api/immich/thumbnail/$id'
     | '/api/jobs/$id/cancel'
@@ -2548,6 +2572,8 @@ export interface RootRouteChildren {
   VerifyRReceiptIdRoute: typeof VerifyRReceiptIdRoute
   ApiJobsIndexRoute: typeof ApiJobsIndexRoute
   ApiGiftASmileFundraisersSlugRoute: typeof ApiGiftASmileFundraisersSlugRoute
+  ApiGiftASmileLogosIdRoute: typeof ApiGiftASmileLogosIdRoute
+  ApiGiftASmilePhotosIdRoute: typeof ApiGiftASmilePhotosIdRoute
   ApiImmichOriginalIdRoute: typeof ApiImmichOriginalIdRoute
   ApiImmichThumbnailIdRoute: typeof ApiImmichThumbnailIdRoute
   ApiKalakritiYearAuditRoute: typeof ApiKalakritiYearAuditRoute
@@ -3724,6 +3750,20 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof ApiGiftASmileFundraisersSlugRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/api/gift-a-smile/logos/$id': {
+      id: '/api/gift-a-smile/logos/$id'
+      path: '/api/gift-a-smile/logos/$id'
+      fullPath: '/api/gift-a-smile/logos/$id'
+      preLoaderRoute: typeof ApiGiftASmileLogosIdRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/api/gift-a-smile/photos/$id': {
+      id: '/api/gift-a-smile/photos/$id'
+      path: '/api/gift-a-smile/photos/$id'
+      fullPath: '/api/gift-a-smile/photos/$id'
+      preLoaderRoute: typeof ApiGiftASmilePhotosIdRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/api/immich/original/$id': {
       id: '/api/immich/original/$id'
       path: '/api/immich/original/$id'
@@ -4558,6 +4598,8 @@ const rootRouteChildren: RootRouteChildren = {
   VerifyRReceiptIdRoute: VerifyRReceiptIdRoute,
   ApiJobsIndexRoute: ApiJobsIndexRoute,
   ApiGiftASmileFundraisersSlugRoute: ApiGiftASmileFundraisersSlugRoute,
+  ApiGiftASmileLogosIdRoute: ApiGiftASmileLogosIdRoute,
+  ApiGiftASmilePhotosIdRoute: ApiGiftASmilePhotosIdRoute,
   ApiImmichOriginalIdRoute: ApiImmichOriginalIdRoute,
   ApiImmichThumbnailIdRoute: ApiImmichThumbnailIdRoute,
   ApiKalakritiYearAuditRoute: ApiKalakritiYearAuditRoute,

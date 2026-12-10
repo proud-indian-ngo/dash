@@ -147,6 +147,10 @@ const AUDITED_SERVER_FUNCTIONS = [
   "recordGiftBlockTransfer",
   "revealGiftBlockPan",
   "confirmGiftWishImport",
+  "addGiftPhoto",
+  "approveGiftPhoto",
+  "deleteGiftPhoto",
+  "setGiftBlockLogo",
 ];
 
 const EXEMPT_SERVER_FUNCTIONS = [
@@ -180,6 +184,7 @@ const EXEMPT_SERVER_FUNCTIONS = [
   "getPartyDetails",
   "getReimbursementPayout",
   "getProfilePictureUploadUrl",
+  "getGiftImageUploadUrl",
   "getReceiptCandidates",
   "getReceiptContacts",
   "getRazorpaySettings",
