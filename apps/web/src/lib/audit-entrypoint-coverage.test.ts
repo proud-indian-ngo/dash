@@ -206,6 +206,7 @@ const CLASSIFIED_API_POST_FILES = [
   "routes/api/gift-a-smile/baskets/$id/confirm.ts",
   "routes/api/gift-a-smile/baskets/$id/release.ts",
   "routes/api/gift-a-smile/baskets/index.ts",
+  "routes/api/gift-a-smile/handover-note.ts",
   "routes/api/jobs/$id/cancel.ts",
   "routes/api/jobs/$id/retry.ts",
   "routes/api/jobs/index.ts",

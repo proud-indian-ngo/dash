@@ -1,5 +1,5 @@
 {
-  "id": "f5ddb481-f65f-4be3-9061-673a30a79eef",
+  "id": "87397353-a187-4ae2-b9d3-433ec1a4893a",
   "prevId": "05d702d2-eba5-4266-ad30-7f032931cc19",
   "version": "7",
   "dialect": "postgresql",
@@ -23546,6 +23546,12 @@
         "fundraiser_slug": {
           "name": "fundraiser_slug",
           "type": "text",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "handover_note_opt_out_at": {
+          "name": "handover_note_opt_out_at",
+          "type": "timestamp",
           "primaryKey": false,
           "notNull": false
         },

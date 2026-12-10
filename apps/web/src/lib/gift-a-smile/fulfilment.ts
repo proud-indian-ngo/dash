@@ -1,3 +1,5 @@
+import { createHmac, timingSafeEqual } from "node:crypto";
+
 import { db } from "@pi-dash/db";
 import {
   giftBasket,
@@ -6,15 +8,17 @@ import {
   giftWish,
   giftWishChild,
 } from "@pi-dash/db/schema/private/gift-a-smile";
+import { env } from "@pi-dash/env/server";
 import { enqueue, inTransaction } from "@pi-dash/jobs/enqueue";
 import {
   flagGiftMessage,
+  GIFT_NOTICE_BEFORE_HANDOVER_NOTE,
   type GiftMessageFlag,
   giftCardFor,
   giftSignOff,
   type WishState,
 } from "@pi-dash/shared/gift-a-smile";
-import { and, asc, eq, inArray, isNull, ne } from "drizzle-orm";
+import { and, asc, eq, gt, inArray, isNull, ne, sql } from "drizzle-orm";
 import z from "zod";
 
 import { HttpError } from "@/lib/http-error";
@@ -505,7 +509,55 @@ export async function publishResults(input: ResultsInput): Promise<void> {
     .where(eq(giftCampaign.id, input.campaignId));
 }
 
-/** Queues the one delivery note for every donor whose payment was kept. */
+/** The key in a donor's link to say no to the note after the handover. */
+function handoverNoteToken(basketId: string): string {
+  return createHmac("sha256", env.BETTER_AUTH_SECRET)
+    .update(`gift-handover-note:${basketId}`)
+    .digest("hex");
+}
+
+/** The link the confirmation carries; it opens a page with one button. */
+export function handoverNoteOptOutUrl(basketId: string): string {
+  const url = new URL("/api/gift-a-smile/handover-note", env.BETTER_AUTH_URL);
+  url.searchParams.set("b", basketId);
+  url.searchParams.set("t", handoverNoteToken(basketId));
+  return url.toString();
+}
+
+/** Whether a link's Basket id and key belong together. */
+export function validHandoverNoteLink(basketId: string, token: string) {
+  // Checked as text first: decoding hex drops a stray trailing character.
+  if (!/^[0-9a-f]{64}$/.test(token)) {
+    return false;
+  }
+  return timingSafeEqual(
+    Buffer.from(token, "hex"),
+    Buffer.from(handoverNoteToken(basketId), "hex")
+  );
+}
+
+/** Records the donor's no. A repeat keeps the first time. */
+export async function optOutOfHandoverNote(basketId: string): Promise<void> {
+  await db
+    .update(giftBasket)
+    .set({ handoverNoteOptOutAt: new Date() })
+    .where(
+      and(eq(giftBasket.id, basketId), isNull(giftBasket.handoverNoteOptOutAt))
+    );
+}
+
+/**
+ * A Basket that may get the note: its payment was kept, the notice its
+ * donor accepted said the note would come, and the donor has not said no.
+ */
+export const handoverNoteDue = and(
+  inArray(giftBasket.status, ["paid", "partly_refunded"]),
+  isNull(giftBasket.handoverNoteOptOutAt),
+  sql`${giftBasket.noticeVersion} ~ '^[0-9]{4}-[0-9]{2}-[0-9]{2}'`,
+  gt(giftBasket.noticeVersion, GIFT_NOTICE_BEFORE_HANDOVER_NOTE)
+);
+
+/** Queues the one delivery note for every donor who is due it. */
 export async function sendDeliveryNotes(
   campaignId: string
 ): Promise<{ queued: number }> {
@@ -524,12 +576,7 @@ export async function sendDeliveryNotes(
     const baskets = await tx
       .select({ id: giftBasket.id })
       .from(giftBasket)
-      .where(
-        and(
-          eq(giftBasket.campaignId, campaignId),
-          inArray(giftBasket.status, ["paid", "partly_refunded"])
-        )
-      );
+      .where(and(eq(giftBasket.campaignId, campaignId), handoverNoteDue));
     for (const basket of baskets) {
       await enqueue(
         "gift-a-smile-delivery-note",

@@ -8,16 +8,18 @@ import { lockGiftCampaign } from "../../helpers/gift-a-smile-lock";
 
 const execFileAsync = promisify(execFile);
 
-async function giftFixture(action: string) {
-  await execFileAsync(
+async function giftFixture<T = unknown>(action: string, argument?: string) {
+  const { stdout } = await execFileAsync(
     "bun",
     [
       "run",
       path.resolve(import.meta.dirname, "../../helpers/gift-a-smile.ts"),
       action,
+      ...(argument ? [argument] : []),
     ],
     { env: process.env }
   );
+  return JSON.parse(stdout.trim()) as T;
 }
 
 const API = "/api/gift-a-smile";
@@ -60,7 +62,7 @@ test.describe("Gift a Smile fulfilment", () => {
       storageState: { cookies: [], origins: [] },
     });
 
-    await test.step("a donor pays for two Wishes with a Message each", async () => {
+    const payFor = async (wish: string, body: Record<string, unknown>) => {
       const created = await donor.post(`${API}/baskets`, {
         data: {
           donor: {
@@ -69,13 +71,13 @@ test.describe("Gift a Smile fulfilment", () => {
             phone: "9845012345",
           },
           fundraiser: null,
-          message: "Enjoy your new bag!",
-          messages: { [W2]: "Call me on 9845012345 when it arrives" },
-          noticeVersion: "2026-12",
+          messages: {},
+          // A notice published after the handover note was added to it.
+          noticeVersion: "2026-12-11",
           receipt: null,
-          signOff: { kind: "first_name" },
           turnstileToken: "e2e",
-          wishes: [W1, W2],
+          wishes: [wish],
+          ...body,
         },
       });
       expect(created.status()).toBe(201);
@@ -101,8 +103,22 @@ test.describe("Gift a Smile fulfilment", () => {
         }
       );
       expect(await confirmed.json()).toMatchObject({
-        funded: [W1, W2],
+        funded: [wish],
         status: "paid",
+      });
+      return basket.basketId;
+    };
+
+    let staying = "";
+    let optingOut = "";
+    await test.step("two donors pay: one types a sign-off, one writes a Message", async () => {
+      staying = await payFor(W1, {
+        message: null,
+        signOff: { kind: "custom", text: "The Example family" },
+      });
+      optingOut = await payFor(W2, {
+        message: "Call me on 9845012345 when it arrives",
+        signOff: { kind: "first_name" },
       });
     });
 
@@ -119,6 +135,10 @@ test.describe("Gift a Smile fulfilment", () => {
       await dialog.getByLabel("Message").fill("Enjoy your new bag, champ!");
       await dialog.getByRole("button", { name: "Save and approve" }).click();
       await expect(messages).toHaveCount(1);
+      // A typed sign-off waits for a coordinator even without a Message.
+      await expect(messages.first()).toContainText("Giftchild1");
+      await expect(messages.first()).toContainText("No Message.");
+      await expect(messages.first()).toContainText("The Example family");
       await messages.first().getByRole("button", { name: "Approve" }).click();
       await expect(page.getByText("No Messages are waiting.")).toBeVisible();
     });
@@ -245,12 +265,28 @@ test.describe("Gift a Smile fulfilment", () => {
             },
           ],
         });
+      // One donor says no through the link in the confirmation. Opening
+      // the link asks; only the button records the choice.
+      const link = await giftFixture<string>("handover-note-link", optingOut);
+      await page.goto(link);
+      await expect(
+        page.getByRole("heading", { name: "The note after the handover" })
+      ).toBeVisible();
+      await page.getByRole("button", { name: "Do not send it to me" }).click();
+      await expect(
+        page.getByRole("heading", { name: "You will not get the note" })
+      ).toBeVisible();
+      expect((await donor.get(`${link}0`)).status()).toBe(404);
+      await page.goto("/gift-a-smile");
       await page.getByRole("button", { name: "Send delivery note" }).click();
       await page
         .getByRole("alertdialog")
         .getByRole("button", { name: "Send delivery note" })
         .click();
       await expect(page.getByText(/Delivery note sent on/)).toBeVisible();
+      // Queued for the donor who is due it, not for the one who said no.
+      expect(await giftFixture("handover-note-queued", staying)).toBe(true);
+      expect(await giftFixture("handover-note-queued", optingOut)).toBe(false);
     });
     await donor.dispose();
   });

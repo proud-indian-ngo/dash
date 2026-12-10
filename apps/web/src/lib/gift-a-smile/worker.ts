@@ -10,11 +10,15 @@ import { sendEmail } from "@pi-dash/email/mailer";
 import type { getBossInstance } from "@pi-dash/jobs/boss-instance";
 import { withDefaultOutput } from "@pi-dash/jobs/handlers/create-handler";
 import type { GiftBasketJobPayload } from "@pi-dash/jobs/types";
-import { buildGiftDonorMessage } from "@pi-dash/shared/gift-a-smile";
-import { eq } from "drizzle-orm";
+import {
+  buildGiftDonorMessage,
+  giftNoticeCoversHandoverNote,
+} from "@pi-dash/shared/gift-a-smile";
+import { and, eq } from "drizzle-orm";
 import { createRequestLogger } from "evlog";
 
 import { expireGiftHolds, refundTakenWishes } from "./checkout";
+import { handoverNoteDue, handoverNoteOptOutUrl } from "./fulfilment";
 
 const REGISTERED_KEY = "__gift_a_smile_worker_registered__";
 
@@ -27,6 +31,7 @@ async function sendDonorMessage(basketId: string): Promise<string> {
   const [basket] = await db
     .select({
       email: giftBasket.donorEmail,
+      noticeVersion: giftBasket.noticeVersion,
       orderRef: giftBasket.orderRef,
       paymentId: giftBasket.paymentId,
       wants80g: giftBasket.wants80g,
@@ -50,6 +55,10 @@ async function sendDonorMessage(basketId: string): Promise<string> {
     .orderBy(giftWish.publicId);
   const message = buildGiftDonorMessage({
     funded: wishes.filter((wish) => wish.result === "funded"),
+    // Only a donor whose notice promised the note is offered the way out.
+    handoverNoteOptOutUrl: giftNoticeCoversHandoverNote(basket.noticeVersion)
+      ? handoverNoteOptOutUrl(basketId)
+      : null,
     refunded: wishes.filter((wish) => wish.result === "refunded"),
     wants80g: basket.wants80g,
   });
@@ -66,7 +75,11 @@ async function sendDonorMessage(basketId: string): Promise<string> {
   return result.status;
 }
 
-/** The one note after the handover: thanks, and the album of approved group photos. */
+/**
+ * The one note after the handover: thanks, and the album of approved group
+ * photos. Sent on the notice the donor accepted at checkout, which says it
+ * will come; never to a donor who said no or whose notice did not say so.
+ */
 async function sendDeliveryNote(basketId: string): Promise<string> {
   const [basket] = await db
     .select({
@@ -77,8 +90,12 @@ async function sendDeliveryNote(basketId: string): Promise<string> {
     })
     .from(giftBasket)
     .innerJoin(giftCampaign, eq(giftCampaign.id, giftBasket.campaignId))
-    .where(eq(giftBasket.id, basketId));
-  if (!basket?.photosUrl) {
+    // Checked again here: the donor may have said no since it was queued.
+    .where(and(eq(giftBasket.id, basketId), handoverNoteDue));
+  if (!basket) {
+    return "not_due";
+  }
+  if (!basket.photosUrl) {
     return "no_photos";
   }
   const result = await sendEmail({

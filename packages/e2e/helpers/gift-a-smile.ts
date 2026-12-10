@@ -1,3 +1,5 @@
+import { createHmac } from "node:crypto";
+
 import { db } from "@pi-dash/db";
 import { contribution } from "@pi-dash/db/schema/income";
 import { party } from "@pi-dash/db/schema/party";
@@ -253,6 +255,24 @@ async function itemPrice(pricePaise: number) {
     .where(and(eq(giftWish.state, "available")));
 }
 
+/** The link a donor's confirmation carries for saying no to the handover note. */
+function handoverNoteLink(basketId: string) {
+  const token = createHmac("sha256", process.env.BETTER_AUTH_SECRET ?? "")
+    .update(`gift-handover-note:${basketId}`)
+    .digest("hex");
+  return `/api/gift-a-smile/handover-note?b=${basketId}&t=${token}`;
+}
+
+/** Whether the handover note was ever queued for a Basket. */
+async function handoverNoteQueued(basketId: string) {
+  const [row] = await db.execute<{ n: number }>(
+    sql`select count(*)::int as n from pgboss.job
+        where name = 'gift-a-smile-delivery-note'
+          and data->>'basketId' = ${basketId}`
+  );
+  return Number(row?.n ?? 0) > 0;
+}
+
 if (import.meta.main) {
   const [action, argument = ""] = process.argv.slice(2);
   let output: unknown = {};
@@ -266,6 +286,10 @@ if (import.meta.main) {
     await lapseHolds();
   } else if (action === "close") {
     await closeCampaign();
+  } else if (action === "handover-note-queued") {
+    output = await handoverNoteQueued(argument);
+  } else if (action === "handover-note-link") {
+    output = handoverNoteLink(argument);
   } else if (action === "donation") {
     output = await donation(argument);
   } else if (action === "item-price") {

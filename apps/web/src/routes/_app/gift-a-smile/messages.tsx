@@ -119,7 +119,10 @@ function GiftMessagesRoute() {
                 </StatusBadge>
               ))}
             </div>
-            <p className="mt-3 text-sm whitespace-pre-wrap">{row.text}</p>
+            <p className="mt-3 text-sm whitespace-pre-wrap">
+              {row.text ||
+                "No Message. The typed sign-off below needs approving."}
+            </p>
             <p className="text-muted-foreground mt-1 text-sm">{row.signOff}</p>
             <div className="mt-3 flex flex-wrap gap-2">
               <Button

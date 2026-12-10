@@ -587,8 +587,28 @@ interface GiftMessageWish {
  * The email after a payment: the confirmation, or the "wish taken" note when
  * part or all was refunded. Children appear by age and Neighbourhood only.
  */
+/**
+ * The last wishlist notice that did not tell donors about the note after
+ * the handover. Notice versions are the dates the website publishes them
+ * on, so a later one compares greater as text.
+ */
+export const GIFT_NOTICE_BEFORE_HANDOVER_NOTE = "2026-12-10";
+
+/**
+ * Whether the notice a donor accepted covers the one note after the
+ * handover. That accepted, versioned notice is the consent to send it.
+ */
+export function giftNoticeCoversHandoverNote(noticeVersion: string): boolean {
+  return (
+    /^\d{4}-\d{2}-\d{2}/.test(noticeVersion) &&
+    noticeVersion > GIFT_NOTICE_BEFORE_HANDOVER_NOTE
+  );
+}
+
 export function buildGiftDonorMessage(input: {
   funded: readonly GiftMessageWish[];
+  /** Where the donor says no to the note after the handover; null when none will be sent. */
+  handoverNoteOptOutUrl?: string | null;
   refunded: readonly GiftMessageWish[];
   wants80g: boolean;
 }): {
@@ -642,6 +662,11 @@ export function buildGiftDonorMessage(input: {
     if (input.wants80g) {
       paragraphs.push(
         "Your 80G receipt will follow in a separate email once the donation is recorded."
+      );
+    }
+    if (input.handoverNoteOptOutUrl) {
+      paragraphs.push(
+        `After the handover we will send you one more email, with group photos of the day. If you would rather not get it, say so here: ${input.handoverNoteOptOutUrl}`
       );
     }
   }
@@ -737,15 +762,15 @@ export function giftCardFor(input: {
 }): { firstName: string; signOff: string; text: string } {
   const settled =
     input.messageStatus === "approved" || input.messageStatus === "edited";
+  // A typed sign-off is the donor's own words: it prints only once a
+  // coordinator has approved the line, otherwise the Card says "A friend".
+  const signOffKind =
+    input.signOffKind === "custom" && !settled ? "friend" : input.signOffKind;
   return {
     firstName: input.firstName,
     signOff:
-      input.paidByDonor && input.signOffKind
-        ? giftSignOff(
-            input.signOffKind,
-            input.donorName ?? "",
-            input.signOffText
-          )
+      input.paidByDonor && signOffKind
+        ? giftSignOff(signOffKind, input.donorName ?? "", input.signOffText)
         : GIFT_COVERED_SIGN_OFF,
     text:
       input.paidByDonor && settled && input.cardText?.trim()

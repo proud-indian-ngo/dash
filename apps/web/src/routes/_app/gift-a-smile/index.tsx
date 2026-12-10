@@ -161,7 +161,7 @@ function ResultsSection({
     onError: (message) =>
       toast.error("Couldn't send the delivery note", { description: message }),
     onSuccess: () => {
-      toast.success("Delivery note queued for every donor");
+      toast.success("Delivery note queued for the donors who are due it");
       onChanged();
     },
   });

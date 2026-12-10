@@ -114,6 +114,7 @@ import { Route as ApiDonationFilingsFilingIdRouteImport } from './routes/api/don
 import { Route as ApiEmailUnsubscribeRouteImport } from './routes/api/email/unsubscribe'
 import { Route as ApiEmailWebhookRouteImport } from './routes/api/email/webhook'
 import { Route as ApiGiftASmileFeedRouteImport } from './routes/api/gift-a-smile/feed'
+import { Route as ApiGiftASmileHandoverNoteRouteImport } from './routes/api/gift-a-smile/handover-note'
 import { Route as ApiGiftASmileStatusRouteImport } from './routes/api/gift-a-smile/status'
 import { Route as ApiHealthReplicationRouteImport } from './routes/api/health/replication'
 import { Route as ApiJobsIndexRouteImport } from './routes/api/jobs/index'
@@ -738,6 +739,12 @@ const ApiGiftASmileFeedRoute = ApiGiftASmileFeedRouteImport.update({
   path: '/api/gift-a-smile/feed',
   getParentRoute: () => rootRouteImport,
 } as any)
+const ApiGiftASmileHandoverNoteRoute =
+  ApiGiftASmileHandoverNoteRouteImport.update({
+    id: '/api/gift-a-smile/handover-note',
+    path: '/api/gift-a-smile/handover-note',
+    getParentRoute: () => rootRouteImport,
+  } as any)
 const ApiGiftASmileStatusRoute = ApiGiftASmileStatusRouteImport.update({
   id: '/api/gift-a-smile/status',
   path: '/api/gift-a-smile/status',
@@ -1333,6 +1340,7 @@ export interface FileRoutesByFullPath {
   '/api/email/unsubscribe': typeof ApiEmailUnsubscribeRoute
   '/api/email/webhook': typeof ApiEmailWebhookRoute
   '/api/gift-a-smile/feed': typeof ApiGiftASmileFeedRoute
+  '/api/gift-a-smile/handover-note': typeof ApiGiftASmileHandoverNoteRoute
   '/api/gift-a-smile/status': typeof ApiGiftASmileStatusRoute
   '/api/health/replication': typeof ApiHealthReplicationRoute
   '/api/jobs/$id': typeof ApiJobsIdRouteWithChildren
@@ -1517,6 +1525,7 @@ export interface FileRoutesByTo {
   '/api/email/unsubscribe': typeof ApiEmailUnsubscribeRoute
   '/api/email/webhook': typeof ApiEmailWebhookRoute
   '/api/gift-a-smile/feed': typeof ApiGiftASmileFeedRoute
+  '/api/gift-a-smile/handover-note': typeof ApiGiftASmileHandoverNoteRoute
   '/api/gift-a-smile/status': typeof ApiGiftASmileStatusRoute
   '/api/health/replication': typeof ApiHealthReplicationRoute
   '/api/jobs/$id': typeof ApiJobsIdRouteWithChildren
@@ -1714,6 +1723,7 @@ export interface FileRoutesById {
   '/api/email/unsubscribe': typeof ApiEmailUnsubscribeRoute
   '/api/email/webhook': typeof ApiEmailWebhookRoute
   '/api/gift-a-smile/feed': typeof ApiGiftASmileFeedRoute
+  '/api/gift-a-smile/handover-note': typeof ApiGiftASmileHandoverNoteRoute
   '/api/gift-a-smile/status': typeof ApiGiftASmileStatusRoute
   '/api/health/replication': typeof ApiHealthReplicationRoute
   '/api/jobs/$id': typeof ApiJobsIdRouteWithChildren
@@ -1913,6 +1923,7 @@ export interface FileRouteTypes {
     | '/api/email/unsubscribe'
     | '/api/email/webhook'
     | '/api/gift-a-smile/feed'
+    | '/api/gift-a-smile/handover-note'
     | '/api/gift-a-smile/status'
     | '/api/health/replication'
     | '/api/jobs/$id'
@@ -2097,6 +2108,7 @@ export interface FileRouteTypes {
     | '/api/email/unsubscribe'
     | '/api/email/webhook'
     | '/api/gift-a-smile/feed'
+    | '/api/gift-a-smile/handover-note'
     | '/api/gift-a-smile/status'
     | '/api/health/replication'
     | '/api/jobs/$id'
@@ -2293,6 +2305,7 @@ export interface FileRouteTypes {
     | '/api/email/unsubscribe'
     | '/api/email/webhook'
     | '/api/gift-a-smile/feed'
+    | '/api/gift-a-smile/handover-note'
     | '/api/gift-a-smile/status'
     | '/api/health/replication'
     | '/api/jobs/$id'
@@ -2426,6 +2439,7 @@ export interface RootRouteChildren {
   ApiEmailUnsubscribeRoute: typeof ApiEmailUnsubscribeRoute
   ApiEmailWebhookRoute: typeof ApiEmailWebhookRoute
   ApiGiftASmileFeedRoute: typeof ApiGiftASmileFeedRoute
+  ApiGiftASmileHandoverNoteRoute: typeof ApiGiftASmileHandoverNoteRoute
   ApiGiftASmileStatusRoute: typeof ApiGiftASmileStatusRoute
   ApiJobsIdRoute: typeof ApiJobsIdRouteWithChildren
   ApiJobsStatsRoute: typeof ApiJobsStatsRoute
@@ -3203,6 +3217,13 @@ declare module '@tanstack/react-router' {
       path: '/api/gift-a-smile/feed'
       fullPath: '/api/gift-a-smile/feed'
       preLoaderRoute: typeof ApiGiftASmileFeedRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/api/gift-a-smile/handover-note': {
+      id: '/api/gift-a-smile/handover-note'
+      path: '/api/gift-a-smile/handover-note'
+      fullPath: '/api/gift-a-smile/handover-note'
+      preLoaderRoute: typeof ApiGiftASmileHandoverNoteRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/api/gift-a-smile/status': {
@@ -4368,6 +4389,7 @@ const rootRouteChildren: RootRouteChildren = {
   ApiEmailUnsubscribeRoute: ApiEmailUnsubscribeRoute,
   ApiEmailWebhookRoute: ApiEmailWebhookRoute,
   ApiGiftASmileFeedRoute: ApiGiftASmileFeedRoute,
+  ApiGiftASmileHandoverNoteRoute: ApiGiftASmileHandoverNoteRoute,
   ApiGiftASmileStatusRoute: ApiGiftASmileStatusRoute,
   ApiJobsIdRoute: ApiJobsIdRouteWithChildren,
   ApiJobsStatsRoute: ApiJobsStatsRoute,

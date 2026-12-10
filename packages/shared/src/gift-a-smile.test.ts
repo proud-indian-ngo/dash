@@ -9,6 +9,7 @@ import {
   GIFT_STANDARD_GREETING,
   generateWishPublicId,
   giftCardFor,
+  giftNoticeCoversHandoverNote,
   giftCorsOrigin,
   giftSignOff,
   publicCampaignStatus,
@@ -449,6 +450,16 @@ describe("giftSignOff", () => {
   });
 });
 
+describe("giftNoticeCoversHandoverNote", () => {
+  it("counts only notices published after the wording was added", () => {
+    expect(giftNoticeCoversHandoverNote("2026-12-10")).toBe(false);
+    expect(giftNoticeCoversHandoverNote("2026-12")).toBe(false);
+    expect(giftNoticeCoversHandoverNote("v2")).toBe(false);
+    expect(giftNoticeCoversHandoverNote("2026-12-11")).toBe(true);
+    expect(giftNoticeCoversHandoverNote("2027-01-05")).toBe(true);
+  });
+});
+
 describe("buildGiftDonorMessage", () => {
   const child = {
     age: 7,
@@ -494,6 +505,19 @@ describe("buildGiftDonorMessage", () => {
     expect(body).toContain("₹600.00 is being refunded");
     expect(body).toContain("5 to 7 working days");
     expect(body).not.toContain("80G");
+  });
+
+  it("offers the way out of the handover note only when given one", () => {
+    const base = { funded: [child], refunded: [], wants80g: false };
+    expect(buildGiftDonorMessage(base).paragraphs.join(" ")).not.toContain(
+      "After the handover"
+    );
+    expect(
+      buildGiftDonorMessage({
+        ...base,
+        handoverNoteOptOutUrl: "https://dash.example/opt-out",
+      }).paragraphs.at(-1)
+    ).toContain("say so here: https://dash.example/opt-out");
   });
 
   it("covers a full refund without thanking for a gift", () => {
@@ -558,6 +582,26 @@ describe("giftCardFor", () => {
         text: GIFT_STANDARD_GREETING,
       });
     }
+  });
+
+  it("prints a typed sign-off only on an approved or edited line", () => {
+    const typed = {
+      ...funded,
+      signOffKind: "custom" as const,
+      signOffText: "The Example family",
+    };
+    for (const messageStatus of ["approved", "edited"] as const) {
+      expect(giftCardFor({ ...typed, messageStatus }).signOff).toBe(
+        "The Example family"
+      );
+    }
+    for (const messageStatus of ["none", "pending", "dropped"] as const) {
+      expect(giftCardFor({ ...typed, messageStatus }).signOff).toBe("A friend");
+    }
+    // Approving a line with no Message prints the greeting under the sign-off.
+    expect(giftCardFor({ ...typed, messageStatus: "approved" }).text).toBe(
+      GIFT_STANDARD_GREETING
+    );
   });
 
   it("signs a Covered wish as Proud Indian", () => {

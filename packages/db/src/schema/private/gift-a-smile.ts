@@ -193,6 +193,8 @@ export const giftBasket = privateSchema.table(
     /** The Fundraiser the donor came through, as sent; linked when Fundraisers exist. */
     fundraiserShowAs: text("fundraiser_show_as"),
     fundraiserSlug: text("fundraiser_slug"),
+    /** Set when the donor asked not to get the note after the handover. */
+    handoverNoteOptOutAt: timestamp("handover_note_opt_out_at"),
     holdExpiresAt: timestamp("hold_expires_at").notNull(),
     id: uuid("id").primaryKey(),
     /** The donor's words for every child, unless a Wish has its own. */
