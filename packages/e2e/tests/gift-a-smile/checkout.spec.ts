@@ -280,9 +280,12 @@ test.describe("Gift a Smile checkout", () => {
 
     let paidOne: FakePayment;
     await test.step("a repeated Pay is one Basket, and release keeps a Basket being paid", async () => {
+      // On the notice that covers WhatsApp, with WhatsApp ticked.
       const body = {
         ...basketBody([W1], true),
         clientKey: "0a0a0a0a-1111-4222-8333-444444444444",
+        noticeVersion: "2026-12-12",
+        whatsappOptIn: true,
       };
       const once = await donor.post(`${API}/baskets`, { data: body });
       expect(once.status()).toBe(201);
@@ -371,7 +374,7 @@ test.describe("Gift a Smile checkout", () => {
           basket: expect.stringMatching(/^gas_/),
           email: "kavya.example@example.com",
           name: "Kavya Example",
-          notice: "2026-12",
+          notice: "2026-12-12",
           pan: "ABCPE1234F",
         });
       // The import records the donor and the contribution; the donor's
@@ -396,6 +399,7 @@ test.describe("Gift a Smile checkout", () => {
       });
     });
 
+    let partlyRefunded: FakePayment;
     await test.step("a Wish taken after the Hold lapsed is refunded", async () => {
       const slow = await created([W2, W3], true);
       await giftFixture("lapse-holds");
@@ -421,6 +425,22 @@ test.describe("Gift a Smile checkout", () => {
         .toEqual([expect.objectContaining({ amount: PRICE })]);
       expect(await (await confirm(slow, late)).json()).toEqual(result);
       expect(await refundsOf()).toHaveLength(1);
+      partlyRefunded = late;
+    });
+
+    await test.step("the confirmation goes on WhatsApp only to a donor who ticked it", async () => {
+      // E2E has no Cloud API, so the donor who ticked it reaches the Cloud
+      // API check and stops there; nothing goes through the gateway.
+      await expect
+        .poll(() => giftFixture("donor-messages", paidOne.id), {
+          timeout: 30_000,
+        })
+        .toEqual([expect.stringMatching(/; whatsapp cloud_api_off$/)]);
+      await expect
+        .poll(() => giftFixture("donor-messages", partlyRefunded.id), {
+          timeout: 30_000,
+        })
+        .toEqual([expect.stringMatching(/; whatsapp not_opted_in$/)]);
     });
 
     await test.step("an authorised payment is captured in full, then funded", async () => {

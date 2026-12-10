@@ -61,7 +61,7 @@ export const Route = createFileRoute("/api/gift-a-smile/handover-note")({
         }
         return page(
           "The note after the handover",
-          '<p>After the gifts are handed over, Proud Indian sends you one email with group photos of the day.</p><form method="post"><button type="submit" style="font:inherit;padding:.5rem 1rem">Do not send it to me</button></form>'
+          '<p>After the gifts are handed over, Proud Indian sends you one note with group photos of the day, by email, and on WhatsApp if you asked for that.</p><form method="post"><button type="submit" style="font:inherit;padding:.5rem 1rem">Do not send it to me</button></form>'
         );
       },
       POST: async ({ request }) => {

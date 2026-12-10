@@ -79,6 +79,25 @@ export const WHATSAPP_TEMPLATES = [
     name: "donation_receipt",
   },
 
+  // ── Gift a Smile donors (only those who ticked WhatsApp at checkout) ─────
+  {
+    body: "Thank you for your Gift a Smile payment to Proud Indian. We have received it, and our volunteers will buy and hand over each gift.\n\n*Gifts funded:* {{gifts}}\n*Amount:* {{amount}}\n\nThe full details, and any refund for a wish someone else took first, are in the email we sent you.",
+    category: "UTILITY",
+    examples: { amount: "₹1,700", gifts: "2" },
+    footer: "Proud Indian · Gift a Smile",
+    header: "Gift a Smile payment received",
+    label: "Gift a Smile payment received",
+    name: "gift_a_smile_payment",
+  },
+  {
+    body: "The gifts of {{campaign}} have reached the children. Thank you for making one of them yours.\n\nThe group photos of the handover days are in the email we sent you.",
+    category: "UTILITY",
+    examples: { campaign: "Gift a Smile 2026" },
+    footer: "Proud Indian · Gift a Smile",
+    header: "Gift a Smile handover",
+    label: "Gift a Smile handover",
+    name: "gift_a_smile_handover",
+  },
   // ── Account ───────────────────────────────────────────────────────────────
   {
     body: "Hi {{name}}, your Proud Indian Dashboard account is ready.\n\nYou can sign in now.",

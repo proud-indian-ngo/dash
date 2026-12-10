@@ -164,6 +164,8 @@ export const basketInputSchema = z.object({
   /** One per press of Pay, so a repeated request holds nothing twice. */
   clientKey: z.uuid().nullish(),
   turnstileToken: z.string().min(1).max(4096),
+  /** The donor also wants the confirmation and the handover note on WhatsApp. */
+  whatsappOptIn: z.boolean().optional(),
   wishes: z
     .array(wishId)
     .min(1)
@@ -411,6 +413,7 @@ export async function createBasket(
         noticeAcceptedAt: now,
         noticeVersion: input.noticeVersion,
         orderRef,
+        whatsappOptIn: input.whatsappOptIn === true,
         pan: input.receipt
           ? encryptSecret(input.receipt.pan, basketPanContext(basketId))
           : null,

@@ -17,8 +17,12 @@ import type {
 import {
   buildGiftDonorMessage,
   giftNoticeCoversHandoverNote,
+  giftNoticeCoversWhatsApp,
 } from "@pi-dash/shared/gift-a-smile";
 import { formatPaise } from "@pi-dash/shared/money";
+import { getCloudTemplate, isCloudApiEnabled } from "@pi-dash/whatsapp/cloud";
+import { sendWhatsAppNotification } from "@pi-dash/whatsapp/notify";
+import { whatsappTemplate } from "@pi-dash/whatsapp/template-message";
 import { and, eq } from "drizzle-orm";
 import { createRequestLogger } from "evlog";
 
@@ -40,10 +44,49 @@ type GiftRefundNotePayload = GiftBasketJobPayload &
 
 const REGISTERED_KEY = "__gift_a_smile_worker_registered__";
 
+interface DonorWhatsApp {
+  noticeVersion: string;
+  phone: string;
+  whatsappOptIn: boolean;
+}
+
 /**
- * The email a donor gets once their payment is recorded: the confirmation,
- * or the "wish taken" note when part or all of it was refunded. Email only:
- * checkout requires an address, and receipts use WhatsApp only without one.
+ * The WhatsApp copy of a donor message, for a donor who ticked WhatsApp on a
+ * notice that covers it. It goes only through Meta's Cloud API with the
+ * template approved; otherwise nothing is sent and the email stands alone.
+ * GoWA is never used: a gateway number texting people who never wrote to it
+ * risks a ban.
+ */
+async function sendDonorWhatsApp(
+  basket: DonorWhatsApp,
+  message: {
+    idempotencyKey: string;
+    template: ReturnType<typeof whatsappTemplate>;
+    text: string;
+  }
+): Promise<string> {
+  if (
+    !(basket.whatsappOptIn && giftNoticeCoversWhatsApp(basket.noticeVersion))
+  ) {
+    return "not_opted_in";
+  }
+  if (!isCloudApiEnabled()) {
+    return "cloud_api_off";
+  }
+  if ((await getCloudTemplate(message.template.name))?.status !== "APPROVED") {
+    return "template_not_approved";
+  }
+  return await sendWhatsAppNotification(
+    basket.phone,
+    { template: message.template, text: message.text },
+    { idempotencyKey: message.idempotencyKey }
+  );
+}
+
+/**
+ * What a donor gets once their payment is recorded: the confirmation email,
+ * or the "wish taken" note when part or all of it was refunded, and the
+ * confirmation on WhatsApp too for a donor who asked for it.
  */
 async function sendDonorMessage(basketId: string): Promise<string> {
   const [basket] = await db
@@ -52,7 +95,9 @@ async function sendDonorMessage(basketId: string): Promise<string> {
       noticeVersion: giftBasket.noticeVersion,
       orderRef: giftBasket.orderRef,
       paymentId: giftBasket.paymentId,
+      phone: giftBasket.donorPhone,
       wants80g: giftBasket.wants80g,
+      whatsappOptIn: giftBasket.whatsappOptIn,
     })
     .from(giftBasket)
     .where(eq(giftBasket.id, basketId));
@@ -71,8 +116,9 @@ async function sendDonorMessage(basketId: string): Promise<string> {
     .innerJoin(giftWish, eq(giftWish.id, giftBasketWish.wishId))
     .where(eq(giftBasketWish.basketId, basketId))
     .orderBy(giftWish.publicId);
+  const funded = wishes.filter((wish) => wish.result === "funded");
   const message = buildGiftDonorMessage({
-    funded: wishes.filter((wish) => wish.result === "funded"),
+    funded,
     // Only a donor whose notice promised the note is offered the way out.
     handoverNoteOptOutUrl: giftNoticeCoversHandoverNote(basket.noticeVersion)
       ? handoverNoteOptOutUrl(basketId)
@@ -90,7 +136,20 @@ async function sendDonorMessage(basketId: string): Promise<string> {
     subject: message.subject,
     to: basket.email,
   });
-  return result.status;
+  // A payment refunded in full is no confirmation; that stays an email.
+  if (funded.length === 0) {
+    return `email ${result.status}; whatsapp not_a_confirmation`;
+  }
+  const gifts = String(funded.length);
+  const amount = formatPaise(
+    funded.reduce((sum, wish) => sum + wish.pricePaise, 0)
+  );
+  const whatsapp = await sendDonorWhatsApp(basket, {
+    idempotencyKey: `gift-a-smile-paid-whatsapp-${basket.orderRef}`,
+    template: whatsappTemplate("gift_a_smile_payment", { amount, gifts }),
+    text: `Thank you for your Gift a Smile payment to Proud Indian.\n\nGifts funded: ${gifts}\nAmount: ${amount}`,
+  });
+  return `email ${result.status}; whatsapp ${whatsapp}`;
 }
 
 /**
@@ -102,9 +161,12 @@ async function sendDeliveryNote(basketId: string): Promise<string> {
   const [basket] = await db
     .select({
       email: giftBasket.donorEmail,
+      noticeVersion: giftBasket.noticeVersion,
       orderRef: giftBasket.orderRef,
+      phone: giftBasket.donorPhone,
       photosUrl: giftCampaign.photosUrl,
       title: giftCampaign.title,
+      whatsappOptIn: giftBasket.whatsappOptIn,
     })
     .from(giftBasket)
     .innerJoin(giftCampaign, eq(giftCampaign.id, giftBasket.campaignId))
@@ -130,7 +192,15 @@ async function sendDeliveryNote(basketId: string): Promise<string> {
     subject: "Your Gift a Smile gift has been handed over",
     to: basket.email,
   });
-  return result.status;
+  // The opt-out above covers this too: it is the same note.
+  const whatsapp = await sendDonorWhatsApp(basket, {
+    idempotencyKey: `gift-a-smile-delivered-whatsapp-${basket.orderRef}`,
+    template: whatsappTemplate("gift_a_smile_handover", {
+      campaign: basket.title,
+    }),
+    text: `The gifts of ${basket.title} have reached the children. Thank you for making one of them yours.`,
+  });
+  return `email ${result.status}; whatsapp ${whatsapp}`;
 }
 
 /**
@@ -298,13 +368,17 @@ async function sendFundraiserEmail({
 function basketJob(
   path: string,
   run: (basketId: string) => Promise<string>
-): (jobs: { data: GiftBasketJobPayload }[]) => Promise<void> {
+): (jobs: { data: GiftBasketJobPayload }[]) => Promise<{ outcomes: string[] }> {
   return async (jobs) => {
+    // Kept in the job's output, so the send log shows what each one did.
+    const outcomes: string[] = [];
     for (const job of jobs) {
       const log = createRequestLogger({ method: "JOB", path });
       log.set({ basketId: job.data.basketId });
       try {
-        log.set({ outcome: await run(job.data.basketId) });
+        const outcome = await run(job.data.basketId);
+        outcomes.push(outcome);
+        log.set({ outcome });
       } catch (error) {
         log.error(error instanceof Error ? error : String(error));
         throw error;
@@ -312,6 +386,7 @@ function basketJob(
         log.emit();
       }
     }
+    return { outcomes };
   };
 }
 
