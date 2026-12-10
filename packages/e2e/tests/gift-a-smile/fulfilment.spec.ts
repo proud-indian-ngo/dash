@@ -330,6 +330,26 @@ test.describe("Gift a Smile fulfilment", () => {
       expect(await giftFixture("handover-note-queued", staying)).toBe(true);
       expect(await giftFixture("handover-note-queued", optingOut)).toBe(false);
     });
+
+    await test.step("donors' words and contact details go 90 days after the handover", async () => {
+      // Run after the delivery note, which is the last thing that needs them.
+      const retention = await giftFixture<{
+        kept: { contact: number; paid: number; words: number };
+        pruned: { contact: number; paid: number; words: number };
+        run: { giftBaskets: number; giftCards: number };
+      }>("retention");
+      expect(retention.kept.contact).toBeGreaterThan(0);
+      expect(retention.kept.words).toBeGreaterThan(0);
+      // The payment records stay; the words and contact details do not.
+      expect(retention.pruned).toEqual({
+        contact: 0,
+        paid: retention.kept.paid,
+        words: 0,
+      });
+      expect(retention.run.giftBaskets).toBe(retention.kept.contact);
+      await page.goto("/gift-a-smile");
+      await expect(page.getByText(/Delivery note sent on/)).toBeVisible();
+    });
     await donor.dispose();
   });
 });

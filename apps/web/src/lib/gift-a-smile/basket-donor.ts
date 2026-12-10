@@ -55,11 +55,16 @@ export async function giftBasketRaw(
     return {};
   }
   const raw: Record<string, string> = {
-    contact: basket.phone,
-    email: basket.email,
     [GIFT_RAW_KEYS.basket]: basket.orderRef,
     [GIFT_RAW_KEYS.noticeVersion]: basket.noticeVersion,
   };
+  // Deleted 90 days after the handover; a payment is staged long before.
+  if (basket.phone) {
+    raw.contact = basket.phone;
+  }
+  if (basket.email) {
+    raw.email = basket.email;
+  }
   if (basket.programmeId) {
     raw[GIFT_RAW_KEYS.programmeId] = basket.programmeId;
   }

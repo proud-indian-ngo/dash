@@ -215,9 +215,10 @@ export const giftBasket = privateSchema.table(
     /** The website's key for one press of Pay; a repeat finds this Basket. */
     clientKey: uuid("client_key"),
     createdAt: timestamp("created_at").notNull(),
-    donorEmail: text("donor_email").notNull(),
+    /** Contact details and words are deleted 90 days after the handover (`applyRetention`). */
+    donorEmail: text("donor_email"),
     donorName: text("donor_name").notNull(),
-    donorPhone: text("donor_phone").notNull(),
+    donorPhone: text("donor_phone"),
     /** The Fundraiser the donor came through, as sent; linked when Fundraisers exist. */
     fundraiserShowAs: text("fundraiser_show_as"),
     fundraiserSlug: text("fundraiser_slug"),
@@ -350,9 +351,10 @@ export const giftFundraiser = privateSchema.table(
     emailConfirmedAt: timestamp("email_confirmed_at"),
     goalWishes: integer("goal_wishes").notNull(),
     id: uuid("id").primaryKey(),
-    organiserEmail: text("organiser_email").notNull(),
+    /** Deleted 90 days after the handover, with the donors' contact details. */
+    organiserEmail: text("organiser_email"),
     organiserName: text("organiser_name").notNull(),
-    organiserPhone: text("organiser_phone").notNull(),
+    organiserPhone: text("organiser_phone"),
     /** An edit to a live page, shown only once a coordinator approves it. */
     pendingStory: text("pending_story"),
     pendingTitle: text("pending_title"),
