@@ -131,14 +131,18 @@ test.describe("Gift a Smile needs attention and refunds", () => {
       });
     });
 
-    await test.step("a coordinator without the finance permission is offered no refund", async () => {
+    await test.step("a coordinator is offered no refund", async () => {
+      const login = await giftFixture<{ email: string; password: string }>(
+        "coordinator"
+      );
       const context = await browser.newContext({
         baseURL: testInfo.project.use.baseURL,
-        storageState: path.resolve(
-          import.meta.dirname,
-          "../../.auth/admin.json"
-        ),
+        storageState: { cookies: [], origins: [] },
       });
+      const signIn = await context.request.post("/api/auth/sign-in/email", {
+        data: login,
+      });
+      expect(signIn.ok()).toBe(true);
       const coordinator = await context.newPage();
       await coordinator.goto("/gift-a-smile/wishes");
       const row = coordinator
@@ -155,18 +159,27 @@ test.describe("Gift a Smile needs attention and refunds", () => {
       await context.close();
     });
 
-    await test.step("finance refunds a Wish; it is Available again", async () => {
-      await page.goto("/gift-a-smile/wishes");
-      const list = new ListPage(page);
-      const row = page.getByRole("row").filter({ hasText: "Giftchild1" });
+    await test.step("an admin refunds a Wish; it is Available again", async () => {
+      const context = await browser.newContext({
+        baseURL: testInfo.project.use.baseURL,
+        storageState: path.resolve(
+          import.meta.dirname,
+          "../../.auth/admin.json"
+        ),
+      });
+      const admin = await context.newPage();
+      await admin.goto("/gift-a-smile/wishes");
+      const list = new ListPage(admin);
+      const row = admin.getByRole("row").filter({ hasText: "Giftchild1" });
       await expect(row).toContainText("Funded");
       await list.openRowActionAndClick(row, "Refund");
-      await page
+      await admin
         .getByRole("alertdialog")
         .getByRole("button", { name: "Refund" })
         .click();
-      await expect(page.getByText("Refund sent")).toBeVisible();
+      await expect(admin.getByText("Refund sent")).toBeVisible();
       await expect(row).toContainText("Available");
+      await context.close();
       const refunds = (await (
         await donor.get(`${fake}/__refunds?payment=${firstPayment.id}`)
       ).json()) as { amount: number }[];
