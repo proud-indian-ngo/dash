@@ -17,6 +17,7 @@ interface Order {
   currency: string;
   id: string;
   notes: Record<string, string>;
+  payment?: unknown;
   receipt: string;
   status: string;
 }
@@ -119,6 +120,7 @@ export const razorpayRoutes: Record<string, Record<string, Handler>> = {
         amount: number;
         currency: string;
         notes?: Record<string, string>;
+        payment?: unknown;
         receipt: string;
       };
       if (body.receipt.length > 40) {
@@ -129,6 +131,7 @@ export const razorpayRoutes: Record<string, Record<string, Handler>> = {
         currency: body.currency,
         id: nextId("order"),
         notes: body.notes ?? {},
+        payment: body.payment,
         receipt: body.receipt,
         status: "created",
       };

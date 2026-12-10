@@ -1,4 +1,4 @@
-import { GIFT_BASKET_TURNSTILE_ACTION } from "@pi-dash/shared/turnstile";
+import { GIFT_TURNSTILE_ACTION } from "@pi-dash/shared/turnstile";
 import { createFileRoute } from "@tanstack/react-router";
 import { createRequestLogger } from "evlog";
 
@@ -57,7 +57,7 @@ export const Route = createFileRoute("/api/gift-a-smile/baskets/")({
           // of one press of Pay included.
           const human = await verifyTurnstileToken(
             parsed.data.turnstileToken,
-            GIFT_BASKET_TURNSTILE_ACTION,
+            GIFT_TURNSTILE_ACTION,
             trustedClientIp(request) ?? null
           );
           if (!human) {
@@ -73,7 +73,10 @@ export const Route = createFileRoute("/api/gift-a-smile/baskets/")({
           // A repeat gets the Basket it already made and holds nothing more.
           const result: CreateBasketResult =
             (parsed.data.clientKey
-              ? await basketForClientKey(parsed.data.clientKey)
+              ? await basketForClientKey({
+                  ...parsed.data,
+                  clientKey: parsed.data.clientKey,
+                })
               : null) ?? (await createBasket(parsed.data));
           log.set({ outcome: result.kind });
           log.emit();
@@ -86,6 +89,21 @@ export const Route = createFileRoute("/api/gift-a-smile/baskets/")({
               {
                 error: "wishes_unavailable",
                 unavailable: result.unavailable,
+              },
+              409
+            );
+          }
+          if (result.kind === "key_reused") {
+            return giftJson(request, { error: "client_key_reused" }, 409);
+          }
+          if (result.kind === "not_open") {
+            // The page asks `GET baskets/:id` for what the payment did.
+            return giftJson(
+              request,
+              {
+                basketId: result.basketId,
+                error: "basket_not_open",
+                status: result.status,
               },
               409
             );

@@ -71,6 +71,7 @@ import {
 import { uuidv7 } from "uuidv7";
 
 import { saveDonorSchema } from "@/lib/donor-schema";
+import { clearBasketTaxDetails } from "@/lib/gift-a-smile/basket-donor";
 import { queueRefundChecks } from "@/lib/razorpay/after-review";
 import { razorpayRowRules } from "@/lib/razorpay/rules";
 import { withSafeErrors } from "@/lib/safe-errors";
@@ -1345,6 +1346,9 @@ async function executePlans(
       }
     );
     createdByRow.set(row.rowId, { contributionId, identityId });
+    if (gift) {
+      await clearBasketTaxDetails(ctx.tx, gift.orderRef);
+    }
     if (
       ctx.actorId &&
       DIRECT_RECEIPT_CHANNELS.includes(normalized.channel) &&

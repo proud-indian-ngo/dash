@@ -1,4 +1,5 @@
 import { db } from "@pi-dash/db";
+import { decryptSecret } from "@pi-dash/db/encryption";
 import {
   giftBasket,
   giftCampaign,
@@ -11,6 +12,10 @@ import {
   type NotesField,
   type NotesKeys,
 } from "@/lib/razorpay/notes-keys";
+
+/** The AAD of a Basket's PAN: the value opens only on its own row. */
+export const basketPanContext = (basketId: string) =>
+  `gift_basket.pan:${basketId}`;
 
 /**
  * Server-only. What a Basket adds to its payment's staged import row, so
@@ -32,6 +37,7 @@ export async function giftBasketRaw(
       addressLine2: giftBasket.addressLine2,
       city: giftBasket.city,
       email: giftBasket.donorEmail,
+      id: giftBasket.id,
       name: giftBasket.donorName,
       noticeVersion: giftBasket.noticeVersion,
       orderRef: giftBasket.orderRef,
@@ -65,7 +71,10 @@ export async function giftBasketRaw(
   };
   note("name", basket.name);
   if (basket.wants80g) {
-    note("pan", basket.pan);
+    note(
+      "pan",
+      basket.pan ? decryptSecret(basket.pan, basketPanContext(basket.id)) : null
+    );
     note(
       "address",
       [basket.addressLine1, basket.addressLine2].filter(Boolean).join(", ")
@@ -75,4 +84,27 @@ export async function giftBasketRaw(
     note("pincode", basket.pincode);
   }
   return raw;
+}
+
+type Tx = Parameters<Parameters<typeof db.transaction>[0]>[0];
+
+/**
+ * The donation is recorded, so the donor's record now holds the PAN and
+ * address: the Basket's copy goes. Called by the import in its transaction.
+ */
+export async function clearBasketTaxDetails(
+  tx: Tx,
+  orderRef: string
+): Promise<void> {
+  await tx
+    .update(giftBasket)
+    .set({
+      addressLine1: null,
+      addressLine2: null,
+      city: null,
+      pan: null,
+      pincode: null,
+      state: null,
+    })
+    .where(eq(giftBasket.orderRef, orderRef));
 }

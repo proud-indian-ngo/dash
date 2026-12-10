@@ -6,10 +6,12 @@ import {
 } from "node:crypto";
 
 import { db } from "@pi-dash/db";
+import { encryptSecret, hasEncryptionKey } from "@pi-dash/db/encryption";
 import {
   giftBasket,
   giftBasketWish,
   giftCampaign,
+  giftItem,
   giftWish,
 } from "@pi-dash/db/schema/private/gift-a-smile";
 import { env } from "@pi-dash/env/server";
@@ -26,12 +28,23 @@ import {
   WISH_PUBLIC_ID_LENGTH,
 } from "@pi-dash/shared/gift-a-smile";
 import { hasSpreadsheetFormulaPrefix } from "@pi-dash/shared/spreadsheet";
-import { and, desc, eq, inArray, isNotNull, isNull, lt, or } from "drizzle-orm";
+import {
+  and,
+  desc,
+  eq,
+  inArray,
+  isNotNull,
+  isNull,
+  lt,
+  or,
+  sql,
+} from "drizzle-orm";
 import { createRequestLogger } from "evlog";
 import { parsePhoneNumberFromString } from "libphonenumber-js";
 import z from "zod";
 
 import { PAN_PATTERN } from "@/lib/donor-schema";
+import { basketPanContext } from "@/lib/gift-a-smile/basket-donor";
 import { createRazorpayClient, type RazorpayClient } from "@/lib/razorpay/api";
 import { razorpaySetup } from "@/lib/razorpay/config";
 import {
@@ -175,6 +188,10 @@ export type CreateBasketResult =
       orderId: string;
     }
   | { kind: "closed" }
+  /** A known `clientKey` whose Basket is no longer open: paid, refunded or expired. */
+  | { basketId: string; kind: "not_open"; status: BasketState["status"] }
+  /** A known `clientKey` sent with other Wishes or another donor. */
+  | { kind: "key_reused" }
   | { kind: "payment_unavailable" }
   | { kind: "unavailable"; unavailable: string[] };
 
@@ -214,6 +231,13 @@ const takeable = (now: Date) =>
     )
   );
 
+/**
+ * The Item's price now. A Held Wish keeps the price its donor saw, so a
+ * price change passes it by; when it goes back on the list it takes the
+ * Item's price again.
+ */
+export const currentItemPrice = sql<number>`coalesce((select ${giftItem.pricePaise} from ${giftItem} where ${giftItem.campaignId} = ${giftWish.campaignId} and lower(${giftItem.name}) = lower(${giftWish.item}) limit 1), ${giftWish.pricePaise})`;
+
 /** Frees the Wishes a Basket still holds and ends the Basket, unless it was paid. */
 async function releaseHolds(basketId: string, now: Date): Promise<boolean> {
   return await db.transaction(async (tx) => {
@@ -227,7 +251,12 @@ async function releaseHolds(basketId: string, now: Date): Promise<boolean> {
     }
     await tx
       .update(giftWish)
-      .set({ basketId: null, state: "available", updatedAt: now })
+      .set({
+        basketId: null,
+        pricePaise: currentItemPrice,
+        state: "available",
+        updatedAt: now,
+      })
       .where(and(eq(giftWish.basketId, basketId), eq(giftWish.state, "held")));
     await tx
       .update(giftBasket)
@@ -238,23 +267,43 @@ async function releaseHolds(basketId: string, now: Date): Promise<boolean> {
 }
 
 /**
- * The Basket an earlier request with this key made, as that request answered
- * it. Null when the key is new.
+ * What a request with a known `clientKey` is answered: the Basket the first
+ * request made, while its Hold lasts and the request asks for the same
+ * Wishes for the same donor; otherwise why not. Null when the key is new.
  */
 export async function basketForClientKey(
-  clientKey: string
+  input: Pick<BasketInput, "donor" | "wishes"> & { clientKey: string },
+  now: Date = new Date()
 ): Promise<CreateBasketResult | null> {
   const [basket] = await db
     .select({
       amountPaise: giftBasket.amountPaise,
+      donorEmail: giftBasket.donorEmail,
       holdExpiresAt: giftBasket.holdExpiresAt,
       id: giftBasket.id,
       razorpayOrderId: giftBasket.razorpayOrderId,
     })
     .from(giftBasket)
-    .where(eq(giftBasket.clientKey, clientKey));
+    .where(eq(giftBasket.clientKey, input.clientKey));
   if (!basket) {
     return null;
+  }
+  const lines = await db
+    .select({ publicId: giftWish.publicId })
+    .from(giftBasketWish)
+    .innerJoin(giftWish, eq(giftWish.id, giftBasketWish.wishId))
+    .where(eq(giftBasketWish.basketId, basket.id));
+  const asked = new Set(input.wishes);
+  if (
+    basket.donorEmail !== input.donor.email.toLowerCase() ||
+    lines.length !== asked.size ||
+    lines.some((line) => !asked.has(line.publicId))
+  ) {
+    return { kind: "key_reused" };
+  }
+  const state = await basketState(basket.id, now);
+  if (state && state.status !== "open") {
+    return { basketId: basket.id, kind: "not_open", status: state.status };
   }
   const razorpay = giftRazorpay();
   // No order: the first request is still running, or its order failed.
@@ -283,7 +332,8 @@ export async function createBasket(
   now: Date = new Date()
 ): Promise<CreateBasketResult> {
   const razorpay = giftRazorpay();
-  if (!razorpay) {
+  // A PAN is stored encrypted or not at all.
+  if (!razorpay || (input.receipt && !hasEncryptionKey())) {
     return { kind: "payment_unavailable" };
   }
   const [campaign] = await db
@@ -331,7 +381,9 @@ export async function createBasket(
         noticeAcceptedAt: now,
         noticeVersion: input.noticeVersion,
         orderRef,
-        pan: input.receipt?.pan ?? null,
+        pan: input.receipt
+          ? encryptSecret(input.receipt.pan, basketPanContext(basketId))
+          : null,
         pincode: input.receipt?.address.pincode ?? null,
         signOffKind: input.signOff.kind,
         signOffText: input.signOff.text || null,
@@ -364,9 +416,12 @@ export async function createBasket(
       await tx.insert(giftBasketWish).values(
         held.map((wish) => {
           const words = input.messages[wish.publicId] || input.message || null;
+          // A typed sign-off is the donor's words too: it waits for a
+          // coordinator even when there is no Message.
+          const review = Boolean(words) || input.signOff.kind === "custom";
           return {
             basketId,
-            messageStatus: words ? ("pending" as const) : ("none" as const),
+            messageStatus: review ? ("pending" as const) : ("none" as const),
             messageText: words,
             pricePaise: wish.pricePaise,
             wishId: wish.id,
@@ -384,7 +439,10 @@ export async function createBasket(
     }
     // Two requests with one key raced: the other one made the Basket.
     if (input.clientKey && isUniqueViolation(error)) {
-      const earlier = await basketForClientKey(input.clientKey);
+      const earlier = await basketForClientKey(
+        { ...input, clientKey: input.clientKey },
+        now
+      );
       if (earlier) {
         return earlier;
       }
@@ -621,7 +679,18 @@ export type SettleOutcome =
   | "amount_mismatch"
   | "not_a_basket"
   | "not_paid"
+  /** A second captured payment on an order that is already settled. */
+  | "second_payment"
   | "settled";
+
+/** The donor paid one order twice: the second payment funds nothing. */
+function secondPayment(paymentId: string): "second_payment" {
+  const log = createRequestLogger({ method: "SYSTEM", path: "gift/settle" });
+  log.set({ paymentId });
+  log.error("gift_second_payment");
+  log.emit();
+  return "second_payment";
+}
 
 /**
  * Applies a payment to its Basket, once. Called by the webhook and by
@@ -645,7 +714,9 @@ export async function settleGiftPayment(
     return "not_a_basket";
   }
   if (known.paymentId) {
-    return "already_settled";
+    return known.paymentId !== payment.id && isCapturedPayment(payment)
+      ? secondPayment(payment.id)
+      : "already_settled";
   }
   let paid = payment;
   if (!isCapturedPayment(payment)) {
@@ -668,7 +739,9 @@ export async function settleGiftPayment(
       .where(eq(giftBasket.id, known.id))
       .for("update");
     if (!basket || basket.paymentId) {
-      return "already_settled";
+      return basket?.paymentId && basket.paymentId !== paid.id
+        ? secondPayment(paid.id)
+        : "already_settled";
     }
     if (paid.amount !== basket.amountPaise) {
       const log = createRequestLogger({

@@ -221,6 +221,14 @@ describe("Razorpay writes for the Gift a Smile checkout", () => {
       amount: 60_000,
       currency: "INR",
       notes: { gift_basket: "gas_abc" },
+      payment: {
+        capture: "automatic",
+        capture_options: {
+          automatic_expiry_period: 12,
+          manual_expiry_period: 7200,
+          refund_speed: "normal",
+        },
+      },
       receipt: "gas_abc",
     });
   });

@@ -136,7 +136,8 @@ test.describe("Gift a Smile checkout", () => {
     const webhook = (
       request: APIRequestContext,
       event: string,
-      payment: FakePayment
+      payment: FakePayment,
+      secret = WEBHOOK_SECRET
     ) => {
       const body = JSON.stringify({
         contains: ["payment"],
@@ -149,7 +150,7 @@ test.describe("Gift a Smile checkout", () => {
         headers: {
           "content-type": "application/json",
           "x-razorpay-event-id": `evt_${Date.now()}`,
-          "x-razorpay-signature": createHmac("sha256", WEBHOOK_SECRET)
+          "x-razorpay-signature": createHmac("sha256", secret)
             .update(body)
             .digest("hex"),
         },
@@ -201,6 +202,15 @@ test.describe("Gift a Smile checkout", () => {
       expect(order.amount).toBe(2 * PRICE);
       expect(order.receipt.length).toBeLessThanOrEqual(40);
       expect(order.notes).toEqual({ gift_basket: order.receipt });
+      // The order states its own capture rule.
+      expect(order.payment).toEqual({
+        capture: "automatic",
+        capture_options: {
+          automatic_expiry_period: 12,
+          manual_expiry_period: 7200,
+          refund_speed: "normal",
+        },
+      });
       await expect
         .poll(async () => (await status()).unavailable.sort(), {
           timeout: 20_000,
@@ -225,6 +235,9 @@ test.describe("Gift a Smile checkout", () => {
 
     await test.step("release frees an unpaid Basket's Wishes", async () => {
       expect(await stateOf(first.basketId)).toMatchObject({ status: "open" });
+      // The Item's price changes while the Wishes are Held: they keep the
+      // price their donor saw, and take the new one when they are freed.
+      await giftFixture("item-price", "90000");
       expect(
         (await donor.post(`${API}/baskets/${first.basketId}/release`)).status()
       ).toBe(204);
@@ -239,12 +252,34 @@ test.describe("Gift a Smile checkout", () => {
           await donor.get(`${API}/baskets/00000000-0000-4000-8000-000000000000`)
         ).status()
       ).toBe(404);
+      const priceOf = async (id: string) =>
+        (
+          (await (await donor.get(`${API}/feed`)).json()) as {
+            wishes: { id: string; price: number }[];
+          }
+        ).wishes.find((wish) => wish.id === id)?.price;
+      await expect.poll(() => priceOf(W1), { timeout: 30_000 }).toBe(900);
+      await giftFixture("item-price", String(PRICE));
+      await expect.poll(() => priceOf(W1), { timeout: 30_000 }).toBe(850);
+    });
+
+    await test.step("two donors pressing Pay at once: one gets the Wish", async () => {
+      const answers = await Promise.all([start([W2]), start([W2])]);
+      expect(answers.map((answer) => answer.status()).sort()).toEqual([
+        201, 409,
+      ]);
+      const won = answers.find((answer) => answer.status() === 201);
+      const basket = (await won?.json()) as Basket;
+      await donor.post(`${API}/baskets/${basket.basketId}/release`);
+      expect(await stateOf(basket.basketId)).toMatchObject({
+        status: "expired",
+      });
     });
 
     let paidOne: FakePayment;
     await test.step("a repeated Pay is one Basket, and release keeps a Basket being paid", async () => {
       const body = {
-        ...basketBody([W1]),
+        ...basketBody([W1], true),
         clientKey: "0a0a0a0a-1111-4222-8333-444444444444",
       };
       const once = await donor.post(`${API}/baskets`, { data: body });
@@ -257,6 +292,12 @@ test.describe("Gift a Smile checkout", () => {
         basketId: basket.basketId,
         orderId: basket.orderId,
       });
+      // The key belongs to that press of Pay: other Wishes under it are refused.
+      const other = await donor.post(`${API}/baskets`, {
+        data: { ...body, wishes: [W2] },
+      });
+      expect(other.status()).toBe(409);
+      expect(await other.json()).toEqual({ error: "client_key_reused" });
 
       const payment = await pay(basket.orderId);
       paidOne = payment;
@@ -270,10 +311,23 @@ test.describe("Gift a Smile checkout", () => {
       ).toBe(204);
       expect(await stateOf(basket.basketId)).toMatchObject({ status: "open" });
       expect((await start([W1])).status()).toBe(409);
+      // A delivery signed with another secret is refused and funds nothing.
+      const forged = await webhook(
+        donor,
+        "payment.captured",
+        {
+          ...payment,
+          ...{ created_at: Math.floor(Date.now() / 1000), currency: "INR" },
+        } as FakePayment,
+        "not-the-webhook-secret"
+      );
+      expect(forged.status()).toBeGreaterThanOrEqual(400);
+      expect(forged.status()).toBeLessThan(500);
+      expect(await stateOf(basket.basketId)).toMatchObject({ status: "open" });
 
       const paid = {
         funded: [W1],
-        receipt: false,
+        receipt: true,
         refunded: [],
         status: "paid",
       };
@@ -286,6 +340,14 @@ test.describe("Gift a Smile checkout", () => {
       await donor.post(`${API}/baskets/${basket.basketId}/release`);
       expect(await (await confirm(basket, payment)).json()).toEqual(paid);
       expect(await stateOf(basket.basketId)).toEqual(paid);
+      // Pay pressed again after the payment: the page is told where it stands.
+      const late = await donor.post(`${API}/baskets`, { data: body });
+      expect(late.status()).toBe(409);
+      expect(await late.json()).toEqual({
+        basketId: basket.basketId,
+        error: "basket_not_open",
+        status: "paid",
+      });
     });
 
     await test.step("the webhook hands the donor to the donation path", async () => {
@@ -308,7 +370,17 @@ test.describe("Gift a Smile checkout", () => {
           email: "kavya.example@example.com",
           name: "Kavya Example",
           notice: "2026-12",
-          pan: null,
+          pan: "ABCPE1234F",
+        });
+      // The import records the donor and the contribution; the donor's
+      // record then holds the PAN, and the Basket's own copy is gone.
+      await expect
+        .poll(() => giftFixture("donation", paidOne.id), { timeout: 60_000 })
+        .toEqual({
+          basketKeepsTaxDetails: false,
+          contributions: [
+            { amountPaise: PRICE, donor: "Kavya Example", panLast4: "234F" },
+          ],
         });
     });
 

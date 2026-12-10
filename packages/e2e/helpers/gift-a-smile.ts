@@ -1,4 +1,6 @@
 import { db } from "@pi-dash/db";
+import { contribution } from "@pi-dash/db/schema/income";
+import { party } from "@pi-dash/db/schema/party";
 import {
   giftBasket,
   giftCampaign,
@@ -7,7 +9,8 @@ import {
   giftWishChild,
 } from "@pi-dash/db/schema/private/gift-a-smile";
 import { importRow } from "@pi-dash/db/schema/private/imports";
-import { eq, sql } from "drizzle-orm";
+import { partyPrivate } from "@pi-dash/db/schema/private/party-private";
+import { and, eq, sql } from "drizzle-orm";
 
 /**
  * Database steps for the Gift a Smile specs, run as a script because the
@@ -101,6 +104,12 @@ async function seedCheckout() {
     title: "Gift a Smile checkout E2E",
     updatedAt: now,
   });
+  await db.insert(giftItem).values({
+    campaignId: CAMPAIGN_ID,
+    id: "019f0000-0030-7000-8000-000000000101",
+    name: "School bag",
+    pricePaise: 85_000,
+  });
   const ids = [1, 2, 3, 4].map(
     (n) => `019f0000-0030-7000-8000-00000000020${n}`
   );
@@ -159,6 +168,41 @@ async function stagedPayment(paymentId: string) {
   return row ?? null;
 }
 
+/**
+ * What a paid Basket became in the books: the contribution, the donor it is
+ * under, whether the donor's record holds the PAN, and whether the Basket
+ * still keeps its own copy of the tax details.
+ */
+async function donation(paymentId: string) {
+  const rows = await db
+    .select({
+      amountPaise: contribution.amountPaise,
+      donor: party.displayName,
+      panLast4: partyPrivate.idNumberLast4,
+    })
+    .from(contribution)
+    .innerJoin(party, eq(party.id, contribution.partyId))
+    .leftJoin(partyPrivate, eq(partyPrivate.partyId, party.id))
+    .where(eq(contribution.reference, paymentId));
+  const [basket] = await db
+    .select({ addressLine1: giftBasket.addressLine1, pan: giftBasket.pan })
+    .from(giftBasket)
+    .where(eq(giftBasket.paymentId, paymentId));
+  return {
+    basketKeepsTaxDetails: Boolean(basket?.pan || basket?.addressLine1),
+    contributions: rows,
+  };
+}
+
+/** A new price for the Item, as the Items screen saves it: Available Wishes follow. */
+async function itemPrice(pricePaise: number) {
+  await db.update(giftItem).set({ pricePaise });
+  await db
+    .update(giftWish)
+    .set({ pricePaise })
+    .where(and(eq(giftWish.state, "available")));
+}
+
 if (import.meta.main) {
   const [action, argument = ""] = process.argv.slice(2);
   let output: unknown = {};
@@ -170,6 +214,10 @@ if (import.meta.main) {
     await lapseHolds();
   } else if (action === "close") {
     await closeCampaign();
+  } else if (action === "donation") {
+    output = await donation(argument);
+  } else if (action === "item-price") {
+    await itemPrice(Number(argument));
   } else if (action === "staged-payment") {
     output = await stagedPayment(argument);
   } else if (action === "public-draft") {

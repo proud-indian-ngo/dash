@@ -97,7 +97,8 @@ export interface RazorpayClient {
   ): Promise<RazorpayPayment>;
   /**
    * One order with a single note. `receipt` is ours, at most 40 characters,
-   * and Razorpay refuses a second order with the same one.
+   * and Razorpay refuses a second order with the same one. The order states
+   * its own capture rule, so it does not depend on the account's setting.
    */
   createOrder(input: {
     amountPaise: number;
@@ -127,6 +128,20 @@ export interface RazorpayClient {
   listSettlementRecon(day: ReconDay): Promise<ReconListing>;
   listSettlements(window: UnixWindow): Promise<Listing<RazorpaySettlement>>;
 }
+
+/**
+ * Capture as soon as a payment is authorised. Minutes: one authorised later
+ * than 12 minutes after it began waits for a manual capture (which
+ * `settleGiftPayment` makes) and is refunded by Razorpay if none comes.
+ */
+const ORDER_CAPTURE = {
+  capture: "automatic",
+  capture_options: {
+    automatic_expiry_period: 12,
+    manual_expiry_period: 7200,
+    refund_speed: "normal",
+  },
+} as const;
 
 const defaultSleep = (ms: number) =>
   new Promise<void>((resolve) => {
@@ -330,7 +345,13 @@ export function createRazorpayClient(
     createOrder: ({ amountPaise, notes, receipt }) =>
       post(
         "/orders",
-        { amount: amountPaise, currency: "INR", notes, receipt },
+        {
+          amount: amountPaise,
+          currency: "INR",
+          notes,
+          payment: ORDER_CAPTURE,
+          receipt,
+        },
         razorpayOrderSchema,
         "order"
       ),
