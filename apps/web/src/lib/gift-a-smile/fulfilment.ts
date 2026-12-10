@@ -285,7 +285,11 @@ export async function markGroupBought(input: {
 export async function untickBought(wishId: string): Promise<void> {
   await db.transaction(async (tx) => {
     const [wish] = await tx
-      .select({ basketId: giftWish.basketId, state: giftWish.state })
+      .select({
+        basketId: giftWish.basketId,
+        blockId: giftWish.blockId,
+        state: giftWish.state,
+      })
       .from(giftWish)
       .where(eq(giftWish.id, wishId))
       .for("update");
@@ -296,7 +300,8 @@ export async function untickBought(wishId: string): Promise<void> {
       .update(giftWish)
       .set({
         boughtAt: null,
-        state: wish.basketId ? "funded" : "covered",
+        // Paid for by a donor's Basket or a company's Block: Funded again.
+        state: wish.basketId || wish.blockId ? "funded" : "covered",
         updatedAt: new Date(),
       })
       .where(eq(giftWish.id, wishId));

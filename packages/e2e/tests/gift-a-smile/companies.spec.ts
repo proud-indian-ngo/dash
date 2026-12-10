@@ -127,6 +127,34 @@ test.describe("Gift a Smile company Blocks", () => {
       await expect
         .poll(async () => (await status()).funded.sort(), { timeout: 20_000 })
         .toEqual(["e2eful01", "e2eful02"]);
+      // The PAN shows masked; the full value takes a reveal, which is audited.
+      await expect(sample).toContainText("PAN ••••••234K");
+      await expect(sample).not.toContainText("AAACS1234K");
+      await sample.getByRole("button", { name: "Show PAN" }).click();
+      await expect(sample).toContainText("PAN AAACS1234K");
+    });
+
+    await test.step("a company that withdraws gives its Wish back to donors", async () => {
+      const late = blocks.filter({ hasText: "Late Corp" });
+      await expect
+        .poll(async () => (await status()).unavailable, { timeout: 20_000 })
+        .toEqual(["e2eful04"]);
+      await late.getByRole("button", { name: "Cancel Block" }).click();
+      await page
+        .getByRole("alertdialog")
+        .getByRole("button", { name: "Cancel Block" })
+        .click();
+      await expect(late).toContainText("Cancelled");
+      await expect(late).toContainText("0 Wishes");
+      await expect
+        .poll(async () => (await status()).unavailable, { timeout: 20_000 })
+        .toEqual([]);
+      // A paid Block cannot be cancelled.
+      await expect(
+        sample.getByRole("button", { name: "Cancel Block" })
+      ).toHaveCount(0);
+      await addCompany("Slow Corp", "1", "Whitefield, Bengaluru");
+      await expect(blocks).toHaveCount(3);
     });
 
     await test.step("the export lists the Block without a child's name", async () => {
@@ -190,12 +218,33 @@ test.describe("Gift a Smile company Blocks", () => {
         .click();
       await expect(page.getByText("Wishlist closed")).toBeVisible();
       await page.goto("/gift-a-smile/companies");
-      const late = blocks.filter({ hasText: "Late Corp" });
-      await expect(late).toContainText("0 Wishes");
+      const slow = blocks.filter({ hasText: "Slow Corp" });
+      await expect(slow).toContainText("0 Wishes");
       await expect(
-        late.getByRole("button", { name: "Record transfer" })
+        slow.getByRole("button", { name: "Record transfer" })
       ).toHaveCount(0);
       await expect(sample).toContainText("2 Wishes");
+    });
+
+    await test.step("a company's gift that is unticked is Funded again, not Covered", async () => {
+      await page.goto("/gift-a-smile/buying");
+      const bags = page
+        .getByTestId("gift-buying-group")
+        .filter({ hasText: "Bellandur" })
+        .filter({ hasText: "School bag" });
+      await bags.getByRole("button", { name: "Mark 2 bought" }).click();
+      await expect(bags).toContainText("0 to buy · 2 bought");
+      await bags.getByText("Children (2)").click();
+      await bags
+        .getByRole("listitem")
+        .filter({ hasText: "Giftchild1" })
+        .getByRole("button", { name: "Untick" })
+        .click();
+      await expect(bags).toContainText("1 to buy · 1 bought");
+      await page.goto("/gift-a-smile/wishes");
+      await expect(
+        page.getByRole("row").filter({ hasText: "Giftchild1" })
+      ).toContainText("Funded");
     });
     await visitor.dispose();
   });

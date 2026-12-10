@@ -1,6 +1,6 @@
 {
-  "id": "d2d5db74-348f-4f08-9a07-f128418863df",
-  "prevId": "5935fb25-8a47-4f0f-8406-cdb02bbe84f8",
+  "id": "dc138bb7-f68c-47d5-8277-93095e1694de",
+  "prevId": "e7e3e65e-94e9-4096-baa3-e9dbc529b455",
   "version": "7",
   "dialect": "postgresql",
   "tables": {
@@ -23683,6 +23683,12 @@
           "primaryKey": false,
           "notNull": false
         },
+        "handover_note_opt_out_at": {
+          "name": "handover_note_opt_out_at",
+          "type": "timestamp",
+          "primaryKey": false,
+          "notNull": false
+        },
         "hold_expires_at": {
           "name": "hold_expires_at",
           "type": "timestamp",
@@ -24027,6 +24033,12 @@
           "primaryKey": false,
           "notNull": true
         },
+        "cancelled_at": {
+          "name": "cancelled_at",
+          "type": "timestamp",
+          "primaryKey": false,
+          "notNull": false
+        },
         "commitment_date": {
           "name": "commitment_date",
           "type": "date",
@@ -24083,6 +24095,12 @@
         },
         "pan": {
           "name": "pan",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "pan_last4": {
+          "name": "pan_last4",
           "type": "text",
           "primaryKey": false,
           "notNull": false
@@ -29363,7 +29381,8 @@
       "values": [
         "unmatched_payment",
         "amount_mismatch",
-        "refund_failed"
+        "refund_failed",
+        "second_payment"
       ]
     },
     "private.gift_attention_resolution": {

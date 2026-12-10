@@ -358,6 +358,8 @@ export const giftBlock = privateSchema.table(
     campaignId: uuid("campaign_id")
       .notNull()
       .references(() => giftCampaign.id, { onDelete: "cascade" }),
+    /** Set when the company withdrew before paying; its Wishes were freed. */
+    cancelledAt: timestamp("cancelled_at"),
     commitmentDate: date("commitment_date").notNull(),
     commitmentReference: text("commitment_reference").notNull(),
     companyName: text("company_name").notNull(),
@@ -370,8 +372,10 @@ export const giftBlock = privateSchema.table(
     greetingText: text("greeting_text"),
     id: uuid("id").primaryKey(),
     logoUrl: text("logo_url"),
-    /** Finance only, for the 80G receipt. */
+    /** Finance only, for the 80G receipt. Encrypted; see packages/db/src/encryption.ts. */
     pan: text("pan"),
+    /** The PAN's last four characters in clear, for the masked display. */
+    panLast4: text("pan_last4"),
     receivedOn: date("received_on"),
     updatedAt: timestamp("updated_at").notNull(),
     wishCount: integer("wish_count").notNull(),

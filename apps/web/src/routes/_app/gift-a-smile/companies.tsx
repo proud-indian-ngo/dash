@@ -23,15 +23,19 @@ import {
   useGiftCampaign,
 } from "@/components/gift-a-smile/use-gift-campaign";
 import { useGiftList } from "@/components/gift-a-smile/use-gift-list";
+import { ConfirmDialog } from "@/components/shared/confirm-dialog";
 import { StatusBadge } from "@/components/shared/status-badge";
 import { useApp } from "@/context/app-context";
 import {
+  cancelGiftBlock,
   createGiftBlock,
   linkGiftBlockFundraiser,
   listGiftBlocks,
   recordGiftBlockTransfer,
+  revealGiftBlockPan,
   setGiftBlockGreeting,
 } from "@/functions/gift-a-smile";
+import { useConfirmAction } from "@/hooks/use-confirm-action";
 import { DATE } from "@/lib/date-formats";
 import type { GiftBlockRow } from "@/lib/gift-a-smile/blocks";
 
@@ -133,6 +137,20 @@ const fundraiserSchema = z.object({
     ),
 });
 
+function blockStatus(row: GiftBlockRow) {
+  if (row.cancelled) {
+    return "Cancelled";
+  }
+  return row.receivedOn ? "Paid" : "Awaiting transfer";
+}
+
+function blockTone(row: GiftBlockRow) {
+  if (row.cancelled) {
+    return "neutral" as const;
+  }
+  return row.receivedOn ? ("success" as const) : ("warning" as const);
+}
+
 type Editing = {
   block: GiftBlockRow;
   kind: "fundraiser" | "greeting" | "transfer";
@@ -148,6 +166,10 @@ function GiftCompaniesRoute() {
   const greet = useServerFn(setGiftBlockGreeting);
   const transfer = useServerFn(recordGiftBlockTransfer);
   const link = useServerFn(linkGiftBlockFundraiser);
+  const cancel = useServerFn(cancelGiftBlock);
+  const reveal = useServerFn(revealGiftBlockPan);
+  // A revealed PAN is shown until the page is left; each reveal is audited.
+  const [revealed, setRevealed] = useState<Record<string, string>>({});
   const list = useGiftList<GiftBlockRow>("giftBlocks.load", state, load);
   const [adding, setAdding] = useState(false);
   const [editing, setEditing] = useState<Editing | null>(null);
@@ -174,6 +196,39 @@ function GiftCompaniesRoute() {
     }
     toast.success("Greeting approved");
     list.reload();
+  });
+  const cancelAction = useConfirmAction<GiftBlockRow>({
+    onConfirm: (row) =>
+      asActionResult("giftBlock.cancel", () =>
+        cancel({ data: { id: row.id } })
+      ),
+    onError: (message) =>
+      toast.error("Couldn't cancel the Block", { description: message }),
+    onSuccess: () => {
+      toast.success("Block cancelled");
+      reload();
+    },
+  });
+  const handleCancelOpenChange = useEventCallback((open: boolean) => {
+    if (!open) {
+      cancelAction.cancel();
+    }
+  });
+  const showPan = useEventCallback(async (row: GiftBlockRow) => {
+    const found: { pan: string | null } = { pan: null };
+    const result = await asActionResult("giftBlock.revealPan", async () => {
+      found.pan = (await reveal({ data: { id: row.id } })).pan;
+    });
+    if (result.type === "error") {
+      toast.error("Couldn't show the PAN", {
+        description: result.error?.message,
+      });
+      return;
+    }
+    const { pan } = found;
+    if (pan) {
+      setRevealed((current) => ({ ...current, [row.id]: pan }));
+    }
   });
   const saveBlock = useEventCallback(async (values: Record<string, string>) => {
     if (campaign) {
@@ -258,8 +313,8 @@ function GiftCompaniesRoute() {
             >
               <div className="flex flex-wrap items-center gap-2">
                 <p className="font-medium">{row.companyName}</p>
-                <StatusBadge tone={row.receivedOn ? "success" : "warning"}>
-                  {row.receivedOn ? "Paid" : "Awaiting transfer"}
+                <StatusBadge tone={blockTone(row)}>
+                  {blockStatus(row)}
                 </StatusBadge>
                 <span className="text-muted-foreground font-mono text-xs tabular-nums">
                   {row.wishes} {row.wishes === 1 ? "Wish" : "Wishes"} ·{" "}
@@ -277,6 +332,21 @@ function GiftCompaniesRoute() {
                   ? ` · Fundraiser ${row.fundraiserSlug}`
                   : ""}
               </p>
+              {row.panLast4 ? (
+                <p className="text-muted-foreground mt-1 flex flex-wrap items-center gap-2 font-mono text-sm">
+                  PAN {revealed[row.id] ?? `••••••${row.panLast4}`}
+                  {revealed[row.id] ? null : (
+                    <Button
+                      onClick={() => showPan(row)}
+                      size="sm"
+                      type="button"
+                      variant="ghost"
+                    >
+                      Show PAN
+                    </Button>
+                  )}
+                </p>
+              ) : null}
               {row.greetingText ? (
                 <p className="mt-2 text-sm">
                   <span className="whitespace-pre-wrap">
@@ -291,7 +361,7 @@ function GiftCompaniesRoute() {
                   </StatusBadge>
                 </p>
               ) : null}
-              <div className="mt-3 flex flex-wrap gap-2">
+              <div className="mt-3 flex flex-wrap gap-2" hidden={row.cancelled}>
                 {isFinance && !row.receivedOn && row.wishes > 0 ? (
                   <Button
                     onClick={() => setEditing({ block: row, kind: "transfer" })}
@@ -341,11 +411,31 @@ function GiftCompaniesRoute() {
                 >
                   Export
                 </Button>
+                {row.receivedOn ? null : (
+                  <Button
+                    onClick={() => cancelAction.trigger(row)}
+                    size="sm"
+                    type="button"
+                    variant="outline"
+                  >
+                    Cancel Block
+                  </Button>
+                )}
               </div>
             </li>
           ))}
         </ul>
       </GiftListPage>
+      <ConfirmDialog
+        confirmLabel="Cancel Block"
+        description={`${cancelAction.payload?.companyName ?? "The company"} gives up its Wishes. While the wishlist is open they go back on the list for donors; after it closes they are Covered.`}
+        loading={cancelAction.isLoading}
+        loadingLabel="Cancelling..."
+        onConfirm={cancelAction.confirm}
+        onOpenChange={handleCancelOpenChange}
+        open={cancelAction.isOpen}
+        title="Cancel this Block?"
+      />
       <GiftFieldsDialog
         description="Records the company's written commitment and holds that many Available Wishes for it."
         errorTitle="Couldn't add the company"
@@ -385,7 +475,7 @@ function GiftCompaniesRoute() {
         description={`${formatPaise(block?.amountPaise ?? 0)} from ${block?.companyName ?? "the company"} has reached the bank. Its Wishes become Funded. Record the donation and its receipt under Income as for any bank transfer.`}
         errorTitle="Couldn't record the transfer"
         fields={TRANSFER_FIELDS}
-        initial={{ bankReference: "", pan: block?.pan ?? "", receivedOn: "" }}
+        initial={{ bankReference: "", pan: "", receivedOn: "" }}
         onOpenChange={stopEditing}
         onSaved={reload}
         open={editing?.kind === "transfer"}

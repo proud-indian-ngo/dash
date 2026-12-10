@@ -7,6 +7,7 @@ import z from "zod";
 
 import { assertServerPermission } from "@/lib/api-auth";
 import { runSessionAuditedAction } from "@/lib/audit";
+import { mapUnreadableValue } from "@/lib/encrypted-reveal";
 import {
   assignInputSchema,
   assignWishes,
@@ -19,6 +20,7 @@ import {
 } from "@/lib/gift-a-smile/attention";
 import {
   approveBlockGreeting,
+  cancelBlock,
   blockFundraiserSchema,
   blockInputSchema,
   blockTransferSchema,
@@ -27,6 +29,7 @@ import {
   linkBlockFundraiser,
   listBlocks,
   recordBlockTransfer,
+  revealBlockPan,
   setBlockGreeting,
 } from "@/lib/gift-a-smile/blocks";
 import {
@@ -614,7 +617,7 @@ export const decideGiftFundraiser = createServerFn({ method: "POST" })
     );
   });
 
-/** The Campaign's company Blocks. PAN is filled for finance only. A read, not audited. */
+/** The Campaign's company Blocks. Finance also gets the PAN's last four characters. A read, not audited. */
 export const listGiftBlocks = createServerFn({ method: "POST" })
   .middleware([authMiddleware])
   .validator(campaignRef)
@@ -697,6 +700,56 @@ export const linkGiftBlockFundraiser = createServerFn({ method: "POST" })
         target: { id: data.id, type: "gift_block" },
       },
       async () => await linkBlockFundraiser(data)
+    );
+  });
+
+/** The company withdrew before paying: its Wishes are freed. */
+export const cancelGiftBlock = createServerFn({ method: "POST" })
+  .middleware([authMiddleware])
+  .validator(z.object({ id: z.uuid() }))
+  .handler(async ({ context, data }) => {
+    await assertServerPermission(context.session, PERMISSION);
+    if (!context.session) {
+      throw new HttpError(401, "Unauthorized");
+    }
+    return await runSessionAuditedAction(
+      context.session,
+      context.headers,
+      {
+        action: "gift_a_smile.block.cancel",
+        target: { id: data.id, type: "gift_block" },
+      },
+      async () => await cancelBlock(data.id)
+    );
+  });
+
+/** Finance only: the company's full PAN. Revealing it is recorded in the audit ledger on purpose. */
+export const revealGiftBlockPan = createServerFn({ method: "POST" })
+  .middleware([authMiddleware])
+  .validator(z.object({ id: z.uuid() }))
+  .handler(async ({ context, data }): Promise<{ pan: string | null }> => {
+    await assertServerPermission(context.session, REFUND_PERMISSION);
+    if (!context.session) {
+      throw new HttpError(401, "Unauthorized");
+    }
+    return await runSessionAuditedAction(
+      context.session,
+      context.headers,
+      {
+        action: "gift_a_smile.block.pan.reveal",
+        target: { id: data.id, type: "gift_block" },
+      },
+      async () => ({
+        pan: await mapUnreadableValue(
+          {
+            action: "gift_a_smile.block.pan.reveal",
+            ids: { blockId: data.id },
+            path: "revealGiftBlockPan",
+            what: "ID number",
+          },
+          () => revealBlockPan(data.id)
+        ),
+      })
     );
   });
 

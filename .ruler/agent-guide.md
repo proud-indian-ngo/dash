@@ -88,7 +88,7 @@ Each chapter is in `docs/architecture/` and holds the rules for its area. Read i
 | Vendors and vendor payments | `vendor-payments.md` |
 | Cash vouchers, payee signatures, PDFs | `cash-vouchers.md`, `pdf.md` |
 | Kalakriti | `kalakriti-registration.md`; terms in `CONTEXT.md` |
-| Gift a Smile: Campaign, Wishes, import, the public wishlist API | `gift-a-smile.md`, Fundraisers in `gift-a-smile-fundraisers.md`; terms in `CONTEXT.md` |
+| Gift a Smile: Campaign, Wishes, import, the public wishlist API | `gift-a-smile.md`, Fundraisers and company Blocks in `gift-a-smile-fundraisers.md`; terms in `CONTEXT.md` |
 | Social API and Social page | `social-api.md` |
 | The MCP server for ChatGPT, Claude and other assistants (`/api/mcp`) | `assistants.md` |
 | Uploads, attachments, Immich | `file-uploads.md` |

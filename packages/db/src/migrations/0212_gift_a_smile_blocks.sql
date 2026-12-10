@@ -2,6 +2,7 @@ CREATE TABLE "private"."gift_block" (
 	"amount_paise" bigint NOT NULL,
 	"bank_reference" text,
 	"campaign_id" uuid NOT NULL,
+	"cancelled_at" timestamp,
 	"commitment_date" date NOT NULL,
 	"commitment_reference" text NOT NULL,
 	"company_name" text NOT NULL,
@@ -12,6 +13,7 @@ CREATE TABLE "private"."gift_block" (
 	"id" uuid PRIMARY KEY NOT NULL,
 	"logo_url" text,
 	"pan" text,
+	"pan_last4" text,
 	"received_on" date,
 	"updated_at" timestamp NOT NULL,
 	"wish_count" integer NOT NULL

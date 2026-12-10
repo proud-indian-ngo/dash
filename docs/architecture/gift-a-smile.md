@@ -1,7 +1,7 @@
 # Gift a Smile wishlist
 
 > **Load when**: Gift a Smile, Campaign, Wish, Item, Neighbourhood, wishlist import, `gift_a_smile.manage`, `/gift-a-smile`, `/api/gift-a-smile`.
-> **Related**: `gift-a-smile-fundraisers.md` (Fundraisers), `authorization.md`, `audit-log.md`, `data-layer.md`, `finance-income.md`; terms in [CONTEXT.md](../../CONTEXT.md#gift-a-smile)
+> **Related**: `gift-a-smile-fundraisers.md` (Fundraisers, company Blocks), `authorization.md`, `audit-log.md`, `data-layer.md`, `finance-income.md`; terms in [CONTEXT.md](../../CONTEXT.md#gift-a-smile)
 
 Donors on proudindian.ngo pay for a child's wished-for gift. The dashboard holds every record and runs the season; the website shows the public side. The product decisions are in the website repository's issue 51 (the map) and issue 65 (the build spec).
 
@@ -49,7 +49,7 @@ A donor's payment runs through `apps/web/src/lib/gift-a-smile/checkout.ts` and t
 
 ## Permissions
 
-`gift_a_smile.manage` is the coordinator: the Campaign, the import, Wishes with children's names. Refunds and a donor's PAN and address are not part of it; they stay with the finance permissions ([authorization](authorization.md)). A refund needs both: the screens are the coordinator's, the action is finance's ([needs attention](#needs-attention-and-refunds)). So does recording a company's bank transfer and reading its PAN ([company blocks](#company-blocks)).
+`gift_a_smile.manage` is the coordinator: the Campaign, the import, Wishes with children's names. Refunds and a donor's PAN and address are not part of it; they stay with the finance permissions ([authorization](authorization.md)). A refund needs both: the screens are the coordinator's, the action is finance's ([needs attention](#needs-attention-and-refunds)). So does recording a company's bank transfer and reading its PAN ([company blocks](gift-a-smile-fundraisers.md#company-blocks)).
 
 ## Campaign
 
@@ -97,17 +97,6 @@ States: Available, Held, Funded, Covered, Bought, Handed over. Withdrawn is a fl
 - **Handover is per Neighbourhood** and needs the wishlist closed and every gift there Bought. A gift for an absent child stays with the centre and counts as Handed over. When the last Neighbourhood is done the Campaign is Handed over.
 - **Results are published by hand** after the handover: totals computed from the Wishes (`buildGiftResults`) and group photos a coordinator lists by link. Only then does the feed carry `results`. Photos are links to images hosted elsewhere; the dashboard stores no handover photo.
 - **The delivery note goes once, on recorded consent.** The wishlist notice a donor accepts at checkout says they will get the confirmation and one note after the handover; that accepted, versioned notice is the consent. `GIFT_NOTICE_BEFORE_HANDOVER_NOTE` is the last version without that wording, so a Basket on it or on an earlier one gets no note (`handoverNoteDue`). The confirmation carries a signed link to `/api/gift-a-smile/handover-note`, where one button records the donor's no on the Basket; opening the link changes nothing, because mail scanners open links. `gift-a-smile-delivery-note` sends one email per Basket that is due it, after results are published, and checks again when it runs.
-
-## Company blocks
-
-A Block is a number of Wishes a company pays for by bank transfer. The public feed shows its Wishes as taken and names no company.
-
-- **The written commitment holds the Wishes.** Assigning a Block takes that many Available Wishes, optionally from one Neighbourhood, and holds them with no expiry (`block_id` on the Wish, no Basket). It is all or nothing, and only while the wishlist is draft or open. The amount is fixed from those Wishes' prices then.
-- **Finance records the transfer** (`finance.manage`): the bank reference, the date and optionally the company's PAN, which only finance reads back. The Wishes become Funded. The dashboard does not create the donation or the 80G receipt from this step: the transfer is matched and receipted under Income like any other bank credit ([bank statements](finance-bank-statements.md)), so there is one path for bank money.
-- **An unpaid Block is Covered at close.** Its Wishes leave the Block and are paid from general funds, so a transfer recorded afterwards is refused and no child waits on a company.
-- **The company greeting replaces a donor's Message** on its Cards, signed with the company's name, once a coordinator approves it. New words need approving again; without approved words the Cards carry the standard greeting, still signed by the company.
-- **A company Fundraiser** is an ordinary Fundraiser a coordinator links to the Block by slug. Its page then carries the company's name and logo (an https link, hosted elsewhere) and counts the Block's Wishes once the transfer is recorded.
-- **The export** (`/api/gift-block-export`) is a CSV for the company's CSR file: public id, age, Neighbourhood, Item and price per Wish. It carries no child's name.
 
 ## Needs attention and refunds
 

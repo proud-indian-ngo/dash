@@ -1,5 +1,10 @@
 import { db } from "@pi-dash/db";
 import {
+  encryptSecret,
+  hasEncryptionKey,
+  revealSecret,
+} from "@pi-dash/db/encryption";
+import {
   giftBlock,
   giftCampaign,
   giftFundraiser,
@@ -13,9 +18,11 @@ import z from "zod";
 import { PAN_PATTERN } from "@/lib/donor-schema";
 import { HttpError } from "@/lib/http-error";
 
+import { currentItemPrice } from "./checkout";
+
 /**
  * Server-only. Company Blocks: Wishes assigned to a company that pays by
- * bank transfer. Rules: docs/architecture/gift-a-smile.md#company-blocks.
+ * bank transfer. Rules: docs/architecture/gift-a-smile-fundraisers.md#company-blocks.
  */
 
 const noFormula = (value: string) => !hasSpreadsheetFormulaPrefix(value);
@@ -104,9 +111,14 @@ export async function createBlock(
   });
 }
 
+/** The AAD of a Block's PAN: the value opens only on its own row. */
+const blockPanContext = (blockId: string) => `gift_block.pan:${blockId}`;
+
 export interface GiftBlockRow {
   amountPaise: number;
   bankReference: string | null;
+  /** The company withdrew before paying; its Wishes went back on the list. */
+  cancelled: boolean;
   commitmentDate: string;
   commitmentReference: string;
   companyName: string;
@@ -115,8 +127,8 @@ export interface GiftBlockRow {
   greetingText: string | null;
   id: string;
   logoUrl: string | null;
-  /** Null for anyone without the finance permission. */
-  pan: string | null;
+  /** The PAN's last four characters, for finance only; the rest takes an audited reveal. */
+  panLast4: string | null;
   receivedOn: string | null;
   /** Wishes still in the Block; fewer than `wishCount` after an unpaid close. */
   wishes: number;
@@ -144,6 +156,7 @@ export async function listBlocks(
   return rows.map(({ block, fundraiserSlug, wishes }) => ({
     amountPaise: block.amountPaise,
     bankReference: block.bankReference,
+    cancelled: block.cancelledAt !== null,
     commitmentDate: block.commitmentDate,
     commitmentReference: block.commitmentReference,
     companyName: block.companyName,
@@ -152,7 +165,7 @@ export async function listBlocks(
     greetingText: block.greetingText,
     id: block.id,
     logoUrl: block.logoUrl,
-    pan: canSeePan ? block.pan : null,
+    panLast4: canSeePan ? block.panLast4 : null,
     receivedOn: block.receivedOn,
     wishes,
   }));
@@ -216,15 +229,28 @@ export async function recordBlockTransfer(
 ): Promise<{ funded: number }> {
   return await db.transaction(async (tx) => {
     const [block] = await tx
-      .select({ receivedOn: giftBlock.receivedOn })
+      .select({
+        cancelledAt: giftBlock.cancelledAt,
+        receivedOn: giftBlock.receivedOn,
+      })
       .from(giftBlock)
       .where(eq(giftBlock.id, input.id))
       .for("update");
     if (!block) {
       throw new HttpError(404, "Block not found");
     }
+    if (block.cancelledAt) {
+      throw new HttpError(409, "This Block was cancelled");
+    }
     if (block.receivedOn) {
       throw new HttpError(409, "This Block's transfer is already recorded");
+    }
+    // A PAN is stored encrypted or not at all.
+    if (input.pan && !hasEncryptionKey()) {
+      throw new HttpError(
+        409,
+        "A PAN cannot be stored here: DATA_ENCRYPTION_KEY is not set"
+      );
     }
     const now = new Date();
     const funded = await tx
@@ -246,12 +272,76 @@ export async function recordBlockTransfer(
       .update(giftBlock)
       .set({
         bankReference: input.bankReference,
-        pan: input.pan ?? null,
+        pan: input.pan
+          ? encryptSecret(input.pan, blockPanContext(input.id))
+          : null,
+        panLast4: input.pan ? input.pan.slice(-4) : null,
         receivedOn: input.receivedOn,
         updatedAt: now,
       })
       .where(eq(giftBlock.id, input.id));
     return { funded: funded.length };
+  });
+}
+
+/** The full PAN, for the audited reveal. Null when none was recorded. */
+export async function revealBlockPan(id: string): Promise<string | null> {
+  const [block] = await db
+    .select({ pan: giftBlock.pan })
+    .from(giftBlock)
+    .where(eq(giftBlock.id, id));
+  if (!block) {
+    throw new HttpError(404, "Block not found");
+  }
+  return block.pan ? revealSecret(block.pan, blockPanContext(id)) : null;
+}
+
+/**
+ * The company withdrew before paying. Its Wishes go back on the list at
+ * their Items' prices while the wishlist is open; after close they are
+ * Covered, as an unpaid Block's are. The row stays as the record.
+ */
+export async function cancelBlock(id: string): Promise<{ freed: number }> {
+  return await db.transaction(async (tx) => {
+    const [block] = await tx
+      .select({
+        campaignId: giftBlock.campaignId,
+        cancelledAt: giftBlock.cancelledAt,
+        receivedOn: giftBlock.receivedOn,
+      })
+      .from(giftBlock)
+      .where(eq(giftBlock.id, id))
+      .for("update");
+    if (!block) {
+      throw new HttpError(404, "Block not found");
+    }
+    if (block.cancelledAt) {
+      throw new HttpError(409, "This Block was already cancelled");
+    }
+    if (block.receivedOn) {
+      throw new HttpError(409, "This Block is paid and cannot be cancelled");
+    }
+    const [campaign] = await tx
+      .select({ status: giftCampaign.status })
+      .from(giftCampaign)
+      .where(eq(giftCampaign.id, block.campaignId));
+    const open = campaign?.status === "draft" || campaign?.status === "open";
+    const now = new Date();
+    const freed = await tx
+      .update(giftWish)
+      .set({
+        blockId: null,
+        ...(open ? { pricePaise: currentItemPrice } : {}),
+        state: open ? "available" : "covered",
+        updatedAt: now,
+      })
+      .where(and(eq(giftWish.blockId, id), eq(giftWish.state, "held")))
+      .returning({ id: giftWish.id });
+    await tx
+      .update(giftBlock)
+      .set({ cancelledAt: now, fundraiserId: null, updatedAt: now })
+      .where(eq(giftBlock.id, id));
+    return { freed: freed.length };
   });
 }
 

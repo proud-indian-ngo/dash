@@ -25,7 +25,16 @@ import {
   publicFundraiserStatus,
 } from "@pi-dash/shared/gift-a-smile";
 import { hasSpreadsheetFormulaPrefix } from "@pi-dash/shared/spreadsheet";
-import { and, count, desc, eq, inArray, isNotNull, ne } from "drizzle-orm";
+import {
+  and,
+  count,
+  desc,
+  eq,
+  inArray,
+  isNotNull,
+  isNull,
+  ne,
+} from "drizzle-orm";
 import { parsePhoneNumberFromString } from "libphonenumber-js";
 import { uuidv7 } from "uuidv7";
 import z from "zod";
@@ -216,7 +225,9 @@ export async function publicFundraiser(
       giftWish,
       and(eq(giftWish.blockId, giftBlock.id), ne(giftWish.state, "held"))
     )
-    .where(eq(giftBlock.fundraiserId, row.id))
+    .where(
+      and(eq(giftBlock.fundraiserId, row.id), isNull(giftBlock.cancelledAt))
+    )
     .groupBy(giftBlock.id)
     .limit(1);
   const donors = await progress(row);
