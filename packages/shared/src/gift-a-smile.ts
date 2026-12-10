@@ -339,6 +339,8 @@ export interface PublicGiftWishSource {
   neighbourhood: string;
   /** Whether a donor's Basket paid for it; only the results count it. */
   paidByDonor?: boolean;
+  /** Whether that Basket came through an approved Fundraiser. */
+  viaFundraiser?: boolean;
   pricePaise: number;
   publicId: string;
   state: WishState;
@@ -408,6 +410,7 @@ export function buildGiftFeed(
               neighbourhood: wish.neighbourhood,
               paidByDonor: wish.paidByDonor ?? false,
               state: wish.state,
+              viaFundraiser: wish.viaFundraiser ?? false,
             })),
             campaign.resultPhotos
           )
@@ -779,22 +782,24 @@ export function giftCardFor(input: {
   };
 }
 
-/** The totals the feed publishes after handover. Fundraisers and companies count from their own layers. */
+/** The totals the feed publishes after handover. Companies count from their own layer. */
 export function buildGiftResults(
   wishes: readonly {
     neighbourhood: string;
     paidByDonor: boolean;
     state: WishState;
+    viaFundraiser?: boolean;
   }[],
   photos: readonly { alt: string; url: string }[]
 ): GiftFeedResults {
   const granted = wishes.filter((wish) => wish.state === "handed_over");
-  const byDonors = granted.filter((wish) => wish.paidByDonor).length;
+  const paid = granted.filter((wish) => wish.paidByDonor);
+  const byFundraisers = paid.filter((wish) => wish.viaFundraiser).length;
   return {
     byCompanies: 0,
-    byDonors,
-    byFundraisers: 0,
-    covered: granted.length - byDonors,
+    byDonors: paid.length - byFundraisers,
+    byFundraisers,
+    covered: granted.length - paid.length,
     granted: granted.length,
     neighbourhoods: [
       ...new Set(granted.map((wish) => wish.neighbourhood)),
@@ -828,3 +833,105 @@ export const giftAttentionResolutionValues = [
 
 /** Refunds stay with finance; a coordinator's permission never reaches them. */
 export const GIFT_REFUND_PERMISSION = "finance.manage";
+
+/** A Fundraiser from creation to its end. Only `live` and `closed` are public. */
+export const giftFundraiserStatusValues = [
+  "unconfirmed",
+  "pending",
+  "live",
+  "closed",
+] as const;
+export type GiftFundraiserStatus = (typeof giftFundraiserStatusValues)[number];
+
+export const GIFT_FUNDRAISER_STATUS_LABELS: Record<
+  GiftFundraiserStatus,
+  string
+> = {
+  closed: "Closed",
+  live: "Live",
+  pending: "Waiting for approval",
+  unconfirmed: "Email not confirmed",
+};
+
+/** What the website's forms allow; the API accepts the same. */
+export const GIFT_FUNDRAISER_TITLE_MAX = 80;
+export const GIFT_FUNDRAISER_STORY_MAX = 500;
+export const GIFT_FUNDRAISER_GOAL_MAX = 500;
+
+/** How a contributor asked to be shown on a Fundraiser. */
+export const giftFundraiserShowAsValues = ["first_name", "friend"] as const;
+export type GiftFundraiserShowAs = (typeof giftFundraiserShowAsValues)[number];
+
+const SLUG_BASE_MAX = 40;
+
+/** The readable part of a Fundraiser's slug; the caller adds a random tail. */
+export function fundraiserSlugBase(title: string): string {
+  const base = title
+    .toLowerCase()
+    .replace(/['’]/g, "")
+    .replace(/[^a-z0-9]+/g, "-")
+    .replace(/^-+|-+$/g, "")
+    .slice(0, SLUG_BASE_MAX)
+    .replace(/-+$/, "");
+  return base || "fundraiser";
+}
+
+/** The public status, or null while the Fundraiser is not approved. */
+export function publicFundraiserStatus(
+  status: GiftFundraiserStatus
+): "closed" | "live" | null {
+  return status === "live" || status === "closed" ? status : null;
+}
+
+export interface FundraiserContributor {
+  name: string;
+  wishes: number;
+}
+
+/**
+ * Contributors as a Fundraiser page shows them: a first name only when the
+ * donor chose it, the count of Wishes still funded, never an amount. One
+ * entry per Basket, the largest first.
+ */
+export function buildFundraiserContributors(
+  baskets: readonly {
+    donorName: string;
+    showAs: GiftFundraiserShowAs | null;
+    wishes: number;
+  }[]
+): FundraiserContributor[] {
+  return baskets
+    .filter((basket) => basket.wishes > 0)
+    .map((basket) => ({
+      name:
+        basket.showAs === "first_name"
+          ? giftSignOff("first_name", basket.donorName, null)
+          : "A friend",
+      wishes: basket.wishes,
+    }))
+    .sort((a, b) => b.wishes - a.wishes || a.name.localeCompare(b.name));
+}
+
+/** `GET fundraisers/:slug`, as the website's Fundraiser page reads it. */
+export interface PublicFundraiser {
+  company: { logoUrl: string | null; name: string } | null;
+  contributors: FundraiserContributor[];
+  funded: number;
+  goal: number;
+  slug: string;
+  status: "closed" | "live";
+  story: string;
+  title: string;
+}
+
+/** `GET fundraisers/manage/:token`: the organiser's view. No emails, phones or amounts. */
+export interface ManagedFundraiser {
+  contributors: FundraiserContributor[];
+  funded: number;
+  goal: number;
+  pendingEdit: { story: string; title: string } | null;
+  slug: string;
+  status: GiftFundraiserStatus;
+  story: string;
+  title: string;
+}

@@ -211,6 +211,13 @@ _Avoid_: Note, greeting
 **Card**:
 The printed note that goes with a gift: the child's first name, the approved Message or the standard greeting, and who it is from.
 
+**Fundraiser**:
+A donor-made page that counts the Wishes funded through it. It holds no money and reserves no Wishes.
+_Avoid_: Campaign (that is the season), crowdfund, collection
+
+**Organiser**:
+The person who started a Fundraiser. They have no account; an emailed link is how they manage the page.
+
 **Coordinator**:
 A volunteer holding `gift_a_smile.manage`, who runs the Campaign without access to refunds or a donor's PAN and address.
 _Avoid_: Admin, manager

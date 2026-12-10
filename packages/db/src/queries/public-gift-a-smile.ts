@@ -2,10 +2,15 @@ import type {
   PublicGiftCampaignSource,
   PublicGiftWishSource,
 } from "@pi-dash/shared/gift-a-smile";
-import { and, asc, desc, eq, isNull } from "drizzle-orm";
+import { and, asc, desc, eq, inArray, isNull } from "drizzle-orm";
 
 import { db } from "..";
-import { giftCampaign, giftWish } from "../schema/private/gift-a-smile";
+import {
+  giftBasket,
+  giftCampaign,
+  giftFundraiser,
+  giftWish,
+} from "../schema/private/gift-a-smile";
 
 export interface PublicGiftSource {
   campaign: PublicGiftCampaignSource | null;
@@ -39,6 +44,7 @@ export async function getPublicGiftSource(): Promise<PublicGiftSource> {
     .select({
       age: giftWish.age,
       basketId: giftWish.basketId,
+      fundraiser: giftFundraiser.id,
       item: giftWish.item,
       neighbourhood: giftWish.neighbourhood,
       pricePaise: giftWish.pricePaise,
@@ -46,6 +52,15 @@ export async function getPublicGiftSource(): Promise<PublicGiftSource> {
       state: giftWish.state,
     })
     .from(giftWish)
+    .leftJoin(giftBasket, eq(giftBasket.id, giftWish.basketId))
+    // Only an approved Fundraiser counts; a slug a donor made up does not.
+    .leftJoin(
+      giftFundraiser,
+      and(
+        eq(giftFundraiser.slug, giftBasket.fundraiserSlug),
+        inArray(giftFundraiser.status, ["live", "closed"])
+      )
+    )
     .where(
       and(eq(giftWish.campaignId, campaign.id), isNull(giftWish.withdrawnAt))
     )
@@ -61,9 +76,13 @@ export async function getPublicGiftSource(): Promise<PublicGiftSource> {
       status: campaign.status,
       title: campaign.title,
     },
-    wishes: wishes.map(({ basketId, ...wish }) => ({
-      ...wish,
-      paidByDonor: basketId !== null && wish.state !== "held",
-    })),
+    wishes: wishes.map(({ basketId, fundraiser, ...wish }) => {
+      const paidByDonor = basketId !== null && wish.state !== "held";
+      return {
+        ...wish,
+        paidByDonor,
+        viaFundraiser: paidByDonor && fundraiser !== null,
+      };
+    }),
   };
 }

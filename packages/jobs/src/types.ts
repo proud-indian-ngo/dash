@@ -727,6 +727,12 @@ export interface GiftBasketJobPayload {
   basketId: string;
 }
 
+/** An email to a Fundraiser's organiser: the management link, the approval, or the final count. */
+export interface GiftFundraiserEmailPayload {
+  fundraiserId: string;
+  kind: "approved" | "closed" | "link";
+}
+
 export interface RazorpaySyncRefundPayload {
   copy?: {
     amount: number;
@@ -878,6 +884,7 @@ export interface JobPayloads {
   "gift-a-smile-delivery-note": GiftBasketJobPayload;
   "gift-a-smile-donor-message": GiftBasketJobPayload;
   "gift-a-smile-expire-holds": Record<string, never>;
+  "gift-a-smile-fundraiser-email": GiftFundraiserEmailPayload;
   "gift-a-smile-reconcile": Record<string, never>;
   "gift-a-smile-refund": GiftBasketJobPayload;
   /** One Wish finance refunded, or the whole payment of a Needs attention item. */

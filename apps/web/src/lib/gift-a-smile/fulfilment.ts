@@ -23,6 +23,8 @@ import z from "zod";
 
 import { HttpError } from "@/lib/http-error";
 
+import { endFundraisers } from "./fundraisers";
+
 /**
  * Server-only. What happens to a Wish after it is paid for: the donor's
  * Message is settled, the wishlist closes, the gift is bought, its Card is
@@ -177,6 +179,8 @@ export async function closeCampaign(
         )
       )
       .returning({ id: giftWish.id });
+    // Fundraisers end with the wishlist; live ones get their final count.
+    await endFundraisers(tx, { campaignId });
     return { covered: covered.length };
   });
 }

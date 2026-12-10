@@ -4,6 +4,7 @@ import {
   giftBasketStatusValues,
   giftBasketWishResultValues,
   giftCampaignStatusValues,
+  giftFundraiserStatusValues,
   giftMessageStatusValues,
   giftSignOffKindValues,
   wishStateValues,
@@ -295,5 +296,46 @@ export const giftAttention = privateSchema.table(
   (t) => [
     uniqueIndex("gift_attention_kind_payment_uidx").on(t.kind, t.paymentId),
     index("gift_attention_open_idx").on(t.resolvedAt),
+  ]
+);
+
+export const giftFundraiserStatusEnum = privateSchema.enum(
+  "gift_fundraiser_status",
+  giftFundraiserStatusValues
+);
+
+/**
+ * A donor-made page that counts the Wishes funded through it. It holds no
+ * money and reserves no Wishes: a Basket names it by slug. The organiser has
+ * no account; the emailed management token, stored hashed, is their key.
+ */
+export const giftFundraiser = privateSchema.table(
+  "gift_fundraiser",
+  {
+    campaignId: uuid("campaign_id")
+      .notNull()
+      .references(() => giftCampaign.id, { onDelete: "cascade" }),
+    createdAt: timestamp("created_at").notNull(),
+    /** Set when the organiser first opens the management link. */
+    emailConfirmedAt: timestamp("email_confirmed_at"),
+    goalWishes: integer("goal_wishes").notNull(),
+    id: uuid("id").primaryKey(),
+    organiserEmail: text("organiser_email").notNull(),
+    organiserName: text("organiser_name").notNull(),
+    organiserPhone: text("organiser_phone").notNull(),
+    /** An edit to a live page, shown only once a coordinator approves it. */
+    pendingStory: text("pending_story"),
+    pendingTitle: text("pending_title"),
+    slug: text("slug").notNull(),
+    status: giftFundraiserStatusEnum("status").default("unconfirmed").notNull(),
+    story: text("story").notNull(),
+    title: text("title").notNull(),
+    tokenHash: text("token_hash").notNull(),
+    updatedAt: timestamp("updated_at").notNull(),
+  },
+  (t) => [
+    uniqueIndex("gift_fundraiser_slug_uidx").on(t.slug),
+    uniqueIndex("gift_fundraiser_token_uidx").on(t.tokenHash),
+    index("gift_fundraiser_campaign_status_idx").on(t.campaignId, t.status),
   ]
 );

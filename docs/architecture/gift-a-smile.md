@@ -98,6 +98,17 @@ States: Available, Held, Funded, Covered, Bought, Handed over. Withdrawn is a fl
 - **Results are published by hand** after the handover: totals computed from the Wishes (`buildGiftResults`) and group photos a coordinator lists by link. Only then does the feed carry `results`. Photos are links to images hosted elsewhere; the dashboard stores no handover photo.
 - **The delivery note goes once, on recorded consent.** The wishlist notice a donor accepts at checkout says they will get the confirmation and one note after the handover; that accepted, versioned notice is the consent. `GIFT_NOTICE_BEFORE_HANDOVER_NOTE` is the last version without that wording, so a Basket on it or on an earlier one gets no note (`handoverNoteDue`). The confirmation carries a signed link to `/api/gift-a-smile/handover-note`, where one button records the donor's no on the Basket; opening the link changes nothing, because mail scanners open links. `gift-a-smile-delivery-note` sends one email per Basket that is due it, after results are published, and checks again when it runs.
 
+## Fundraisers
+
+A Fundraiser is a donor-made page that counts Wishes. It holds no money and reserves no Wishes: a Basket names it by slug, and its progress is counted from Baskets whose Wishes are still funded, so a refund lowers it.
+
+- **Two gates before anything is public.** `POST fundraisers` creates it unconfirmed. The organiser's first read of the management link confirms the email and puts it in the coordinator's queue; a coordinator's approval makes it live. Until then `GET fundraisers/:slug` answers 404, and a Basket naming its slug counts for nothing.
+- **The organiser has no account.** The management token is derived from the Fundraiser's id and `BETTER_AUTH_SECRET` (`fundraiserToken`), so the email job can build the link while the row stores only the token's hash. Rotating that secret ends every management link. The link is `<site>/gift-a-smile/fundraise/manage/#t=<token>`: the fragment keeps the token out of the website's request logs, and the API route logs its path without it.
+- **Edits are re-approved.** Before approval an edit changes the page itself, since nobody has read it yet. On a live page it waits as a pending edit that a coordinator applies or discards. Close is final, by the organiser or a coordinator.
+- **Names are chosen by the contributor.** The page lists one entry per Basket: a first name when the donor chose it, otherwise "A friend", with a count of Wishes. No amount, surname or contact leaves, to the public or to the organiser.
+- **Closing the wishlist ends every Fundraiser** and emails each live one its final count (`gift-a-smile-fundraiser-email`, which also sends the link and the approval).
+- **Results count a Wish under Fundraisers** only when its Basket came through an approved one.
+
 ## Needs attention and refunds
 
 - **Four things reach the list** (`gift_attention`, one row per kind and payment): a paid payment that names a Basket the dashboard does not have, a payment whose amount differs from its Basket's, a second captured payment on a Basket that is already paid, and an automatic refund that failed. The refund job lists its failure and still throws, so pg-boss keeps retrying; a later success takes the item off again.
