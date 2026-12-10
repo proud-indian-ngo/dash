@@ -51,6 +51,7 @@ import { Route as ApiAuditPackRouteImport } from './routes/api/audit-pack'
 import { Route as ApiAvatarRouteImport } from './routes/api/avatar'
 import { Route as ApiClearCacheRouteImport } from './routes/api/clear-cache'
 import { Route as ApiFinancialExportRouteImport } from './routes/api/financial-export'
+import { Route as ApiGiftBlockExportRouteImport } from './routes/api/gift-block-export'
 import { Route as ApiGiftCardsRouteImport } from './routes/api/gift-cards'
 import { Route as ApiHealthRouteImport } from './routes/api/health'
 import { Route as ApiMcpRouteImport } from './routes/api/mcp'
@@ -63,6 +64,7 @@ import { Route as AppFinanceBudgetsRouteImport } from './routes/_app/finance/bud
 import { Route as AppGiftASmileIndexRouteImport } from './routes/_app/gift-a-smile/index'
 import { Route as AppGiftASmileAttentionRouteImport } from './routes/_app/gift-a-smile/attention'
 import { Route as AppGiftASmileBuyingRouteImport } from './routes/_app/gift-a-smile/buying'
+import { Route as AppGiftASmileCompaniesRouteImport } from './routes/_app/gift-a-smile/companies'
 import { Route as AppGiftASmileFundraisersRouteImport } from './routes/_app/gift-a-smile/fundraisers'
 import { Route as AppGiftASmileHandoverRouteImport } from './routes/_app/gift-a-smile/handover'
 import { Route as AppGiftASmileImportRouteImport } from './routes/_app/gift-a-smile/import'
@@ -422,6 +424,11 @@ const ApiFinancialExportRoute = ApiFinancialExportRouteImport.update({
   path: '/api/financial-export',
   getParentRoute: () => rootRouteImport,
 } as any)
+const ApiGiftBlockExportRoute = ApiGiftBlockExportRouteImport.update({
+  id: '/api/gift-block-export',
+  path: '/api/gift-block-export',
+  getParentRoute: () => rootRouteImport,
+} as any)
 const ApiGiftCardsRoute = ApiGiftCardsRouteImport.update({
   id: '/api/gift-cards',
   path: '/api/gift-cards',
@@ -480,6 +487,11 @@ const AppGiftASmileAttentionRoute = AppGiftASmileAttentionRouteImport.update({
 const AppGiftASmileBuyingRoute = AppGiftASmileBuyingRouteImport.update({
   id: '/buying',
   path: '/buying',
+  getParentRoute: () => AppGiftASmileRouteRoute,
+} as any)
+const AppGiftASmileCompaniesRoute = AppGiftASmileCompaniesRouteImport.update({
+  id: '/companies',
+  path: '/companies',
   getParentRoute: () => AppGiftASmileRouteRoute,
 } as any)
 const AppGiftASmileFundraisersRoute =
@@ -1322,6 +1334,7 @@ export interface FileRoutesByFullPath {
   '/api/avatar': typeof ApiAvatarRoute
   '/api/clear-cache': typeof ApiClearCacheRoute
   '/api/financial-export': typeof ApiFinancialExportRoute
+  '/api/gift-block-export': typeof ApiGiftBlockExportRoute
   '/api/gift-cards': typeof ApiGiftCardsRoute
   '/api/health': typeof ApiHealthRouteWithChildren
   '/api/mcp': typeof ApiMcpRoute
@@ -1333,6 +1346,7 @@ export interface FileRoutesByFullPath {
   '/finance/budgets': typeof AppFinanceBudgetsRoute
   '/gift-a-smile/attention': typeof AppGiftASmileAttentionRoute
   '/gift-a-smile/buying': typeof AppGiftASmileBuyingRoute
+  '/gift-a-smile/companies': typeof AppGiftASmileCompaniesRoute
   '/gift-a-smile/fundraisers': typeof AppGiftASmileFundraisersRoute
   '/gift-a-smile/handover': typeof AppGiftASmileHandoverRoute
   '/gift-a-smile/import': typeof AppGiftASmileImportRoute
@@ -1514,6 +1528,7 @@ export interface FileRoutesByTo {
   '/api/avatar': typeof ApiAvatarRoute
   '/api/clear-cache': typeof ApiClearCacheRoute
   '/api/financial-export': typeof ApiFinancialExportRoute
+  '/api/gift-block-export': typeof ApiGiftBlockExportRoute
   '/api/gift-cards': typeof ApiGiftCardsRoute
   '/api/health': typeof ApiHealthRouteWithChildren
   '/api/mcp': typeof ApiMcpRoute
@@ -1523,6 +1538,7 @@ export interface FileRoutesByTo {
   '/finance/budgets': typeof AppFinanceBudgetsRoute
   '/gift-a-smile/attention': typeof AppGiftASmileAttentionRoute
   '/gift-a-smile/buying': typeof AppGiftASmileBuyingRoute
+  '/gift-a-smile/companies': typeof AppGiftASmileCompaniesRoute
   '/gift-a-smile/fundraisers': typeof AppGiftASmileFundraisersRoute
   '/gift-a-smile/handover': typeof AppGiftASmileHandoverRoute
   '/gift-a-smile/import': typeof AppGiftASmileImportRoute
@@ -1714,6 +1730,7 @@ export interface FileRoutesById {
   '/api/avatar': typeof ApiAvatarRoute
   '/api/clear-cache': typeof ApiClearCacheRoute
   '/api/financial-export': typeof ApiFinancialExportRoute
+  '/api/gift-block-export': typeof ApiGiftBlockExportRoute
   '/api/gift-cards': typeof ApiGiftCardsRoute
   '/api/health': typeof ApiHealthRouteWithChildren
   '/api/mcp': typeof ApiMcpRoute
@@ -1726,6 +1743,7 @@ export interface FileRoutesById {
   '/_app/finance/budgets': typeof AppFinanceBudgetsRoute
   '/_app/gift-a-smile/attention': typeof AppGiftASmileAttentionRoute
   '/_app/gift-a-smile/buying': typeof AppGiftASmileBuyingRoute
+  '/_app/gift-a-smile/companies': typeof AppGiftASmileCompaniesRoute
   '/_app/gift-a-smile/fundraisers': typeof AppGiftASmileFundraisersRoute
   '/_app/gift-a-smile/handover': typeof AppGiftASmileHandoverRoute
   '/_app/gift-a-smile/import': typeof AppGiftASmileImportRoute
@@ -1920,6 +1938,7 @@ export interface FileRouteTypes {
     | '/api/avatar'
     | '/api/clear-cache'
     | '/api/financial-export'
+    | '/api/gift-block-export'
     | '/api/gift-cards'
     | '/api/health'
     | '/api/mcp'
@@ -1931,6 +1950,7 @@ export interface FileRouteTypes {
     | '/finance/budgets'
     | '/gift-a-smile/attention'
     | '/gift-a-smile/buying'
+    | '/gift-a-smile/companies'
     | '/gift-a-smile/fundraisers'
     | '/gift-a-smile/handover'
     | '/gift-a-smile/import'
@@ -2112,6 +2132,7 @@ export interface FileRouteTypes {
     | '/api/avatar'
     | '/api/clear-cache'
     | '/api/financial-export'
+    | '/api/gift-block-export'
     | '/api/gift-cards'
     | '/api/health'
     | '/api/mcp'
@@ -2121,6 +2142,7 @@ export interface FileRouteTypes {
     | '/finance/budgets'
     | '/gift-a-smile/attention'
     | '/gift-a-smile/buying'
+    | '/gift-a-smile/companies'
     | '/gift-a-smile/fundraisers'
     | '/gift-a-smile/handover'
     | '/gift-a-smile/import'
@@ -2311,6 +2333,7 @@ export interface FileRouteTypes {
     | '/api/avatar'
     | '/api/clear-cache'
     | '/api/financial-export'
+    | '/api/gift-block-export'
     | '/api/gift-cards'
     | '/api/health'
     | '/api/mcp'
@@ -2323,6 +2346,7 @@ export interface FileRouteTypes {
     | '/_app/finance/budgets'
     | '/_app/gift-a-smile/attention'
     | '/_app/gift-a-smile/buying'
+    | '/_app/gift-a-smile/companies'
     | '/_app/gift-a-smile/fundraisers'
     | '/_app/gift-a-smile/handover'
     | '/_app/gift-a-smile/import'
@@ -2491,6 +2515,7 @@ export interface RootRouteChildren {
   ApiAvatarRoute: typeof ApiAvatarRoute
   ApiClearCacheRoute: typeof ApiClearCacheRoute
   ApiFinancialExportRoute: typeof ApiFinancialExportRoute
+  ApiGiftBlockExportRoute: typeof ApiGiftBlockExportRoute
   ApiGiftCardsRoute: typeof ApiGiftCardsRoute
   ApiHealthRoute: typeof ApiHealthRouteWithChildren
   ApiMcpRoute: typeof ApiMcpRoute
@@ -2845,6 +2870,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof ApiFinancialExportRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/api/gift-block-export': {
+      id: '/api/gift-block-export'
+      path: '/api/gift-block-export'
+      fullPath: '/api/gift-block-export'
+      preLoaderRoute: typeof ApiGiftBlockExportRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/api/gift-cards': {
       id: '/api/gift-cards'
       path: '/api/gift-cards'
@@ -2927,6 +2959,13 @@ declare module '@tanstack/react-router' {
       path: '/buying'
       fullPath: '/gift-a-smile/buying'
       preLoaderRoute: typeof AppGiftASmileBuyingRouteImport
+      parentRoute: typeof AppGiftASmileRouteRoute
+    }
+    '/_app/gift-a-smile/companies': {
+      id: '/_app/gift-a-smile/companies'
+      path: '/companies'
+      fullPath: '/gift-a-smile/companies'
+      preLoaderRoute: typeof AppGiftASmileCompaniesRouteImport
       parentRoute: typeof AppGiftASmileRouteRoute
     }
     '/_app/gift-a-smile/fundraisers': {
@@ -4004,6 +4043,7 @@ const AppEventsRouteRouteWithChildren = AppEventsRouteRoute._addFileChildren(
 interface AppGiftASmileRouteRouteChildren {
   AppGiftASmileAttentionRoute: typeof AppGiftASmileAttentionRoute
   AppGiftASmileBuyingRoute: typeof AppGiftASmileBuyingRoute
+  AppGiftASmileCompaniesRoute: typeof AppGiftASmileCompaniesRoute
   AppGiftASmileFundraisersRoute: typeof AppGiftASmileFundraisersRoute
   AppGiftASmileHandoverRoute: typeof AppGiftASmileHandoverRoute
   AppGiftASmileImportRoute: typeof AppGiftASmileImportRoute
@@ -4015,6 +4055,7 @@ interface AppGiftASmileRouteRouteChildren {
 const AppGiftASmileRouteRouteChildren: AppGiftASmileRouteRouteChildren = {
   AppGiftASmileAttentionRoute: AppGiftASmileAttentionRoute,
   AppGiftASmileBuyingRoute: AppGiftASmileBuyingRoute,
+  AppGiftASmileCompaniesRoute: AppGiftASmileCompaniesRoute,
   AppGiftASmileFundraisersRoute: AppGiftASmileFundraisersRoute,
   AppGiftASmileHandoverRoute: AppGiftASmileHandoverRoute,
   AppGiftASmileImportRoute: AppGiftASmileImportRoute,
@@ -4482,6 +4523,7 @@ const rootRouteChildren: RootRouteChildren = {
   ApiAvatarRoute: ApiAvatarRoute,
   ApiClearCacheRoute: ApiClearCacheRoute,
   ApiFinancialExportRoute: ApiFinancialExportRoute,
+  ApiGiftBlockExportRoute: ApiGiftBlockExportRoute,
   ApiGiftCardsRoute: ApiGiftCardsRoute,
   ApiHealthRoute: ApiHealthRouteWithChildren,
   ApiMcpRoute: ApiMcpRoute,

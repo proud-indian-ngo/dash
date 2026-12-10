@@ -114,6 +114,10 @@ export const giftWish = privateSchema.table(
     basketId: uuid("basket_id").references((): AnyPgColumn => giftBasket.id, {
       onDelete: "set null",
     }),
+    /** The company Block the Wish is assigned to: Held until paid, then Funded. */
+    blockId: uuid("block_id").references((): AnyPgColumn => giftBlock.id, {
+      onDelete: "set null",
+    }),
     campaignId: uuid("campaign_id")
       .notNull()
       .references(() => giftCampaign.id, { onDelete: "restrict" }),
@@ -140,6 +144,7 @@ export const giftWish = privateSchema.table(
     uniqueIndex("gift_wish_public_id_uidx").on(t.publicId),
     index("gift_wish_campaign_state_idx").on(t.campaignId, t.state),
     index("gift_wish_basket_idx").on(t.basketId),
+    index("gift_wish_block_idx").on(t.blockId),
   ]
 );
 
@@ -338,4 +343,38 @@ export const giftFundraiser = privateSchema.table(
     uniqueIndex("gift_fundraiser_token_uidx").on(t.tokenHash),
     index("gift_fundraiser_campaign_status_idx").on(t.campaignId, t.status),
   ]
+);
+
+/**
+ * Wishes a coordinator assigned to a company that pays by bank transfer.
+ * The Wishes are Held from the commitment and Funded once finance records
+ * the transfer; an unpaid Block's Wishes are Covered at close.
+ */
+export const giftBlock = privateSchema.table(
+  "gift_block",
+  {
+    amountPaise: bigint("amount_paise", { mode: "number" }).notNull(),
+    bankReference: text("bank_reference"),
+    campaignId: uuid("campaign_id")
+      .notNull()
+      .references(() => giftCampaign.id, { onDelete: "cascade" }),
+    commitmentDate: date("commitment_date").notNull(),
+    commitmentReference: text("commitment_reference").notNull(),
+    companyName: text("company_name").notNull(),
+    createdAt: timestamp("created_at").notNull(),
+    /** The company's Fundraiser, which then shows its name, logo and Block. */
+    fundraiserId: uuid("fundraiser_id").references(() => giftFundraiser.id, {
+      onDelete: "set null",
+    }),
+    greetingApprovedAt: timestamp("greeting_approved_at"),
+    greetingText: text("greeting_text"),
+    id: uuid("id").primaryKey(),
+    logoUrl: text("logo_url"),
+    /** Finance only, for the 80G receipt. */
+    pan: text("pan"),
+    receivedOn: date("received_on"),
+    updatedAt: timestamp("updated_at").notNull(),
+    wishCount: integer("wish_count").notNull(),
+  },
+  (t) => [index("gift_block_campaign_idx").on(t.campaignId)]
 );

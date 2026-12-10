@@ -218,6 +218,10 @@ _Avoid_: Campaign (that is the season), crowdfund, collection
 **Organiser**:
 The person who started a Fundraiser. They have no account; an emailed link is how they manage the page.
 
+**Block**:
+Wishes a coordinator assigns to a company that pays by bank transfer. Held from the written commitment, Funded when finance records the transfer, Covered if unpaid at close.
+_Avoid_: Bulk order, sponsorship, reservation
+
 **Coordinator**:
 A volunteer holding `gift_a_smile.manage`, who runs the Campaign without access to refunds or a donor's PAN and address.
 _Avoid_: Admin, manager

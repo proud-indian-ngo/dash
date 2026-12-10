@@ -623,6 +623,49 @@ describe("giftCardFor", () => {
   });
 });
 
+describe("a company's Block", () => {
+  const base = {
+    cardText: null,
+    donorName: null,
+    firstName: "Asha",
+    messageStatus: "none" as const,
+    paidByDonor: false,
+    signOffKind: null,
+    signOffText: null,
+  };
+  it("prints the approved company greeting, signed by the company", () => {
+    expect(
+      giftCardFor({
+        ...base,
+        company: { greeting: "With love from all of us.", name: "Sample Ltd" },
+      })
+    ).toEqual({
+      firstName: "Asha",
+      signOff: "Sample Ltd",
+      text: "With love from all of us.",
+    });
+  });
+  it("prints the standard greeting until a greeting is approved", () => {
+    expect(
+      giftCardFor({ ...base, company: { greeting: null, name: "Sample Ltd" } })
+    ).toEqual({
+      firstName: "Asha",
+      signOff: "Sample Ltd",
+      text: GIFT_STANDARD_GREETING,
+    });
+  });
+  it("counts in the results apart from donors and general funds", () => {
+    const wish = {
+      neighbourhood: "Bellandur, Bengaluru",
+      paidByDonor: false,
+      state: "handed_over" as const,
+    };
+    expect(
+      buildGiftResults([wish, { ...wish, viaCompany: true }], [])
+    ).toMatchObject({ byCompanies: 1, byDonors: 0, covered: 1, granted: 2 });
+  });
+});
+
 describe("fundraiserSlugBase", () => {
   it("makes a short lowercase slug from the title", () => {
     expect(fundraiserSlugBase("  Asha's Birthday Wishes! ")).toBe(

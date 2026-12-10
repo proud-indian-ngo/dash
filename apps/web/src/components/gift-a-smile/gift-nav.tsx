@@ -8,6 +8,7 @@ const SECTIONS = [
   { label: "Buying list", to: "/gift-a-smile/buying" },
   { label: "Handover", to: "/gift-a-smile/handover" },
   { label: "Fundraisers", to: "/gift-a-smile/fundraisers" },
+  { label: "Companies", to: "/gift-a-smile/companies" },
   { label: "Needs attention", to: "/gift-a-smile/attention" },
 ] as const;
 

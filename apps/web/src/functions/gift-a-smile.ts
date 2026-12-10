@@ -18,6 +18,18 @@ import {
   refundWish,
 } from "@/lib/gift-a-smile/attention";
 import {
+  approveBlockGreeting,
+  blockFundraiserSchema,
+  blockInputSchema,
+  blockTransferSchema,
+  createBlock,
+  type GiftBlockRow,
+  linkBlockFundraiser,
+  listBlocks,
+  recordBlockTransfer,
+  setBlockGreeting,
+} from "@/lib/gift-a-smile/blocks";
+import {
   buyingList,
   closeCampaign,
   decideMessage,
@@ -599,5 +611,112 @@ export const decideGiftFundraiser = createServerFn({ method: "POST" })
           );
         }
       }
+    );
+  });
+
+/** The Campaign's company Blocks. PAN is filled for finance only. A read, not audited. */
+export const listGiftBlocks = createServerFn({ method: "POST" })
+  .middleware([authMiddleware])
+  .validator(campaignRef)
+  .handler(async ({ context, data }): Promise<GiftBlockRow[]> => {
+    await assertServerPermission(context.session, PERMISSION);
+    const canSeePan = await assertServerPermission(
+      context.session,
+      REFUND_PERMISSION
+    ).then(
+      () => true,
+      () => false
+    );
+    return await listBlocks(data.campaignId, canSeePan);
+  });
+
+export const createGiftBlock = createServerFn({ method: "POST" })
+  .middleware([authMiddleware])
+  .validator(blockInputSchema)
+  .handler(async ({ context, data }) => {
+    await assertServerPermission(context.session, PERMISSION);
+    if (!context.session) {
+      throw new HttpError(401, "Unauthorized");
+    }
+    return await runSessionAuditedAction(
+      context.session,
+      context.headers,
+      {
+        action: "gift_a_smile.block.create",
+        metadata: { wishes: data.wishCount },
+        target: { id: data.campaignId, type: "gift_campaign" },
+      },
+      async () => await createBlock(data)
+    );
+  });
+
+const blockGreeting = z.object({
+  approve: z.boolean().optional(),
+  id: z.uuid(),
+  text: z.string().trim().max(200).optional(),
+});
+
+/** Saves the company greeting, or approves the one saved. */
+export const setGiftBlockGreeting = createServerFn({ method: "POST" })
+  .middleware([authMiddleware])
+  .validator(blockGreeting)
+  .handler(async ({ context, data }) => {
+    await assertServerPermission(context.session, PERMISSION);
+    if (!context.session) {
+      throw new HttpError(401, "Unauthorized");
+    }
+    await runSessionAuditedAction(
+      context.session,
+      context.headers,
+      {
+        action: data.approve
+          ? "gift_a_smile.block.greeting_approve"
+          : "gift_a_smile.block.greeting",
+        target: { id: data.id, type: "gift_block" },
+      },
+      async () =>
+        data.approve
+          ? await approveBlockGreeting(data.id)
+          : await setBlockGreeting(data.id, data.text ?? null)
+    );
+  });
+
+export const linkGiftBlockFundraiser = createServerFn({ method: "POST" })
+  .middleware([authMiddleware])
+  .validator(blockFundraiserSchema)
+  .handler(async ({ context, data }) => {
+    await assertServerPermission(context.session, PERMISSION);
+    if (!context.session) {
+      throw new HttpError(401, "Unauthorized");
+    }
+    await runSessionAuditedAction(
+      context.session,
+      context.headers,
+      {
+        action: "gift_a_smile.block.fundraiser",
+        target: { id: data.id, type: "gift_block" },
+      },
+      async () => await linkBlockFundraiser(data)
+    );
+  });
+
+/** Finance only: the company's bank transfer arrived; its Wishes are Funded. */
+export const recordGiftBlockTransfer = createServerFn({ method: "POST" })
+  .middleware([authMiddleware])
+  .validator(blockTransferSchema)
+  .handler(async ({ context, data }) => {
+    await assertServerPermission(context.session, REFUND_PERMISSION);
+    if (!context.session) {
+      throw new HttpError(401, "Unauthorized");
+    }
+    return await runSessionAuditedAction(
+      context.session,
+      context.headers,
+      {
+        action: "gift_a_smile.block.transfer",
+        // The bank reference and PAN stay out of the ledger.
+        target: { id: data.id, type: "gift_block" },
+      },
+      async () => await recordBlockTransfer(data)
     );
   });

@@ -4,6 +4,7 @@ import { db } from "@pi-dash/db";
 import {
   giftBasket,
   giftBasketWish,
+  giftBlock,
   giftCampaign,
   giftWish,
   giftWishChild,
@@ -23,6 +24,7 @@ import z from "zod";
 
 import { HttpError } from "@/lib/http-error";
 
+import { coverUnpaidBlocks } from "./blocks";
 import { endFundraisers } from "./fundraisers";
 
 /**
@@ -179,6 +181,8 @@ export async function closeCampaign(
         )
       )
       .returning({ id: giftWish.id });
+    // A company that has not paid gives its Wishes up to general funds.
+    await coverUnpaidBlocks(tx, campaignId);
     // Fundraisers end with the wishlist; live ones get their final count.
     await endFundraisers(tx, { campaignId });
     return { covered: covered.length };
@@ -439,6 +443,9 @@ export async function cardsFor(
     .select({
       basketId: giftWish.basketId,
       cardText: giftBasketWish.cardText,
+      companyGreeting: giftBlock.greetingText,
+      companyGreetingApprovedAt: giftBlock.greetingApprovedAt,
+      companyName: giftBlock.companyName,
       donorName: giftBasket.donorName,
       firstName: giftWishChild.firstName,
       messageStatus: giftBasketWish.messageStatus,
@@ -449,6 +456,7 @@ export async function cardsFor(
     .from(giftWish)
     .innerJoin(giftWishChild, eq(giftWishChild.wishId, giftWish.id))
     .leftJoin(giftBasket, eq(giftBasket.id, giftWish.basketId))
+    .leftJoin(giftBlock, eq(giftBlock.id, giftWish.blockId))
     .leftJoin(
       giftBasketWish,
       and(
@@ -469,6 +477,15 @@ export async function cardsFor(
     cards: rows.map((row) =>
       giftCardFor({
         cardText: row.cardText,
+        // A Wish still in a Block at Card time was paid by the company.
+        company: row.companyName
+          ? {
+              greeting: row.companyGreetingApprovedAt
+                ? row.companyGreeting
+                : null,
+              name: row.companyName,
+            }
+          : null,
         donorName: row.donorName,
         firstName: row.firstName,
         messageStatus: row.messageStatus ?? "none",
