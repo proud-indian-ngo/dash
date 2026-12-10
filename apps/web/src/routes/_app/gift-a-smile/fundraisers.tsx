@@ -60,12 +60,14 @@ function GiftFundraisersRoute() {
   const run = useEventCallback(
     async (row: GiftFundraiserRow, action: Action) => {
       const result = await asActionResult(`giftFundraiser.${action}`, () =>
-        decide({ data: { action, id: row.id } })
+        decide({ data: { action, id: row.id, readAt: row.updatedAt } })
       );
       if (result.type === "error") {
         toast.error("Couldn't update the Fundraiser", {
           description: result.error?.message,
         });
+        // A refusal may mean the organiser changed the words: show them.
+        list.reload();
         return;
       }
       toast.success(DONE[action]);
@@ -75,7 +77,9 @@ function GiftFundraisersRoute() {
   const closeAction = useConfirmAction<GiftFundraiserRow>({
     onConfirm: (row) =>
       asActionResult("giftFundraiser.close", () =>
-        decide({ data: { action: "close", id: row.id } })
+        decide({
+          data: { action: "close", id: row.id, readAt: row.updatedAt },
+        })
       ),
     onError: (message) =>
       toast.error("Couldn't close the Fundraiser", { description: message }),

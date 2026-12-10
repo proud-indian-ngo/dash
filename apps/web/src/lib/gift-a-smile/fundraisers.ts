@@ -32,7 +32,7 @@ import { HttpError } from "@/lib/http-error";
 
 /**
  * Server-only. Fundraisers: donor-made pages that count Wishes funded
- * through them. Rules: docs/architecture/gift-a-smile.md#fundraisers.
+ * through them. Rules: docs/architecture/gift-a-smile-fundraisers.md.
  */
 
 const DEFAULT_WEBSITE_ORIGIN = "https://proudindian.ngo";
@@ -322,6 +322,8 @@ export interface GiftFundraiserRow {
   status: GiftFundraiserStatus;
   story: string;
   title: string;
+  /** When the row last changed; an approval names it, so it approves what was read. */
+  updatedAt: number;
 }
 
 /** Every Fundraiser of the Campaign, the ones waiting on a coordinator first. */
@@ -348,6 +350,7 @@ export async function listFundraisers(
         status: row.status,
         story: row.story,
         title: row.title,
+        updatedAt: row.updatedAt.getTime(),
       };
     })
   );
@@ -357,21 +360,40 @@ export async function listFundraisers(
 }
 
 /** A coordinator has read the title and story: the page goes public. */
-export async function approveFundraiser(id: string): Promise<void> {
+const CHANGED_SINCE_READ =
+  "The organiser changed this since you read it. Read it again, then decide.";
+
+/**
+ * Makes a confirmed Fundraiser public. `readAt` is the row's `updatedAt` as
+ * the coordinator's list showed it: an organiser's edit before approval
+ * rewrites the page itself, so an approval of an older reading is refused.
+ */
+export async function approveFundraiser(
+  id: string,
+  readAt: number
+): Promise<void> {
   await db.transaction(async (tx) => {
-    const approved = await tx
-      .update(giftFundraiser)
-      .set({ status: "live", updatedAt: new Date() })
-      .where(
-        and(eq(giftFundraiser.id, id), eq(giftFundraiser.status, "pending"))
-      )
-      .returning({ id: giftFundraiser.id });
-    if (approved.length === 0) {
+    const [row] = await tx
+      .select({
+        status: giftFundraiser.status,
+        updatedAt: giftFundraiser.updatedAt,
+      })
+      .from(giftFundraiser)
+      .where(eq(giftFundraiser.id, id))
+      .for("update");
+    if (row?.status !== "pending") {
       throw new HttpError(
         409,
         "Only a Fundraiser whose organiser confirmed their email can be approved"
       );
     }
+    if (row.updatedAt.getTime() !== readAt) {
+      throw new HttpError(409, CHANGED_SINCE_READ);
+    }
+    await tx
+      .update(giftFundraiser)
+      .set({ status: "live", updatedAt: new Date() })
+      .where(eq(giftFundraiser.id, id));
     await enqueue(
       "gift-a-smile-fundraiser-email",
       { fundraiserId: id, kind: "approved" },
@@ -383,7 +405,8 @@ export async function approveFundraiser(id: string): Promise<void> {
 /** Applies or discards the organiser's edit to a live page. */
 export async function decideFundraiserEdit(
   id: string,
-  approve: boolean
+  approve: boolean,
+  readAt: number
 ): Promise<void> {
   await db.transaction(async (tx) => {
     const [row] = await tx
@@ -393,6 +416,10 @@ export async function decideFundraiserEdit(
       .for("update");
     if (!row || (row.pendingTitle === null && row.pendingStory === null)) {
       throw new HttpError(409, "No edit is waiting");
+    }
+    // The organiser may have sent other words since: approve only what was read.
+    if (approve && row.updatedAt.getTime() !== readAt) {
+      throw new HttpError(409, CHANGED_SINCE_READ);
     }
     await tx
       .update(giftFundraiser)

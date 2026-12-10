@@ -1,6 +1,6 @@
 {
-  "id": "5935fb25-8a47-4f0f-8406-cdb02bbe84f8",
-  "prevId": "5b77db42-bd1c-4dfb-964b-c46991a1bde0",
+  "id": "e7e3e65e-94e9-4096-baa3-e9dbc529b455",
+  "prevId": "3ecdc5e7-d53d-4b3b-9727-0f3d2fbb4049",
   "version": "7",
   "dialect": "postgresql",
   "tables": {
@@ -23683,6 +23683,12 @@
           "primaryKey": false,
           "notNull": false
         },
+        "handover_note_opt_out_at": {
+          "name": "handover_note_opt_out_at",
+          "type": "timestamp",
+          "primaryKey": false,
+          "notNull": false
+        },
         "hold_expires_at": {
           "name": "hold_expires_at",
           "type": "timestamp",
@@ -29174,7 +29180,8 @@
       "values": [
         "unmatched_payment",
         "amount_mismatch",
-        "refund_failed"
+        "refund_failed",
+        "second_payment"
       ]
     },
     "private.gift_attention_resolution": {

@@ -566,6 +566,8 @@ export const listGiftFundraisers = createServerFn({ method: "POST" })
 const fundraiserDecision = z.object({
   action: z.enum(["approve", "approve_edit", "close", "reject_edit"]),
   id: z.uuid(),
+  /** The row's `updatedAt` as the list showed it. */
+  readAt: z.number().int(),
 });
 
 /** Approves a Fundraiser or its edit, discards an edit, or closes the page. */
@@ -586,11 +588,15 @@ export const decideGiftFundraiser = createServerFn({ method: "POST" })
       },
       async () => {
         if (data.action === "approve") {
-          await approveFundraiser(data.id);
+          await approveFundraiser(data.id, data.readAt);
         } else if (data.action === "close") {
           await closeFundraiser(data.id);
         } else {
-          await decideFundraiserEdit(data.id, data.action === "approve_edit");
+          await decideFundraiserEdit(
+            data.id,
+            data.action === "approve_edit",
+            data.readAt
+          );
         }
       }
     );

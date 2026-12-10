@@ -145,6 +145,18 @@ test.describe("Gift a Smile Fundraisers", () => {
       await expect(fundraisers).toHaveCount(1);
       await expect(fundraisers).toContainText("Waiting for approval");
       await expect(fundraisers).toContainText(ORGANISER);
+      await expect(fundraisers).toContainText("Ravi's Birthday Wishlist");
+      // The organiser rewrites the title after the coordinator read the
+      // page: the approval is refused, and the list shows the new words.
+      await visitor.patch(`${manage}/${token}`, {
+        data: { title: "Ravi's Birthday Wishes" },
+      });
+      await fundraisers.getByRole("button", { name: "Approve" }).click();
+      await expect(
+        page.getByText("The organiser changed this since you read it.")
+      ).toBeVisible();
+      expect((await publicPage()).status()).toBe(404);
+      await expect(fundraisers).toContainText("Ravi's Birthday Wishes");
       await fundraisers.getByRole("button", { name: "Approve" }).click();
       await expect(fundraisers).toContainText("Live");
       const live = await publicPage();
@@ -157,7 +169,7 @@ test.describe("Gift a Smile Fundraisers", () => {
         slug,
         status: "live",
         story: body.story,
-        title: "Ravi's Birthday Wishlist",
+        title: "Ravi's Birthday Wishes",
       });
     });
 
@@ -235,7 +247,7 @@ test.describe("Gift a Smile Fundraisers", () => {
       expect(await edited.json()).toMatchObject({
         pendingEdit: {
           story: "Three Wishes down, two to go. Thank you all!",
-          title: "Ravi's Birthday Wishlist",
+          title: "Ravi's Birthday Wishes",
         },
         story: body.story,
       });
