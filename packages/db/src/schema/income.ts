@@ -76,6 +76,12 @@ export const contribution = pgTable(
       onDelete: "set null",
     }),
     currency: text("currency").default("INR").notNull(),
+    /**
+     * Paid against a Razorpay order the dashboard created (a Gift a Smile
+     * Basket). Razorpay sends no receipt for those, so the dashboard
+     * receipts them like a direct gift (`receiptIssuerFor`).
+     */
+    dashboardOrder: boolean("dashboard_order").default(false).notNull(),
     deductionEligible: deductionEligibleEnum("deduction_eligible")
       .default("unknown")
       .notNull(),

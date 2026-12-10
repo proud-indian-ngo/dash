@@ -6,7 +6,7 @@ Donor records in [finance-income.md](finance-income.md); overview in [finance-an
 
 Rules start in `packages/shared/src/receipts.ts`.
 
-- Policy (founder decision): Razorpay and give.do send their own 80G receipts (give.do under the trust's registration), so the dashboard receipts only direct gifts (UPI, NEFT, cheque, cash) received from 1 April 2026. In-kind gifts are not receipted.
+- Policy (founder decision): Razorpay Payment Pages and give.do send their own 80G receipts (give.do under the trust's registration), so the dashboard receipts direct gifts (UPI, NEFT, cheque, cash) received from 1 April 2026. In-kind gifts are not receipted. Razorpay sends no receipt for an order the dashboard created, so a gift marked `dashboard_order` (a [Gift a Smile](gift-a-smile.md) Basket) is receipted like a direct gift, issued by the system when the import records it (owner decision).
 - A gift whose party holds an active intermediary role (a platform passing on others' money, such as Goodera's CSR funds) is never receipted, whatever its other roles (founder decision). A live receipt issued before the role was added stays, and its automatic send still goes, so finance voids it within the one-hour window.
 - The 80G line is left out when the gift is excluded, the donor opted out, or cash is above ₹2,000; the receipt then says no deduction certificate is issued.
 - Numbering is one gap-free series per financial year of the issue date, from a locked counter row in the issuing transaction, so a rollback gives the number back; a Postgres `SEQUENCE` would skip. Voiding keeps the number. Issuing refuses when the signature can't be read, since a number can't be given back.
@@ -21,7 +21,7 @@ Rules start in `packages/shared/src/receipts.ts`.
 
 ### Verification QR
 
-- The QR opens a public page saying whether Proud Indian issued the receipt and whether it was voided. It shows what a forger would change (amount, mode, the 80G line, the trust's PAN and URN) and the donor only as initials, so a leaked link shows little. Refunds aren't shown: only gateway gifts are refunded, and those are never receipted here.
+- The QR opens a public page saying whether Proud Indian issued the receipt and whether it was voided. It shows what a forger would change (amount, mode, the 80G line, the trust's PAN and URN) and the donor only as initials, so a leaked link shows little. Refunds aren't shown; a receipted gift that is refunded keeps its receipt and is flagged for finance ([refunds](finance-income.md#refunds)).
 - The link is an HMAC of the receipt ID under a key derived from `DATA_ENCRYPTION_KEY`, on the `APP_URL` origin. Both are printed on paper for good: the key never changes, and the origin must keep serving or redirecting `/verify/r/*`.
 - The page can check a PDF copy against the stored hash in the browser, so the file never leaves the device. Any re-save fails it, so it reports a different file, not a forgery.
 - Rejected alternative: digitally signing the PDF. A printed copy loses the signature and a self-signed one shows as untrusted, while the QR survives printing.

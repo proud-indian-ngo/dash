@@ -1,0 +1,1 @@
+ALTER TABLE "contribution" ADD COLUMN "dashboard_order" boolean DEFAULT false NOT NULL;

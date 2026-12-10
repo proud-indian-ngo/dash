@@ -1315,6 +1315,7 @@ async function executePlans(
         channel: normalized.channel,
         createdAt: ctx.now,
         createdBy: ctx.actorId,
+        dashboardOrder: gift !== null,
         donationType: normalized.donationType,
         fundId: ctx.batch.fundId,
         gatewayFeePaise: normalized.gatewayFeePaise ?? 0,
@@ -1349,9 +1350,12 @@ async function executePlans(
     if (gift) {
       await clearBasketTaxDetails(ctx.tx, gift.orderRef);
     }
+    // A Basket's payment is imported by the system (no actor) and receipted
+    // here, since Razorpay sends no receipt for an order the dashboard made.
     if (
-      ctx.actorId &&
-      DIRECT_RECEIPT_CHANNELS.includes(normalized.channel) &&
+      (gift ||
+        (ctx.actorId &&
+          DIRECT_RECEIPT_CHANNELS.includes(normalized.channel))) &&
       (normalized.receivedOn ?? "") >= RECEIPTING_START_DAY
     ) {
       await enqueue(

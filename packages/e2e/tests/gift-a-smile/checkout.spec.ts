@@ -384,6 +384,14 @@ test.describe("Gift a Smile checkout", () => {
             { amountPaise: PRICE, donor: "Kavya Example", panLast4: "234F" },
           ],
         });
+      // Razorpay sends no receipt for the dashboard's own order, so the
+      // import queues the automatic one, and the existing issue step
+      // receipts the gift with the 80G line from the PAN the donor gave.
+      expect(await giftFixture("receipt", paidOne.id)).toEqual({
+        dashboardOrder: true,
+        issue: { eightyG: true, skipped: null },
+        queued: [{ actorId: null }],
+      });
     });
 
     await test.step("a Wish taken after the Hold lapsed is refunded", async () => {
