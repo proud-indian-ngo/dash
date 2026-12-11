@@ -19,6 +19,7 @@ import { PAN_PATTERN } from "@/lib/donor-schema";
 import { HttpError } from "@/lib/http-error";
 
 import { currentItemPrice } from "./checkout";
+import { giftLogoUrl } from "./images";
 
 /**
  * Server-only. Company Blocks: Wishes assigned to a company that pays by
@@ -30,10 +31,6 @@ const FORMULA_MESSAGE = "Cannot begin with =, +, - or @";
 const line = (max: number) =>
   z.string().trim().min(1).max(max).refine(noFormula, FORMULA_MESSAGE);
 const day = z.string().regex(/^\d{4}-\d{2}-\d{2}$/, "Enter a date");
-const httpsUrl = z
-  .url()
-  .max(500)
-  .refine((value) => value.startsWith("https://"), "Use an https link");
 
 export const blockInputSchema = z.object({
   campaignId: z.uuid(),
@@ -164,7 +161,7 @@ export async function listBlocks(
     greetingApproved: block.greetingApprovedAt !== null,
     greetingText: block.greetingText,
     id: block.id,
-    logoUrl: block.logoUrl,
+    logoUrl: block.logoKey ? giftLogoUrl(block.id, block.logoKey) : null,
     panLast4: canSeePan ? block.panLast4 : null,
     receivedOn: block.receivedOn,
     wishes,
@@ -349,7 +346,6 @@ export const blockFundraiserSchema = z.object({
   /** Empty to unlink. */
   fundraiserSlug: z.string().trim().max(80).nullish(),
   id: z.uuid(),
-  logoUrl: httpsUrl.nullish(),
 });
 
 /** Makes a Fundraiser the company's: it then shows the name, logo and Block. */
@@ -385,7 +381,6 @@ export async function linkBlockFundraiser(
       .update(giftBlock)
       .set({
         fundraiserId,
-        logoUrl: input.logoUrl ?? null,
         updatedAt: new Date(),
       })
       .where(eq(giftBlock.id, input.id));

@@ -26,5 +26,5 @@ A Block is a number of Wishes a company pays for by bank transfer. The public fe
 - **An unpaid Block is Covered at close.** Its Wishes leave the Block and are paid from general funds, so a transfer recorded afterwards is refused and no child waits on a company.
 - **A company's gift is paid for like a donor's.** Unticking Bought returns a Wish to Funded when it has a Basket or a Block, and to Covered only when neither paid for it.
 - **The company greeting replaces a donor's Message** on its Cards, signed with the company's name, once a coordinator approves it. New words need approving again; without approved words the Cards carry the standard greeting, still signed by the company.
-- **A company Fundraiser** is an ordinary Fundraiser a coordinator links to the Block by slug. Its page then carries the company's name and logo (an https link, hosted elsewhere) and counts the Block's Wishes once the transfer is recorded.
+- **A company Fundraiser** is an ordinary Fundraiser a coordinator links to the Block by slug. Its page then carries the company's name and logo ([uploaded and served by the dashboard](gift-a-smile.md#photos-and-logos)) and counts the Block's Wishes once the transfer is recorded.
 - **The export** (`/api/gift-block-export`) is a CSV for the company's CSR file: public id, age, Neighbourhood, Item and price per Wish. It carries no child's name.

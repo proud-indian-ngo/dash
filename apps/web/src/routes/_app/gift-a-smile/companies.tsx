@@ -18,6 +18,7 @@ import {
 } from "@/components/gift-a-smile/gift-fields-dialog";
 import { GiftListPage } from "@/components/gift-a-smile/gift-list-page";
 import { GiftTextDialog } from "@/components/gift-a-smile/gift-text-dialog";
+import { ImageUploadDialog } from "@/components/gift-a-smile/image-upload-dialog";
 import {
   asActionResult,
   useGiftCampaign,
@@ -30,6 +31,7 @@ import {
   cancelGiftBlock,
   createGiftBlock,
   linkGiftBlockFundraiser,
+  setGiftBlockLogo,
   listGiftBlocks,
   recordGiftBlockTransfer,
   revealGiftBlockPan,
@@ -118,23 +120,9 @@ const FUNDRAISER_FIELDS: GiftField[] = [
     label: "Fundraiser link name",
     name: "fundraiserSlug",
   },
-  {
-    description: "An https link to the company's logo.",
-    label: "Logo",
-    name: "logoUrl",
-    placeholder: "https://",
-  },
 ];
 const fundraiserSchema = z.object({
   fundraiserSlug: z.string().trim().max(80),
-  logoUrl: z
-    .string()
-    .trim()
-    .max(500)
-    .refine(
-      (value) => value === "" || value.startsWith("https://"),
-      "Use an https link"
-    ),
 });
 
 function blockStatus(row: GiftBlockRow) {
@@ -153,7 +141,7 @@ function blockTone(row: GiftBlockRow) {
 
 type Editing = {
   block: GiftBlockRow;
-  kind: "fundraiser" | "greeting" | "transfer";
+  kind: "fundraiser" | "greeting" | "logo" | "transfer";
 };
 
 function GiftCompaniesRoute() {
@@ -166,6 +154,7 @@ function GiftCompaniesRoute() {
   const greet = useServerFn(setGiftBlockGreeting);
   const transfer = useServerFn(recordGiftBlockTransfer);
   const link = useServerFn(linkGiftBlockFundraiser);
+  const setLogo = useServerFn(setGiftBlockLogo);
   const cancel = useServerFn(cancelGiftBlock);
   const reveal = useServerFn(revealGiftBlockPan);
   // A revealed PAN is shown until the page is left; each reveal is audited.
@@ -270,11 +259,13 @@ function GiftCompaniesRoute() {
           data: {
             fundraiserSlug: values.fundraiserSlug?.trim() || null,
             id: editing.block.id,
-            logoUrl: values.logoUrl?.trim() || null,
           },
         });
       }
     }
+  );
+  const saveLogo = useEventCallback((key: string) =>
+    setLogo({ data: { id: editing?.block.id ?? "", key } })
   );
   const canAdd =
     campaign !== null &&
@@ -312,6 +303,15 @@ function GiftCompaniesRoute() {
               key={row.id}
             >
               <div className="flex flex-wrap items-center gap-2">
+                {row.logoUrl ? (
+                  <img
+                    alt={`${row.companyName} logo`}
+                    className="size-8 rounded object-contain"
+                    height={32}
+                    src={row.logoUrl}
+                    width={32}
+                  />
+                ) : null}
                 <p className="font-medium">{row.companyName}</p>
                 <StatusBadge tone={blockTone(row)}>
                   {blockStatus(row)}
@@ -396,6 +396,14 @@ function GiftCompaniesRoute() {
                   variant="outline"
                 >
                   Fundraiser
+                </Button>
+                <Button
+                  onClick={() => setEditing({ block: row, kind: "logo" })}
+                  size="sm"
+                  type="button"
+                  variant="outline"
+                >
+                  Logo
                 </Button>
                 <Button
                   nativeButton={false}
@@ -491,7 +499,6 @@ function GiftCompaniesRoute() {
         fields={FUNDRAISER_FIELDS}
         initial={{
           fundraiserSlug: block?.fundraiserSlug ?? "",
-          logoUrl: block?.logoUrl ?? "",
         }}
         onOpenChange={stopEditing}
         onSaved={list.reload}
@@ -501,6 +508,15 @@ function GiftCompaniesRoute() {
         submitLabel="Save"
         successMessage="Fundraiser saved"
         title="Company Fundraiser"
+      />
+      <ImageUploadDialog
+        description="The company's Fundraiser shows it. The dashboard serves it to the website; a new upload replaces the old one."
+        onOpenChange={stopEditing}
+        onSaved={list.reload}
+        open={editing?.kind === "logo"}
+        save={saveLogo}
+        submitLabel="Upload logo"
+        title={`Logo of ${block?.companyName ?? "the company"}`}
       />
     </>
   );

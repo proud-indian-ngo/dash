@@ -20,6 +20,7 @@ import { uuidv7 } from "uuidv7";
 import { HttpError } from "@/lib/http-error";
 import { CsvParseError, parseCsv } from "@/lib/income-import/parse-csv";
 
+import { listPhotos } from "./images";
 import type {
   CampaignInput,
   GiftCampaignView,
@@ -90,7 +91,7 @@ export async function getCurrentCampaign(): Promise<GiftCampaignView | null> {
     handoverDates: campaign.handoverDates,
     photosUrl: campaign.photosUrl,
     programmeId: campaign.programmeId,
-    resultPhotos: campaign.resultPhotos,
+    photos: await listPhotos(campaign.id),
     resultsPublishedAt: campaign.resultsPublishedAt?.getTime() ?? null,
     id: campaign.id,
     items: items.map((item) => ({

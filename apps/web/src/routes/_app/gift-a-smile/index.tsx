@@ -24,6 +24,7 @@ import { toast } from "sonner";
 import { CampaignFormDialog } from "@/components/gift-a-smile/campaign-form-dialog";
 import { GiftNav } from "@/components/gift-a-smile/gift-nav";
 import { ItemFormDialog } from "@/components/gift-a-smile/item-form-dialog";
+import { PhotosSection } from "@/components/gift-a-smile/photos-section";
 import { ResultsFormDialog } from "@/components/gift-a-smile/results-form-dialog";
 import {
   asActionResult,
@@ -172,6 +173,9 @@ function ResultsSection({
     }
   });
   const published = campaign.resultsPublishedAt !== null;
+  const approvedPhotos = campaign.photos.filter(
+    (photo) => photo.approved
+  ).length;
 
   return (
     <RecordSection
@@ -192,8 +196,8 @@ function ResultsSection({
           <p>
             Published on{" "}
             {format(new Date(campaign.resultsPublishedAt ?? 0), DATE_TIME)} with{" "}
-            {campaign.resultPhotos.length}{" "}
-            {campaign.resultPhotos.length === 1 ? "photo" : "photos"}.
+            {approvedPhotos} approved{" "}
+            {approvedPhotos === 1 ? "photo" : "photos"}.
           </p>
         ) : (
           <p className="text-muted-foreground">
@@ -343,6 +347,9 @@ function CampaignBody({
               onEdit={editItem}
             />
           </RecordSection>
+          {campaign.status === "closed" || campaign.status === "handed_over" ? (
+            <PhotosSection campaign={campaign} onChanged={onChanged} />
+          ) : null}
           {campaign.status === "handed_over" ? (
             <ResultsSection campaign={campaign} onChanged={onChanged} />
           ) : null}

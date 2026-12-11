@@ -1,4 +1,5 @@
 import { execFile } from "node:child_process";
+import { readFile } from "node:fs/promises";
 import path from "node:path";
 import { promisify } from "node:util";
 
@@ -23,7 +24,11 @@ async function giftFixture<T = unknown>(action: string, argument?: string) {
 
 const API = "/api/gift-a-smile";
 const ORGANISER = "csr.sample@example.com";
-const LOGO = "https://logos.example.com/sample.png";
+/** A synthetic image standing in for the company's logo. */
+const LOGO = path.resolve(
+  import.meta.dirname,
+  "../../fixtures/images/payment-screenshot.png"
+);
 
 test.describe("Gift a Smile company Blocks", () => {
   let release: (() => Promise<void>) | undefined;
@@ -197,16 +202,33 @@ test.describe("Gift a Smile company Blocks", () => {
       await sample.getByRole("button", { name: "Fundraiser" }).click();
       const dialog = page.getByRole("dialog", { name: "Company Fundraiser" });
       await dialog.getByLabel("Fundraiser link name").fill(made.slug);
-      await dialog.getByLabel("Logo").fill(LOGO);
       await dialog.getByRole("button", { name: "Save" }).click();
       await expect(sample).toContainText(`Fundraiser ${made.slug}`);
-      expect(
-        await (await visitor.get(`${API}/fundraisers/${made.slug}`)).json()
-      ).toMatchObject({
-        company: { logoUrl: LOGO, name: "Sample Ltd" },
+      await sample.getByRole("button", { name: "Logo" }).click();
+      const upload = page.getByRole("dialog", { name: "Logo of Sample Ltd" });
+      await upload.getByLabel("Image").setInputFiles(LOGO);
+      await upload.getByRole("button", { name: "Upload logo" }).click();
+      await expect(
+        sample.getByRole("img", { name: "Sample Ltd logo" })
+      ).toBeVisible();
+      const fundraiser = await (
+        await visitor.get(`${API}/fundraisers/${made.slug}`)
+      ).json();
+      expect(fundraiser).toMatchObject({
+        company: {
+          logoUrl: expect.stringMatching(
+            /\/api\/gift-a-smile\/logos\/[0-9a-f-]{36}\?v=[0-9a-f-]{36}$/
+          ),
+          name: "Sample Ltd",
+        },
         contributors: [{ name: "Sample Ltd", wishes: 2 }],
         funded: 2,
       });
+      // Served from the dashboard's origin to anyone, as uploaded.
+      const logo = await visitor.get(fundraiser.company.logoUrl);
+      expect(logo.status()).toBe(200);
+      expect(logo.headers()["content-type"]).toBe("image/png");
+      expect(Buffer.compare(await logo.body(), await readFile(LOGO))).toBe(0);
     });
 
     await test.step("at close the unpaid Block's Wish is Covered", async () => {

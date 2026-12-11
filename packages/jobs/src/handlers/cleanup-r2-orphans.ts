@@ -117,6 +117,10 @@ async function collectAllDbKeys(): Promise<{
       SELECT pdf_key FROM private.contribution_receipt_snapshot WHERE pdf_key LIKE ${keyPrefix}
       UNION ALL
       SELECT signature_key FROM private.contribution_receipt_snapshot WHERE signature_key LIKE ${keyPrefix}
+      UNION ALL
+      SELECT object_key FROM private.gift_photo WHERE object_key LIKE ${keyPrefix}
+      UNION ALL
+      SELECT logo_key FROM private.gift_block WHERE logo_key LIKE ${keyPrefix}
     ) AS all_keys
   `);
 

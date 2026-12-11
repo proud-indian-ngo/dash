@@ -17,7 +17,6 @@ import {
   date,
   index,
   integer,
-  jsonb,
   primaryKey,
   text,
   timestamp,
@@ -70,11 +69,6 @@ export const giftCampaign = privateSchema.table(
     programmeId: uuid("programme_id").references(() => programme.id, {
       onDelete: "restrict",
     }),
-    /** The photos the website shows with the results, each with its alt text. */
-    resultPhotos: jsonb("result_photos")
-      .$type<{ alt: string; url: string }[]>()
-      .default(sql`'[]'::jsonb`)
-      .notNull(),
     /** Set when the totals were published; the feed's `results` is null before. */
     resultsPublishedAt: timestamp("results_published_at"),
     /** The season's name in public addresses and the feed, for example "2027". */
@@ -84,6 +78,32 @@ export const giftCampaign = privateSchema.table(
     updatedAt: timestamp("updated_at").notNull(),
   },
   (t) => [uniqueIndex("gift_campaign_slug_uidx").on(t.slug)]
+);
+
+/**
+ * A group photo of a handover day, uploaded by a coordinator. The website
+ * shows it only once a coordinator has checked it and the results are out.
+ */
+export const giftPhoto = privateSchema.table(
+  "gift_photo",
+  {
+    /** What the photo shows, the website's alt text. Never a child's name. */
+    alt: text("alt").notNull(),
+    approvedAt: timestamp("approved_at"),
+    approvedBy: text("approved_by").references(() => user.id, {
+      onDelete: "set null",
+    }),
+    campaignId: uuid("campaign_id")
+      .notNull()
+      .references(() => giftCampaign.id, { onDelete: "cascade" }),
+    createdAt: timestamp("created_at").notNull(),
+    id: uuid("id").primaryKey(),
+    objectKey: text("object_key").notNull(),
+    uploadedBy: text("uploaded_by").references(() => user.id, {
+      onDelete: "set null",
+    }),
+  },
+  (t) => [index("gift_photo_campaign_idx").on(t.campaignId)]
 );
 
 /** The small set of gifts children chose from, each with its all-in price. */
@@ -376,7 +396,8 @@ export const giftBlock = privateSchema.table(
     greetingApprovedAt: timestamp("greeting_approved_at"),
     greetingText: text("greeting_text"),
     id: uuid("id").primaryKey(),
-    logoUrl: text("logo_url"),
+    /** The uploaded logo in R2; the dashboard serves it to the website. */
+    logoKey: text("logo_key"),
     /** Finance only, for the 80G receipt. Encrypted; see packages/db/src/encryption.ts. */
     pan: text("pan"),
     /** The PAN's last four characters in clear, for the masked display. */

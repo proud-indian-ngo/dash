@@ -1,3 +1,4 @@
+import { env } from "@pi-dash/env/server";
 import {
   GIFT_FINANCE_PERMISSION,
   GIFT_REFUND_PERMISSION,
@@ -59,6 +60,14 @@ import {
   listFundraisers,
 } from "@/lib/gift-a-smile/fundraisers";
 import {
+  addPhoto,
+  addPhotoSchema,
+  approvePhoto,
+  blockLogoSchema,
+  deletePhoto,
+  setBlockLogo,
+} from "@/lib/gift-a-smile/images";
+import {
   campaignInputSchema,
   type GiftCampaignView,
   type GiftWishRow,
@@ -79,6 +88,9 @@ import {
   withdrawWish,
 } from "@/lib/gift-a-smile/server";
 import { HttpError } from "@/lib/http-error";
+import { giftImageUploadSchema } from "@/lib/media-upload";
+import { getS3 } from "@/lib/s3";
+import { buildTemporaryUploadKey } from "@/lib/temporary-upload";
 import { authMiddleware } from "@/middleware/auth";
 
 /**
@@ -437,7 +449,6 @@ export const publishGiftResults = createServerFn({ method: "POST" })
       context.headers,
       {
         action: "gift_a_smile.results.publish",
-        metadata: { photos: data.photos.length },
         target: { id: data.campaignId, type: "gift_campaign" },
       },
       async () => await publishResults(data)
@@ -773,5 +784,110 @@ export const recordGiftBlockTransfer = createServerFn({ method: "POST" })
         target: { id: data.id, type: "gift_block" },
       },
       async () => await recordBlockTransfer(data)
+    );
+  });
+
+/** A signed address to put a photo or logo; the file is checked when it is added. */
+export const getGiftImageUploadUrl = createServerFn({ method: "POST" })
+  .middleware([authMiddleware])
+  .validator(giftImageUploadSchema)
+  .handler(async ({ context, data }) => {
+    await assertServerPermission(context.session, PERMISSION);
+    if (!context.session) {
+      throw new HttpError(401, "Unauthorized");
+    }
+    const key = buildTemporaryUploadKey({
+      fileName: data.fileName,
+      keyPrefix: env.R2_KEY_PREFIX,
+      subfolder: "gift-a-smile",
+      userId: context.session.user.id,
+    });
+    const presignedUrl = (await getS3()).presign(key, {
+      expiresIn: 300,
+      method: "PUT",
+      type: data.mimeType,
+    });
+    return { key, presignedUrl };
+  });
+
+export const addGiftPhoto = createServerFn({ method: "POST" })
+  .middleware([authMiddleware])
+  .validator(addPhotoSchema)
+  .handler(async ({ context, data }) => {
+    await assertServerPermission(context.session, PERMISSION);
+    const { session } = context;
+    if (!session) {
+      throw new HttpError(401, "Unauthorized");
+    }
+    return await runSessionAuditedAction(
+      session,
+      context.headers,
+      {
+        action: "gift_a_smile.photo.add",
+        target: { id: data.campaignId, type: "gift_campaign" },
+      },
+      async () => await addPhoto(data, session.user.id)
+    );
+  });
+
+const photoRef = z.object({ id: z.uuid() });
+
+/** A coordinator confirms a group photo with no child named; it can then go public. */
+export const approveGiftPhoto = createServerFn({ method: "POST" })
+  .middleware([authMiddleware])
+  .validator(photoRef)
+  .handler(async ({ context, data }) => {
+    await assertServerPermission(context.session, PERMISSION);
+    const { session } = context;
+    if (!session) {
+      throw new HttpError(401, "Unauthorized");
+    }
+    await runSessionAuditedAction(
+      session,
+      context.headers,
+      {
+        action: "gift_a_smile.photo.approve",
+        target: { id: data.id, type: "gift_photo" },
+      },
+      async () => await approvePhoto(data.id, session.user.id)
+    );
+  });
+
+export const deleteGiftPhoto = createServerFn({ method: "POST" })
+  .middleware([authMiddleware])
+  .validator(photoRef)
+  .handler(async ({ context, data }) => {
+    await assertServerPermission(context.session, PERMISSION);
+    if (!context.session) {
+      throw new HttpError(401, "Unauthorized");
+    }
+    await runSessionAuditedAction(
+      context.session,
+      context.headers,
+      {
+        action: "gift_a_smile.photo.delete",
+        target: { id: data.id, type: "gift_photo" },
+      },
+      async () => await deletePhoto(data.id)
+    );
+  });
+
+export const setGiftBlockLogo = createServerFn({ method: "POST" })
+  .middleware([authMiddleware])
+  .validator(blockLogoSchema)
+  .handler(async ({ context, data }) => {
+    await assertServerPermission(context.session, PERMISSION);
+    const { session } = context;
+    if (!session) {
+      throw new HttpError(401, "Unauthorized");
+    }
+    await runSessionAuditedAction(
+      session,
+      context.headers,
+      {
+        action: "gift_a_smile.block.logo",
+        target: { id: data.id, type: "gift_block" },
+      },
+      async () => await setBlockLogo(data, session.user.id)
     );
   });
