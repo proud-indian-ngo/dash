@@ -513,9 +513,16 @@ export const PERMISSIONS = [
   {
     category: "gift_a_smile",
     description:
-      "Run the Gift a Smile wishlist as a coordinator: the Campaign, the import, and Wishes with the children's names. Refunds and donors' PAN and address stay with finance",
+      "Run the Gift a Smile wishlist as a coordinator: the Campaign, the import, and Wishes with the children's names. Refunds need their own permission, and donors' PAN and address stay with finance",
     id: "gift_a_smile.manage",
     name: "Coordinate Gift a Smile",
+  },
+  {
+    category: "gift_a_smile",
+    description:
+      "Refund Gift a Smile payments through Razorpay: a listed payment, a failed automatic refund, or one Wish of a paid Basket",
+    id: "gift_a_smile.refund",
+    name: "Refund Gift a Smile Payments",
   },
 
   // ── Governance ──

@@ -1,4 +1,5 @@
 import {
+  GIFT_FINANCE_PERMISSION,
   GIFT_REFUND_PERMISSION,
   type WishImportReview,
 } from "@pi-dash/shared/gift-a-smile";
@@ -88,6 +89,7 @@ import { authMiddleware } from "@/middleware/auth";
 
 const PERMISSION = "gift_a_smile.manage";
 const REFUND_PERMISSION = GIFT_REFUND_PERMISSION;
+const FINANCE_PERMISSION = GIFT_FINANCE_PERMISSION;
 
 /** The current Campaign with its Items and Wish counts. A read, not audited. */
 export const getGiftCampaign = createServerFn({ method: "POST" })
@@ -512,7 +514,7 @@ export const assignGiftAttention = createServerFn({ method: "POST" })
     );
   });
 
-/** Finance only: sends money back through Razorpay. */
+/** Admins and finance: sends money back through Razorpay. */
 export const refundGiftAttention = createServerFn({ method: "POST" })
   .middleware([authMiddleware])
   .validator(attentionRef)
@@ -533,7 +535,7 @@ export const refundGiftAttention = createServerFn({ method: "POST" })
     );
   });
 
-/** Finance only: refunds one Wish of a paid Basket and frees the Wish. */
+/** Admins and finance: refunds one Wish of a paid Basket and frees the Wish. */
 export const refundGiftWish = createServerFn({ method: "POST" })
   .middleware([authMiddleware])
   .validator(z.object({ wishId: z.uuid() }))
@@ -625,7 +627,7 @@ export const listGiftBlocks = createServerFn({ method: "POST" })
     await assertServerPermission(context.session, PERMISSION);
     const canSeePan = await assertServerPermission(
       context.session,
-      REFUND_PERMISSION
+      FINANCE_PERMISSION
     ).then(
       () => true,
       () => false
@@ -728,7 +730,7 @@ export const revealGiftBlockPan = createServerFn({ method: "POST" })
   .middleware([authMiddleware])
   .validator(z.object({ id: z.uuid() }))
   .handler(async ({ context, data }): Promise<{ pan: string | null }> => {
-    await assertServerPermission(context.session, REFUND_PERMISSION);
+    await assertServerPermission(context.session, FINANCE_PERMISSION);
     if (!context.session) {
       throw new HttpError(401, "Unauthorized");
     }
@@ -758,7 +760,7 @@ export const recordGiftBlockTransfer = createServerFn({ method: "POST" })
   .middleware([authMiddleware])
   .validator(blockTransferSchema)
   .handler(async ({ context, data }) => {
-    await assertServerPermission(context.session, REFUND_PERMISSION);
+    await assertServerPermission(context.session, FINANCE_PERMISSION);
     if (!context.session) {
       throw new HttpError(401, "Unauthorized");
     }

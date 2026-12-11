@@ -51,7 +51,7 @@ A donor's payment runs through `apps/web/src/lib/gift-a-smile/checkout.ts` and t
 
 ## Permissions
 
-`gift_a_smile.manage` is the coordinator: the Campaign, the import, Wishes with children's names. Refunds and a donor's PAN and address are not part of it; they stay with the finance permissions ([authorization](authorization.md)). A refund needs both: the screens are the coordinator's, the action is finance's ([needs attention](#needs-attention-and-refunds)). So does recording a company's bank transfer and reading its PAN ([company blocks](gift-a-smile-fundraisers.md#company-blocks)).
+`gift_a_smile.manage` is the coordinator: the Campaign, the import, Wishes with children's names. Refunds and a donor's PAN and address are not part of it ([authorization](authorization.md)). A refund needs `gift_a_smile.refund` as well, which the admin and finance admin roles hold and a coordinator's role does not (owner decision); the screens are the coordinator's, the action is theirs ([needs attention](#needs-attention-and-refunds)). Recording a company's bank transfer and reading its PAN need `finance.manage` ([company blocks](gift-a-smile-fundraisers.md#company-blocks)).
 
 ## Campaign
 
@@ -104,7 +104,7 @@ States: Available, Held, Funded, Covered, Bought, Handed over. Withdrawn is a fl
 
 - **Four things reach the list** (`gift_attention`, one row per kind and payment): a paid payment that names a Basket the dashboard does not have, a payment whose amount differs from its Basket's, a second captured payment on a Basket that is already paid, and an automatic refund that failed. The refund job lists its failure and still throws, so pg-boss keeps retrying; a later success takes the item off again.
 - **A coordinator has two ways out**, neither of which moves money: keep it as a general donation (the Razorpay import has already recorded the donation, so this only ends the wait), or, while the wishlist is open, assign Available Wishes worth exactly what was paid. Assigning needs a Basket, since without one there is no donor for a Card or a note.
-- **Refunds need `finance.manage`**, which the admin role does not hold. Finance refunds a listed payment in full, retries a failed automatic refund, or refunds one Wish of a paid Basket from the Wishes list.
+- **Refunds need `gift_a_smile.refund`** (admins and finance). They refund a listed payment in full, retry a failed automatic refund, or refund one Wish of a paid Basket from the Wishes list.
 - **Razorpay first, then the Wish.** Every refund goes out under an idempotency key derived from the Basket and Wish, so a second press is the same refund. The automatic refund is one call whose amount (`refund_paise`) is set when the payment is settled and never changed: a Wish finance refunds later is its own refund and is not added to it, or a retry of a failed automatic refund would send that Wish's price twice. A whole payment refunded from the list is announced to the donor by email when it has a Basket. Afterwards the Wish leaves the donor: Available again while the wishlist is open and the gift is not bought, otherwise Covered, so a child's gift never depends on a refund. The contribution and its receipt follow through `refund.processed` ([finance income](finance-income.md#refunds)).
 - **The daily comparison** (`gift-a-smile-reconcile`, also the "Check Razorpay now" button) reads three days of Razorpay payments and runs each Gift a Smile one through the same settle step the webhook uses. Settling is idempotent, so known payments pass and a missed webhook is made good.
 

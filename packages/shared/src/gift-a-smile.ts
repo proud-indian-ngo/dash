@@ -861,8 +861,14 @@ export const giftAttentionResolutionValues = [
   "refunded",
 ] as const;
 
-/** Refunds stay with finance; a coordinator's permission never reaches them. */
-export const GIFT_REFUND_PERMISSION = "finance.manage";
+/**
+ * Refunds are for admins and finance (owner decision); a coordinator's
+ * permission never reaches them.
+ */
+export const GIFT_REFUND_PERMISSION = "gift_a_smile.refund";
+
+/** A company's bank transfer and its PAN stay with finance. */
+export const GIFT_FINANCE_PERMISSION = "finance.manage";
 
 /** A Fundraiser from creation to its end. Only `live` and `closed` are public. */
 export const giftFundraiserStatusValues = [

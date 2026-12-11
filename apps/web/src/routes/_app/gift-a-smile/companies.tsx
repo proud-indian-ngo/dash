@@ -3,7 +3,7 @@ import { HugeiconsIcon } from "@hugeicons/react";
 import { Button } from "@pi-dash/design-system/components/ui/button";
 import { useEventCallback } from "@pi-dash/design-system/hooks/use-event-callback";
 import { env } from "@pi-dash/env/web";
-import { GIFT_REFUND_PERMISSION } from "@pi-dash/shared/gift-a-smile";
+import { GIFT_FINANCE_PERMISSION } from "@pi-dash/shared/gift-a-smile";
 import { formatPaise } from "@pi-dash/shared/money";
 import { createFileRoute } from "@tanstack/react-router";
 import { useServerFn } from "@tanstack/react-start";
@@ -160,7 +160,7 @@ function GiftCompaniesRoute() {
   const { reload: reloadCampaign, state } = useGiftCampaign();
   const campaign = state.kind === "ready" ? state.campaign : null;
   const { hasPermission } = useApp();
-  const isFinance = hasPermission(GIFT_REFUND_PERMISSION);
+  const isFinance = hasPermission(GIFT_FINANCE_PERMISSION);
   const load = useServerFn(listGiftBlocks);
   const create = useServerFn(createGiftBlock);
   const greet = useServerFn(setGiftBlockGreeting);

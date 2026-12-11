@@ -223,7 +223,7 @@ Wishes a coordinator assigns to a company that pays by bank transfer. Held from 
 _Avoid_: Bulk order, sponsorship, reservation
 
 **Coordinator**:
-A volunteer holding `gift_a_smile.manage`, who runs the Campaign without access to refunds or a donor's PAN and address.
+A volunteer holding `gift_a_smile.manage` alone, who runs the Campaign without access to refunds or a donor's PAN and address.
 _Avoid_: Admin, manager
 
 **Withdrawn**:

@@ -131,7 +131,7 @@ function GiftAttentionRoute() {
           {checking ? "Checking..." : "Check Razorpay now"}
         </Button>
       }
-      description="Payments the dashboard could not settle on its own: no Basket, a different amount, or an automatic refund that failed. A coordinator assigns Wishes or keeps the money as a general donation; refunds are for finance."
+      description="Payments the dashboard could not settle on its own: no Basket, a different amount, or an automatic refund that failed. A coordinator assigns Wishes or keeps the money as a general donation; refunds are for admins and finance."
       empty="Nothing needs attention."
       failed={list.failed}
       isEmpty={list.rows.length === 0}

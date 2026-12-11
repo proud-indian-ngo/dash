@@ -1,13 +1,16 @@
 import { createHmac } from "node:crypto";
 
+import { auth } from "@pi-dash/auth";
 import { db } from "@pi-dash/db";
 import {
   issueReceiptsIn,
   loadReceiptDeliveryTarget,
 } from "@pi-dash/db/queries/contribution-receipts";
 import { appConfig } from "@pi-dash/db/schema/app-config";
+import { user } from "@pi-dash/db/schema/auth";
 import { contribution, contributionRefund } from "@pi-dash/db/schema/income";
 import { party } from "@pi-dash/db/schema/party";
+import { role, rolePermission } from "@pi-dash/db/schema/permission";
 import {
   giftAttention,
   giftBasket,
@@ -20,6 +23,7 @@ import {
 import { importRow } from "@pi-dash/db/schema/private/imports";
 import { partyPrivate } from "@pi-dash/db/schema/private/party-private";
 import { contributionReceiptSnapshot } from "@pi-dash/db/schema/private/receipts";
+import { ensureCurrentConsent } from "@pi-dash/db/seed-consent";
 import { deliverContributionReceipt } from "@pi-dash/jobs/handlers/deliver-contribution-receipt";
 import { and, eq, sql } from "drizzle-orm";
 
@@ -290,6 +294,42 @@ async function donorMessages(paymentId: string) {
   return [...rows].flatMap((row) => row.outcomes ?? []);
 }
 
+const COORDINATOR_ROLE = "e2e_gift_coordinator";
+const COORDINATOR = {
+  email: "e2e-gift-coordinator@pi-dash.test",
+  password: "E2E-gift-coordinator-1",
+};
+
+/**
+ * A coordinator as the dashboard means one: a role of its own holding only
+ * `gift_a_smile.manage`, so it reaches the screens but not refunds.
+ */
+async function coordinator() {
+  await db
+    .insert(role)
+    .values({
+      id: COORDINATOR_ROLE,
+      isSystem: false,
+      name: "E2E Gift a Smile coordinator",
+      requiresTwoFactor: false,
+    })
+    .onConflictDoNothing();
+  await db
+    .insert(rolePermission)
+    .values({ permissionId: "gift_a_smile.manage", roleId: COORDINATOR_ROLE })
+    .onConflictDoNothing();
+  await db.delete(user).where(eq(user.email, COORDINATOR.email));
+  const created = await auth.api.createUser({
+    body: { ...COORDINATOR, name: "E2E Gift Coordinator" },
+  });
+  await db
+    .update(user)
+    .set({ emailVerified: true, role: COORDINATOR_ROLE })
+    .where(eq(user.id, created.user.id));
+  await ensureCurrentConsent(created.user.id);
+  return COORDINATOR;
+}
+
 class RolledBack extends Error {}
 
 /**
@@ -446,6 +486,8 @@ if (import.meta.main) {
     output = await handoverNoteQueued(argument);
   } else if (action === "handover-note-link") {
     output = handoverNoteLink(argument);
+  } else if (action === "coordinator") {
+    output = await coordinator();
   } else if (action === "donor-messages") {
     output = await donorMessages(argument);
   } else if (action === "receipt") {
