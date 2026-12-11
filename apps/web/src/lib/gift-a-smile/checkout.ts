@@ -727,7 +727,16 @@ export async function settleGiftPayment(
     if (!razorpay) {
       return "not_paid";
     }
-    paid = await razorpay.client.capturePayment(payment.id, payment.amount);
+    // Orders capture automatically, so an `authorized` webhook often arrives
+    // after Razorpay has captured; capturing again would be refused.
+    const current = await razorpay.client.fetchPayment(payment.id);
+    if (!current) {
+      return "not_paid";
+    }
+    paid =
+      current.status === "authorized"
+        ? await razorpay.client.capturePayment(payment.id, payment.amount)
+        : current;
     if (!isCapturedPayment(paid)) {
       return "not_paid";
     }
