@@ -1,4 +1,8 @@
-import { Cancel01Icon, Edit02Icon } from "@hugeicons/core-free-icons";
+import {
+  Cancel01Icon,
+  Edit02Icon,
+  MoneySend01Icon,
+} from "@hugeicons/core-free-icons";
 import { DataGridColumnHeader } from "@pi-dash/design-system/components/reui/data-grid/data-grid-column-header";
 import type { DataGridColumnDef } from "@pi-dash/design-system/components/reui/data-grid/data-grid-features";
 import type { FilterField } from "@pi-dash/design-system/components/reui/filters/filters-types";
@@ -89,11 +93,14 @@ export function WishesTable({
   data,
   isLoading,
   onCorrect,
+  onRefund,
   onWithdraw,
 }: {
   data: GiftWishRow[];
   isLoading?: boolean;
   onCorrect: (wish: GiftWishRow) => void;
+  /** Present for finance only: refunds the donor of a paid Wish. */
+  onRefund?: (wish: GiftWishRow) => void;
   onWithdraw: (wish: GiftWishRow) => void;
 }) {
   const columns: DataGridColumnDef<GiftWishRow>[] = [
@@ -286,6 +293,15 @@ export function WishesTable({
                 label: "Withdraw",
                 onSelect: () => onWithdraw(row.original),
               },
+              onRefund !== undefined &&
+                row.original.paidByDonor && {
+                  destructive: true,
+                  group: "destructive",
+                  icon: MoneySend01Icon,
+                  id: "refund",
+                  label: "Refund",
+                  onSelect: () => onRefund(row.original),
+                },
             ]}
             title={`${row.original.fullName} actions`}
             trigger={<RowActionsButton />}

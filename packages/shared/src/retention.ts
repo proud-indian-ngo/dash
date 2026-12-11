@@ -33,6 +33,7 @@ export const RECORD_AUDIT_AREAS = [
   "donor",
   "expenseCategory",
   "fund",
+  "gift_a_smile",
   "grant",
   "import_batch",
   "orgAccount",

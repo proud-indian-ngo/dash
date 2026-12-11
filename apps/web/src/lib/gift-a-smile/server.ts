@@ -299,6 +299,7 @@ export async function listWishes(campaignId: string): Promise<GiftWishRow[]> {
   const rows = await db
     .select({
       age: giftWish.age,
+      basketId: giftWish.basketId,
       centre: giftWishChild.centre,
       className: giftWishChild.className,
       firstName: giftWishChild.firstName,
@@ -316,8 +317,9 @@ export async function listWishes(campaignId: string): Promise<GiftWishRow[]> {
     .innerJoin(giftWishChild, eq(giftWishChild.wishId, giftWish.id))
     .where(eq(giftWish.campaignId, campaignId))
     .orderBy(giftWish.neighbourhood, giftWishChild.fullName);
-  return rows.map(({ withdrawnAt, ...row }) => ({
+  return rows.map(({ basketId, withdrawnAt, ...row }) => ({
     ...row,
+    paidByDonor: basketId !== null && row.state !== "held",
     withdrawn: withdrawnAt !== null,
   }));
 }

@@ -76,7 +76,7 @@ Reconcile re-syncs stuck payments, then walks India days through a paced client 
 
 ### Refunds
 
-- Only processed refunds count. The dashboard issues one kind of refund itself: the automatic refund of a Gift a Smile Wish someone else took ([checkout](gift-a-smile.md#checkout)). It reaches the contribution like any other, through `refund.processed`. Refunds started by a person are not built.
+- Only processed refunds count. The dashboard issues refunds for Gift a Smile only: the automatic refund of a Wish someone else took ([checkout](gift-a-smile.md#checkout)) and the refunds finance starts there ([needs attention](gift-a-smile.md#needs-attention-and-refunds)). Each reaches the contribution like any other, through `refund.processed`. Refunds of other gifts are not built.
 - Each refund is an external identity, so reapplying is a no-op and a different amount is flagged.
 - A full refund turns a `received` or `pending` gift `refunded`; a partial refund is derived, not a status. A `receipted` gift keeps its status and the refund is flagged.
 - Decision: a refund whose payment isn't a contribution yet waits indefinitely and is applied by the transaction that creates it.

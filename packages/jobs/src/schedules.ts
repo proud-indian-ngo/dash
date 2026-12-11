@@ -347,6 +347,15 @@ export async function registerSchedules(boss: PgBoss): Promise<void> {
     { expireInSeconds: 50, retryLimit: 0, tz: IST_TIMEZONE }
   );
 
+  // 03:40 IST — compare Razorpay's payments with the Gift a Smile Baskets
+  // and settle or list anything a webhook missed.
+  await boss.schedule(
+    "gift-a-smile-reconcile",
+    "40 3 * * *",
+    {},
+    { expireInSeconds: 600, retryLimit: 1, tz: IST_TIMEZONE }
+  );
+
   // Every 5 minutes — rebuild proudindian.ngo when the public events feed changes
   if (hasWebsiteDispatchToken()) {
     await boss.schedule(
