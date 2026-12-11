@@ -23,6 +23,7 @@ One chapter per subsystem. Agents route through `.ruler/agent-guide.md`; this li
 | [finance-books](finance-books.md) | Ledger, posting rules, opening balances, year close |
 | [finance-receipts-and-returns](finance-receipts-and-returns.md) | Donation receipts and the donations return (Form 113/114) |
 | [finance-ledger-cutover](finance-ledger-cutover.md) | Ledger cutover and CA handoff |
+| [gift-a-smile](gift-a-smile.md) | The Gift a Smile wishlist: Campaign, Wishes and import |
 | [governance](governance.md) | Trustee register, deed versions, vault and the signing service |
 | [governance-compliance](governance-compliance.md) | Compliance calendar, declarations of interests, policies, child-safeguarding gate |
 | [governance-meetings](governance-meetings.md) | Board meetings and minutes |

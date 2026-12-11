@@ -133,12 +133,16 @@ test.describe("Vendor payment workflow (admin)", () => {
     const title = await createVendorPayment(page, "NoInvoice");
     await handOverVendorPayment(page);
     const fyStart = currentFinancialYear().startsOn.slice(0, 4);
+    // The field starts on today, and picking the selected day clears it, so
+    // pick a day that is not today.
     const transactionDate = new Date();
-    transactionDate.setDate(10);
+    const day = transactionDate.getDate() === 10 ? 9 : 10;
+    transactionDate.setDate(day);
+    const dayLabel = `${day}th`;
     const expectedExportDate = [
       transactionDate.getFullYear(),
       String(transactionDate.getMonth() + 1).padStart(2, "0"),
-      "10",
+      String(day).padStart(2, "0"),
     ].join("-");
 
     // Approve VP
@@ -152,9 +156,11 @@ test.describe("Vendor payment workflow (admin)", () => {
     await expect(recordDialog).toBeVisible({ timeout: 5000 });
     await recordDialog.getByLabel("Amount").fill("5000");
     await recordDialog.getByLabel("Transaction date").click();
-    await page.getByRole("button", { name: / 10th, / }).click();
+    await page
+      .getByRole("button", { name: new RegExp(` ${dayLabel}, `) })
+      .click();
     await expect(recordDialog.getByLabel("Transaction date")).toHaveText(
-      /^10 /
+      new RegExp(`^${day} `)
     );
     const transactionDateLabel = await recordDialog
       .getByLabel("Transaction date")

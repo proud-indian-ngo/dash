@@ -509,6 +509,15 @@ export const PERMISSIONS = [
     name: "Issue Donation Receipts",
   },
 
+  // ── Gift a Smile ──
+  {
+    category: "gift_a_smile",
+    description:
+      "Run the Gift a Smile wishlist as a coordinator: the Campaign, the import, and Wishes with the children's names. Refunds and donors' PAN and address stay with finance",
+    id: "gift_a_smile.manage",
+    name: "Coordinate Gift a Smile",
+  },
+
   // ── Governance ──
   {
     category: "governance",

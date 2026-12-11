@@ -12,6 +12,7 @@ Volunteers aged 18 or over register at `/register`; admins can also create accou
 - Events and teams: teams, one-time and recurring events, attendance, interest, updates, photos in Immich and anonymous feedback. See [teams and events](docs/architecture/teams-and-events.md) and [recurring events](docs/architecture/recurring-events.md).
 - Analytics: spending over time, and outcomes (children reached, volunteer hours) derived from recorded events. See [outcomes](docs/architecture/finance-and-programmes.md#outcomes).
 - Kalakriti: each yearly Edition, from Center registration to results, awards and ID cards. See [Kalakriti registration](docs/architecture/kalakriti-registration.md) and the [glossary](CONTEXT.md).
+- Gift a Smile: the yearly wishlist of children's gifts that donors pay for on proudindian.ngo. See [Gift a Smile](docs/architecture/gift-a-smile.md).
 - Income and books: donors, contributions (manual, CSV, give.do and Razorpay), bank statements, donation receipts, the donations return, the ledger and the CA's audit pack. See [finance overview](docs/architecture/finance-and-programmes.md), which links the rest.
 - Budgets: a year's budget per programme and project by expense head, against actual spending. See [finance overview](docs/architecture/finance-and-programmes.md#budgets).
 - Grants: CSR and specific-grant agreements with tranches, budgets, utilisation and signed utilisation certificates. See [grants](docs/architecture/finance-grants.md).
@@ -52,6 +53,6 @@ E2E tests run against their own database and stack ([E2E testing](docs/architect
 
 - [Architecture chapters](docs/architecture/index.md)
 - [DEPLOYMENT.md](DEPLOYMENT.md): hosting, environment variables and build steps
-- [CONTEXT.md](CONTEXT.md): Kalakriti glossary
+- [CONTEXT.md](CONTEXT.md): Kalakriti, Finance and Gift a Smile glossary
 - [project-structure.md](project-structure.md): repository map
 - [REVIEW_GUIDELINES.md](REVIEW_GUIDELINES.md): code review guidelines

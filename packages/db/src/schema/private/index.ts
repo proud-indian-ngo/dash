@@ -23,3 +23,4 @@ export * from "./utilisation-certificates";
 export * from "./oauth";
 export * from "./two-factor";
 export * from "./r2-backup";
+export * from "./gift-a-smile";

@@ -137,6 +137,7 @@ export const areas = {
       "seed-governance*",
     ],
   },
+  "gift-a-smile": { app: ["gift-a-smile"], named: ["gift-a-smile*"] },
   income: {
     app: [
       "income",

@@ -30,6 +30,8 @@ const guards: {
       "/settings/funds",
       "/settings/account-heads",
       "/data-requests",
+      "/gift-a-smile",
+      "/gift-a-smile/wishes",
     ],
     role: "volunteer",
   },

@@ -1,6 +1,6 @@
 # Pi-dash Domain Language
 
-The canonical terms for the Kalakriti and Finance contexts, used alike in schema, code, UI and tests.
+The canonical terms for the Kalakriti, Finance and Gift a Smile contexts, used alike in schema, code, UI and tests.
 
 ## Kalakriti
 
@@ -177,3 +177,29 @@ _Avoid_: Form 114 certificate, Razorpay or give.do receipt
 **Donations return**:
 The yearly Form 113 filing of received gifts by donor, from which the portal generates Form 114 certificates.
 _Avoid_: 10BD, receipts
+
+## Gift a Smile
+
+**Campaign**:
+One season of Gift a Smile, with an opening time, a closing time and handover days.
+_Avoid_: Drive, event, fundraiser
+
+**Wish**:
+One child's wished-for gift with a fixed, all-in price. One Wish per child.
+_Avoid_: Gift, request, listing
+
+**Item**:
+The thing wished for, from the small set children chose from, with the price every Wish for it takes.
+_Avoid_: Product, gift type
+
+**Neighbourhood**:
+The public place label of a Wish, such as "Bellandur, Bengaluru". Never the child's centre or address.
+_Avoid_: Area, location, centre
+
+**Coordinator**:
+A volunteer holding `gift_a_smile.manage`, who runs the Campaign without access to refunds or a donor's PAN and address.
+_Avoid_: Admin, manager
+
+**Withdrawn**:
+A Wish a coordinator took off the list. A flag on the Wish, not one of its states.
+_Avoid_: Deleted, cancelled
