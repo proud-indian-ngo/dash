@@ -1,7 +1,10 @@
 import { describe, expect, it } from "vitest";
 
 import {
+  buildGiftFeed,
+  buildGiftStatus,
   generateWishPublicId,
+  giftCorsOrigin,
   publicCampaignStatus,
   reviewWishImport,
   WISH_IMPORT_HEADERS,
@@ -241,5 +244,141 @@ describe("reviewWishImport", () => {
     });
     expect(review.rows[0]?.issues).toEqual([{ kind: "unreadable" }]);
     expect(review.importable).toBe(0);
+  });
+});
+
+const OPEN = {
+  closesAt: Date.UTC(2027, 0, 20),
+  handoverDates: ["2027-01-24"],
+  opensAt: Date.UTC(2027, 0, 1),
+  slug: "gift-a-smile-2027",
+  status: "open" as const,
+  title: "Gift a Smile 2027",
+};
+const DURING = Date.UTC(2027, 0, 10);
+const publicWish = (
+  publicId: string,
+  state: "available" | "bought" | "covered" | "funded" | "held" = "available"
+) => ({
+  age: 7,
+  item: "Badminton set",
+  neighbourhood: "Bellandur, Bengaluru",
+  pricePaise: 60_000,
+  publicId,
+  state,
+});
+
+describe("buildGiftFeed", () => {
+  it("answers a null campaign when there is none", () => {
+    expect(buildGiftFeed(null, [], DURING)).toEqual({ campaign: null });
+  });
+
+  it("carries only the public fields, with prices in whole rupees", () => {
+    const feed = buildGiftFeed(
+      OPEN,
+      [{ ...publicWish("abcd2345"), childName: "Asha Example" } as never],
+      DURING
+    );
+    expect(feed).toEqual({
+      campaign: {
+        closesAt: "2027-01-20T00:00:00.000Z",
+        handoverDates: ["2027-01-24"],
+        opensAt: "2027-01-01T00:00:00.000Z",
+        results: null,
+        slug: "gift-a-smile-2027",
+        status: "open",
+        title: "Gift a Smile 2027",
+      },
+      wishes: [
+        {
+          age: 7,
+          id: "abcd2345",
+          item: "Badminton set",
+          neighbourhood: "Bellandur, Bengaluru",
+          price: 600,
+        },
+      ],
+    });
+  });
+
+  it("returns no wishes for a draft, or before the opening time", () => {
+    const wishes = [publicWish("abcd2345")];
+    expect(
+      buildGiftFeed({ ...OPEN, status: "draft" }, wishes, DURING)
+    ).toMatchObject({ campaign: { status: "draft" }, wishes: [] });
+    expect(buildGiftFeed(OPEN, wishes, OPEN.opensAt - 1)).toMatchObject({
+      campaign: { status: "draft" },
+      wishes: [],
+    });
+  });
+
+  it("keeps funded wishes in the feed and shows closed from the closing time", () => {
+    const feed = buildGiftFeed(
+      OPEN,
+      [publicWish("abcd2345", "funded")],
+      OPEN.closesAt
+    );
+    expect(feed).toMatchObject({
+      campaign: { status: "closed" },
+      wishes: [{ id: "abcd2345" }],
+    });
+  });
+});
+
+describe("buildGiftStatus", () => {
+  it("splits wishes into available, held and everything past them", () => {
+    const status = buildGiftStatus(
+      OPEN,
+      [
+        publicWish("aaaaaaa2"),
+        publicWish("bbbbbbb2", "held"),
+        publicWish("ccccccc2", "funded"),
+        publicWish("ddddddd2", "covered"),
+        publicWish("eeeeeee2", "bought"),
+      ],
+      DURING
+    );
+    expect(status).toEqual({
+      counts: { available: 1, funded: 3, total: 5 },
+      funded: ["ccccccc2", "ddddddd2", "eeeeeee2"],
+      status: "open",
+      unavailable: ["bbbbbbb2"],
+    });
+  });
+
+  it("says nothing about wishes while the campaign is a draft or missing", () => {
+    const empty = {
+      counts: { available: 0, funded: 0, total: 0 },
+      funded: [],
+      status: "draft",
+      unavailable: [],
+    };
+    expect(buildGiftStatus(null, [], DURING)).toEqual(empty);
+    expect(
+      buildGiftStatus(OPEN, [publicWish("aaaaaaa2")], OPEN.opensAt - 1)
+    ).toEqual(empty);
+  });
+});
+
+describe("giftCorsOrigin", () => {
+  const site = "https://proudindian.ngo";
+
+  it("allows only the website origin in production", () => {
+    expect(giftCorsOrigin(site, site, false)).toBe(site);
+    expect(giftCorsOrigin("https://evil.example", site, false)).toBeNull();
+    expect(giftCorsOrigin("http://localhost:4321", site, false)).toBeNull();
+    expect(giftCorsOrigin(null, site, false)).toBeNull();
+  });
+
+  it("also allows localhost on any port in development", () => {
+    expect(giftCorsOrigin("http://localhost:4321", site, true)).toBe(
+      "http://localhost:4321"
+    );
+    expect(giftCorsOrigin("http://127.0.0.1:3000", site, true)).toBe(
+      "http://127.0.0.1:3000"
+    );
+    expect(
+      giftCorsOrigin("http://localhost.evil.example", site, true)
+    ).toBeNull();
   });
 });

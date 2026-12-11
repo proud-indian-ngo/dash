@@ -24,3 +24,7 @@ Better Auth has its own limits, separate from this limiter. Its route hands it t
 ## Public events feed
 
 `/api/public/events` is cached in the server and for longer in browsers, so a centre deactivated in Settings can linger after it leaves the server's cache. If the database can't be read, the last active cost centre codes keep serving for up to a day.
+
+## Gift a Smile public API
+
+Feed and status share one ten-second copy of the Wishes; the reasons are in [gift-a-smile.md](gift-a-smile.md#public-api).

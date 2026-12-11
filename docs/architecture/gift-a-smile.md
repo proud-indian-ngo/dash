@@ -14,6 +14,17 @@ The public sees a child's age, Neighbourhood, Item and price, and a Wish's publi
 - A Wish's public id is 8 random characters. Database ids and anything sequential stay inside.
 - Fixtures, seeds, specs and screenshots use synthetic children. Never copy a row of the real sheet into the repository or an issue.
 
+## Public API
+
+`/api/gift-a-smile` is what proudindian.ngo is built against; its shapes are fixed in the build spec and typed in `packages/shared/src/gift-a-smile.ts`. Change a shape only together with the website.
+
+- **No session.** The routes read no cookie and set none. CORS names one origin: `WEBSITE_ORIGIN` (the website by default), plus localhost outside production. Any other origin gets an answer without the header, so a browser there cannot read it.
+- **Public fields are copied by name.** `buildGiftFeed` and `buildGiftStatus` build each response field by field from a query that selects only public columns of `gift_wish`. A new column stays private until someone adds it there.
+- **The public status hides a draft.** While the public status is draft (the stored status, or an open Campaign before its opening time), the feed carries the Campaign and no Wishes, and the status carries no ids and zero counts. With no Campaign at all the status still answers, as a draft.
+- **Withdrawn Wishes leave both reads.** A funded Wish stays in the feed, so its page on the website keeps working; the status says it is taken.
+- **One cached copy.** Feed and status share one copy of the Wishes, held for ten seconds in the server and for ten in browsers and CDNs. A coordinator's edit or a Hold shows on the website within that time.
+- **Rebuilds.** `sync-gift-a-smile-deploy` sends the website a `gift-a-smile-changed` dispatch when the feed changes ([jobs](jobs.md#schedules)). Hold and funded states are not in the feed, so payments never rebuild the site.
+
 ## Permissions
 
 `gift_a_smile.manage` is the coordinator: the Campaign, the import, Wishes with children's names. Refunds and a donor's PAN and address are not part of it; they stay with the finance permissions ([authorization](authorization.md)).

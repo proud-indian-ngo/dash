@@ -129,6 +129,7 @@ export const QUEUE_NAMES: JobName[] = [
   "send-whatsapp",
   "store-contribution-receipt-pdf",
   "sweep-signing-jobs",
+  "sync-gift-a-smile-deploy",
   "sync-public-events-deploy",
   "sync-whatsapp-status",
   "whatsapp-add-member",

@@ -345,7 +345,15 @@ export async function registerSchedules(boss: PgBoss): Promise<void> {
       {},
       { expireInSeconds: 120, retryLimit: 0, tz: IST_TIMEZONE }
     );
+    // Same, for the Gift a Smile wishlist feed
+    await boss.schedule(
+      "sync-gift-a-smile-deploy",
+      "*/5 * * * *",
+      {},
+      { expireInSeconds: 120, retryLimit: 0, tz: IST_TIMEZONE }
+    );
   } else {
     await boss.unschedule("sync-public-events-deploy");
+    await boss.unschedule("sync-gift-a-smile-deploy");
   }
 }

@@ -904,6 +904,7 @@ export interface JobPayloads {
   "send-single-rsvp-poll": SendSingleRsvpPollPayload;
   "send-weekly-events-digest": SendWeeklyEventsDigestPayload;
   "send-whatsapp": WhatsAppPayload;
+  "sync-gift-a-smile-deploy": Record<string, never>;
   "sync-public-events-deploy": Record<string, never>;
   "sync-whatsapp-status": SyncWhatsAppStatusPayload;
   "whatsapp-add-member": WhatsAppAddMemberPayload;

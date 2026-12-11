@@ -109,7 +109,8 @@ All optional. Ingestion needs both `RAZORPAY_KEY_ID` and `RAZORPAY_WEBHOOK_SECRE
 | Variable | Required | Purpose |
 |---|---|---|
 | `SOCIAL_MEDIA_SIGNING_SECRET` | No | `openssl rand -hex 32`. Signs 36-hour photo links; rotating it invalidates issued links |
-| `WEBSITE_DISPATCH_TOKEN` | No | Fine-grained GitHub token for `proud-indian-ngo/website` only, Contents read and write. Lets `sync-public-events-deploy` send `events-changed` when the public events feed changes |
+| `WEBSITE_DISPATCH_TOKEN` | No | Fine-grained GitHub token for `proud-indian-ngo/website` only, Contents read and write. Lets `sync-public-events-deploy` send `events-changed` when the public events feed changes, and `sync-gift-a-smile-deploy` send `gift-a-smile-changed` when the wishlist feed changes |
+| `WEBSITE_ORIGIN` | No | The public website's origin when it is not `https://proudindian.ngo`. The only origin `/api/gift-a-smile` allows in production |
 
 ### Governance
 
@@ -231,7 +232,7 @@ Template buttons link to production `APP_URL`, so keep `WHATSAPP_CLOUD_PHONE_NUM
 - [ ] [Organisation accounts](docs/upgrade-notes.md#organisation-accounts), [books and receipts](docs/upgrade-notes.md#books-and-receipts) and, if used, [Razorpay](docs/upgrade-notes.md#razorpay-setup) set up
 - [ ] WhatsApp gateway paired and Immich reachable, if used
 - [ ] Social pipeline, if used: `SOCIAL_MEDIA_SIGNING_SECRET` set, token created with `bun run social:token create social-artifacts --scopes events:read,photos:read,signups:read,social:write`, and app_config `social_approver_user_id` names the digest recipient ([social-api.md](docs/architecture/social-api.md))
-- [ ] Website rebuilds, if wanted: `WEBSITE_DISPATCH_TOKEN` set; the website's `PUBLIC_EVENTS_URL` is `https://dash.proudindian.ngo/api/public/events`
+- [ ] Website rebuilds, if wanted: `WEBSITE_DISPATCH_TOKEN` set; the website's `PUBLIC_EVENTS_URL` is `https://dash.proudindian.ngo/api/public/events`, and its deploy workflow listens for `events-changed` and `gift-a-smile-changed`
 - [ ] Any upstream cache respects origin `Cache-Control` on `/assets/*`
 - [ ] The web domain is on the Dokploy Application, port 3000; no web host port is published
 - [ ] Traefik's `forwardedHeaders.trustedIPs` lists Cloudflare's IPv4 and IPv6 ranges, matching `apps/web/src/lib/client-ip.ts` ([rate limiter](docs/architecture/caching.md#rate-limiter)); `insecure` and `notAppendXForwardedFor` stay false. Until it lists the IPv6 ranges, the origin has no AAAA record
