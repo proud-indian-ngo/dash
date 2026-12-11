@@ -139,6 +139,7 @@ const AUDITED_SERVER_FUNCTIONS = [
   "refundGiftAttention",
   "refundGiftWish",
   "checkGiftPaymentsNow",
+  "decideGiftFundraiser",
   "confirmGiftWishImport",
 ];
 
@@ -198,6 +199,7 @@ const EXEMPT_SERVER_FUNCTIONS = [
   "getGiftHandoverList",
   "listGiftMessages",
   "listGiftAttention",
+  "listGiftFundraisers",
   "previewGiftWishImport",
 ];
 
@@ -212,6 +214,7 @@ const CLASSIFIED_API_POST_FILES = [
   "routes/api/gift-a-smile/baskets/$id/confirm.ts",
   "routes/api/gift-a-smile/baskets/$id/release.ts",
   "routes/api/gift-a-smile/baskets/index.ts",
+  "routes/api/gift-a-smile/fundraisers/index.ts",
   "routes/api/gift-a-smile/handover-note.ts",
   "routes/api/jobs/$id/cancel.ts",
   "routes/api/jobs/$id/retry.ts",

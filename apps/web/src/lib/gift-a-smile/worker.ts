@@ -10,7 +10,10 @@ import { renderNotificationEmail } from "@pi-dash/email";
 import { sendEmail } from "@pi-dash/email/mailer";
 import type { getBossInstance } from "@pi-dash/jobs/boss-instance";
 import { withDefaultOutput } from "@pi-dash/jobs/handlers/create-handler";
-import type { GiftBasketJobPayload } from "@pi-dash/jobs/types";
+import type {
+  GiftBasketJobPayload,
+  GiftFundraiserEmailPayload,
+} from "@pi-dash/jobs/types";
 import {
   buildGiftDonorMessage,
   giftNoticeCoversHandoverNote,
@@ -26,6 +29,11 @@ import {
   refundTakenWishes,
 } from "./checkout";
 import { handoverNoteDue, handoverNoteOptOutUrl } from "./fulfilment";
+import {
+  fundraiserForEmail,
+  fundraiserManageUrl,
+  fundraiserPublicUrl,
+} from "./fundraisers";
 
 type GiftRefundNotePayload = GiftBasketJobPayload &
   ({ attentionId: string } | { wishId: string });
@@ -236,6 +244,56 @@ async function sendPaymentRefundNote(basketId: string, attentionId: string) {
   });
 }
 
+/** The three emails an organiser gets: the link, the approval and the final count. */
+async function sendFundraiserEmail({
+  fundraiserId,
+  kind,
+}: GiftFundraiserEmailPayload): Promise<string> {
+  const fundraiser = await fundraiserForEmail(fundraiserId);
+  if (!fundraiser) {
+    return "gone";
+  }
+  const wishes = `${fundraiser.funded} ${fundraiser.funded === 1 ? "Wish" : "Wishes"}`;
+  const content = {
+    approved: {
+      ctaLabel: "Open your Fundraiser",
+      ctaUrl: fundraiserPublicUrl(fundraiser.slug),
+      heading: "Your Fundraiser is live",
+      paragraphs: [
+        `"${fundraiser.title}" is approved. Share its link with friends and family: every Wish they pay for through it counts on your page.`,
+      ],
+      subject: "Your Gift a Smile Fundraiser is live",
+    },
+    closed: {
+      ctaLabel: "See your Fundraiser",
+      ctaUrl: fundraiserPublicUrl(fundraiser.slug),
+      heading: "Your Fundraiser has ended",
+      paragraphs: [
+        `The wishlist is closed. "${fundraiser.title}" funded ${wishes}. Thank you for bringing people together for the children.`,
+      ],
+      subject: "Your Gift a Smile Fundraiser has ended",
+    },
+    link: {
+      ctaLabel: "Confirm and manage",
+      ctaUrl: fundraiserManageUrl(fundraiser.id),
+      heading: "Confirm your Fundraiser",
+      paragraphs: [
+        `You started "${fundraiser.title}". Open the link to confirm your email address; a coordinator then reads the title and story before the page goes public.`,
+        "Keep this email: the same link is how you edit or close the page. Anyone with it can do the same, so do not forward it.",
+      ],
+      subject: "Confirm your Gift a Smile Fundraiser",
+    },
+  }[kind];
+  const { subject, ...body } = content;
+  const result = await sendEmail({
+    html: await renderNotificationEmail(body),
+    idempotencyKey: `gift-a-smile-fundraiser-${kind}-${fundraiser.id}`,
+    subject,
+    to: fundraiser.email,
+  });
+  return result.status;
+}
+
 /** One logged run of a Basket job; a failure throws so pg-boss retries it. */
 function basketJob(
   path: string,
@@ -311,6 +369,26 @@ export async function registerGiftASmileWorker(
                     job.data.attentionId
                   ),
           });
+        } catch (error) {
+          log.error(error instanceof Error ? error : String(error));
+          throw error;
+        } finally {
+          log.emit();
+        }
+      }
+    })
+  );
+  await boss.work<GiftFundraiserEmailPayload>(
+    "gift-a-smile-fundraiser-email",
+    withDefaultOutput<GiftFundraiserEmailPayload>(async (jobs) => {
+      for (const job of jobs) {
+        const log = createRequestLogger({
+          method: "JOB",
+          path: "gift-a-smile-fundraiser-email",
+        });
+        log.set({ fundraiserId: job.data.fundraiserId, kind: job.data.kind });
+        try {
+          log.set({ outcome: await sendFundraiserEmail(job.data) });
         } catch (error) {
           log.error(error instanceof Error ? error : String(error));
           throw error;

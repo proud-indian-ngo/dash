@@ -17,6 +17,8 @@ const SKIP_EXACT = new Set(["/api/log/ingest", "/api/health", "/api/version"]);
  */
 const SECRET_PARTS: [RegExp, string][] = [
   [/^(\/api\/gift-a-smile\/baskets\/)[^/]+/, "$1:id"],
+  // An organiser's management token is their only key to a Fundraiser.
+  [/^(\/api\/gift-a-smile\/fundraisers\/manage\/)[^/]+/, "$1:token"],
 ];
 
 function loggedPath(path: string): string {

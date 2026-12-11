@@ -7,6 +7,7 @@ import {
   giftAttention,
   giftBasket,
   giftCampaign,
+  giftFundraiser,
   giftItem,
   giftWish,
   giftWishChild,
@@ -207,6 +208,27 @@ async function closeCampaign() {
     .set({ closesAt: new Date(Date.now() - 60_000) });
 }
 
+/**
+ * A Fundraiser's slug and management token, by organiser email. The token
+ * reaches a real organiser only by email, so a spec derives it the way
+ * `fundraiserToken` does.
+ */
+async function fundraiserFor(email: string) {
+  const [row] = await db
+    .select({ id: giftFundraiser.id, slug: giftFundraiser.slug })
+    .from(giftFundraiser)
+    .where(eq(giftFundraiser.organiserEmail, email));
+  if (!row) {
+    return null;
+  }
+  return {
+    slug: row.slug,
+    token: createHmac("sha256", process.env.BETTER_AUTH_SECRET ?? "")
+      .update(`gift-fundraiser:${row.id}`)
+      .digest("base64url"),
+  };
+}
+
 /** What the donation path staged for a payment: only the keys a spec checks. */
 async function stagedPayment(paymentId: string) {
   const [row] = await db
@@ -308,6 +330,8 @@ if (import.meta.main) {
     output = await donation(argument);
   } else if (action === "item-price") {
     await itemPrice(Number(argument));
+  } else if (action === "fundraiser") {
+    output = await fundraiserFor(argument);
   } else if (action === "staged-payment") {
     output = await stagedPayment(argument);
   } else if (action === "public-draft") {

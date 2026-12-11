@@ -36,6 +36,13 @@ import {
   untickBought,
 } from "@/lib/gift-a-smile/fulfilment";
 import {
+  approveFundraiser,
+  closeFundraiser,
+  decideFundraiserEdit,
+  type GiftFundraiserRow,
+  listFundraisers,
+} from "@/lib/gift-a-smile/fundraisers";
+import {
   campaignInputSchema,
   type GiftCampaignView,
   type GiftWishRow,
@@ -544,5 +551,53 @@ export const checkGiftPaymentsNow = createServerFn({ method: "POST" })
       context.headers,
       { action: "gift_a_smile.payments.check" },
       async () => await reconcileGiftPayments()
+    );
+  });
+
+/** The Campaign's Fundraisers, with organisers' contact details. A read, not audited. */
+export const listGiftFundraisers = createServerFn({ method: "POST" })
+  .middleware([authMiddleware])
+  .validator(campaignRef)
+  .handler(async ({ context, data }): Promise<GiftFundraiserRow[]> => {
+    await assertServerPermission(context.session, PERMISSION);
+    return await listFundraisers(data.campaignId);
+  });
+
+const fundraiserDecision = z.object({
+  action: z.enum(["approve", "approve_edit", "close", "reject_edit"]),
+  id: z.uuid(),
+  /** The row's `updatedAt` as the list showed it. */
+  readAt: z.number().int(),
+});
+
+/** Approves a Fundraiser or its edit, discards an edit, or closes the page. */
+export const decideGiftFundraiser = createServerFn({ method: "POST" })
+  .middleware([authMiddleware])
+  .validator(fundraiserDecision)
+  .handler(async ({ context, data }) => {
+    await assertServerPermission(context.session, PERMISSION);
+    if (!context.session) {
+      throw new HttpError(401, "Unauthorized");
+    }
+    await runSessionAuditedAction(
+      context.session,
+      context.headers,
+      {
+        action: `gift_a_smile.fundraiser.${data.action}`,
+        target: { id: data.id, type: "gift_fundraiser" },
+      },
+      async () => {
+        if (data.action === "approve") {
+          await approveFundraiser(data.id, data.readAt);
+        } else if (data.action === "close") {
+          await closeFundraiser(data.id);
+        } else {
+          await decideFundraiserEdit(
+            data.id,
+            data.action === "approve_edit",
+            data.readAt
+          );
+        }
+      }
     );
   });

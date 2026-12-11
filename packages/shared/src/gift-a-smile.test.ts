@@ -3,7 +3,10 @@ import { describe, expect, it } from "vitest";
 import {
   buildGiftDonorMessage,
   buildGiftFeed,
+  buildFundraiserContributors,
   buildGiftResults,
+  fundraiserSlugBase,
+  publicFundraiserStatus,
   buildGiftStatus,
   flagGiftMessage,
   GIFT_STANDARD_GREETING,
@@ -620,7 +623,64 @@ describe("giftCardFor", () => {
   });
 });
 
+describe("fundraiserSlugBase", () => {
+  it("makes a short lowercase slug from the title", () => {
+    expect(fundraiserSlugBase("  Asha's Birthday Wishes! ")).toBe(
+      "ashas-birthday-wishes"
+    );
+    expect(fundraiserSlugBase("a".repeat(80))).toHaveLength(40);
+  });
+  it("falls back when the title has no latin letters or digits", () => {
+    expect(fundraiserSlugBase("நன்றி")).toBe("fundraiser");
+  });
+});
+
+describe("buildFundraiserContributors", () => {
+  it("shows first names or A friend, with Wish counts and no amounts", () => {
+    expect(
+      buildFundraiserContributors([
+        { donorName: "Kavya Example", showAs: "first_name", wishes: 1 },
+        { donorName: "Ravi Sample", showAs: "friend", wishes: 3 },
+        { donorName: "Meera Fixture", showAs: null, wishes: 2 },
+        // Refunded in full: nothing funded, so not listed.
+        { donorName: "Dev Fixture", showAs: "first_name", wishes: 0 },
+      ])
+    ).toEqual([
+      { name: "A friend", wishes: 3 },
+      { name: "A friend", wishes: 2 },
+      { name: "Kavya", wishes: 1 },
+    ]);
+  });
+});
+
+describe("publicFundraiserStatus", () => {
+  it("shows only approved Fundraisers", () => {
+    expect(publicFundraiserStatus("unconfirmed")).toBeNull();
+    expect(publicFundraiserStatus("pending")).toBeNull();
+    expect(publicFundraiserStatus("live")).toBe("live");
+    expect(publicFundraiserStatus("closed")).toBe("closed");
+  });
+});
+
 describe("buildGiftResults", () => {
+  it("counts a Wish funded through a Fundraiser apart from other donors", () => {
+    const wish = {
+      neighbourhood: "Bellandur, Bengaluru",
+      paidByDonor: true,
+      state: "handed_over" as const,
+    };
+    expect(
+      buildGiftResults(
+        [
+          wish,
+          { ...wish, viaFundraiser: true },
+          { ...wish, paidByDonor: false },
+        ],
+        []
+      )
+    ).toMatchObject({ byDonors: 1, byFundraisers: 1, covered: 1, granted: 3 });
+  });
+
   it("counts handed-over wishes by who paid", () => {
     expect(
       buildGiftResults(

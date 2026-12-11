@@ -100,6 +100,7 @@ export const roleOnlySpecs = {
     "gift-a-smile/public-api.spec.ts",
     "gift-a-smile/checkout.spec.ts",
     "gift-a-smile/fulfilment.spec.ts",
+    "gift-a-smile/fundraisers.spec.ts",
   ],
   finance_admin: [
     "gift-a-smile/attention.spec.ts",
