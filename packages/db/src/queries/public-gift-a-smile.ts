@@ -44,6 +44,7 @@ export async function getPublicGiftSource(): Promise<PublicGiftSource> {
     .select({
       age: giftWish.age,
       basketId: giftWish.basketId,
+      blockId: giftWish.blockId,
       fundraiser: giftFundraiser.id,
       item: giftWish.item,
       neighbourhood: giftWish.neighbourhood,
@@ -76,11 +77,13 @@ export async function getPublicGiftSource(): Promise<PublicGiftSource> {
       status: campaign.status,
       title: campaign.title,
     },
-    wishes: wishes.map(({ basketId, fundraiser, ...wish }) => {
+    wishes: wishes.map(({ basketId, blockId, fundraiser, ...wish }) => {
       const paidByDonor = basketId !== null && wish.state !== "held";
       return {
         ...wish,
         paidByDonor,
+        // Held means the company has committed but not paid.
+        viaCompany: blockId !== null && wish.state !== "held",
         viaFundraiser: paidByDonor && fundraiser !== null,
       };
     }),

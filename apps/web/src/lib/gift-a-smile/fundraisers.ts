@@ -4,8 +4,10 @@ import { db } from "@pi-dash/db";
 import {
   giftBasket,
   giftBasketWish,
+  giftBlock,
   giftCampaign,
   giftFundraiser,
+  giftWish,
 } from "@pi-dash/db/schema/private/gift-a-smile";
 import { env } from "@pi-dash/env/server";
 import { enqueue, inTransaction } from "@pi-dash/jobs/enqueue";
@@ -23,7 +25,16 @@ import {
   publicFundraiserStatus,
 } from "@pi-dash/shared/gift-a-smile";
 import { hasSpreadsheetFormulaPrefix } from "@pi-dash/shared/spreadsheet";
-import { and, count, desc, eq, inArray, isNotNull } from "drizzle-orm";
+import {
+  and,
+  count,
+  desc,
+  eq,
+  inArray,
+  isNotNull,
+  isNull,
+  ne,
+} from "drizzle-orm";
 import { parsePhoneNumberFromString } from "libphonenumber-js";
 import { uuidv7 } from "uuidv7";
 import z from "zod";
@@ -202,9 +213,31 @@ export async function publicFundraiser(
   if (!(row && status)) {
     return null;
   }
+  // A company's Fundraiser also counts the Wishes its Block has paid for.
+  const [block] = await db
+    .select({
+      logoUrl: giftBlock.logoUrl,
+      name: giftBlock.companyName,
+      wishes: count(giftWish.id),
+    })
+    .from(giftBlock)
+    .leftJoin(
+      giftWish,
+      and(eq(giftWish.blockId, giftBlock.id), ne(giftWish.state, "held"))
+    )
+    .where(
+      and(eq(giftBlock.fundraiserId, row.id), isNull(giftBlock.cancelledAt))
+    )
+    .groupBy(giftBlock.id)
+    .limit(1);
+  const donors = await progress(row);
   return {
-    company: null,
-    ...(await progress(row)),
+    company: block ? { logoUrl: block.logoUrl, name: block.name } : null,
+    contributors:
+      block && block.wishes > 0
+        ? [{ name: block.name, wishes: block.wishes }, ...donors.contributors]
+        : donors.contributors,
+    funded: donors.funded + (block?.wishes ?? 0),
     goal: row.goalWishes,
     slug: row.slug,
     status,

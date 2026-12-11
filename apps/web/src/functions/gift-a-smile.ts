@@ -7,6 +7,7 @@ import z from "zod";
 
 import { assertServerPermission } from "@/lib/api-auth";
 import { runSessionAuditedAction } from "@/lib/audit";
+import { mapUnreadableValue } from "@/lib/encrypted-reveal";
 import {
   assignInputSchema,
   assignWishes,
@@ -17,6 +18,20 @@ import {
   refundAttention,
   refundWish,
 } from "@/lib/gift-a-smile/attention";
+import {
+  approveBlockGreeting,
+  cancelBlock,
+  blockFundraiserSchema,
+  blockInputSchema,
+  blockTransferSchema,
+  createBlock,
+  type GiftBlockRow,
+  linkBlockFundraiser,
+  listBlocks,
+  recordBlockTransfer,
+  revealBlockPan,
+  setBlockGreeting,
+} from "@/lib/gift-a-smile/blocks";
 import {
   buyingList,
   closeCampaign,
@@ -599,5 +614,162 @@ export const decideGiftFundraiser = createServerFn({ method: "POST" })
           );
         }
       }
+    );
+  });
+
+/** The Campaign's company Blocks. Finance also gets the PAN's last four characters. A read, not audited. */
+export const listGiftBlocks = createServerFn({ method: "POST" })
+  .middleware([authMiddleware])
+  .validator(campaignRef)
+  .handler(async ({ context, data }): Promise<GiftBlockRow[]> => {
+    await assertServerPermission(context.session, PERMISSION);
+    const canSeePan = await assertServerPermission(
+      context.session,
+      REFUND_PERMISSION
+    ).then(
+      () => true,
+      () => false
+    );
+    return await listBlocks(data.campaignId, canSeePan);
+  });
+
+export const createGiftBlock = createServerFn({ method: "POST" })
+  .middleware([authMiddleware])
+  .validator(blockInputSchema)
+  .handler(async ({ context, data }) => {
+    await assertServerPermission(context.session, PERMISSION);
+    if (!context.session) {
+      throw new HttpError(401, "Unauthorized");
+    }
+    return await runSessionAuditedAction(
+      context.session,
+      context.headers,
+      {
+        action: "gift_a_smile.block.create",
+        metadata: { wishes: data.wishCount },
+        target: { id: data.campaignId, type: "gift_campaign" },
+      },
+      async () => await createBlock(data)
+    );
+  });
+
+const blockGreeting = z.object({
+  approve: z.boolean().optional(),
+  id: z.uuid(),
+  text: z.string().trim().max(200).optional(),
+});
+
+/** Saves the company greeting, or approves the one saved. */
+export const setGiftBlockGreeting = createServerFn({ method: "POST" })
+  .middleware([authMiddleware])
+  .validator(blockGreeting)
+  .handler(async ({ context, data }) => {
+    await assertServerPermission(context.session, PERMISSION);
+    if (!context.session) {
+      throw new HttpError(401, "Unauthorized");
+    }
+    await runSessionAuditedAction(
+      context.session,
+      context.headers,
+      {
+        action: data.approve
+          ? "gift_a_smile.block.greeting_approve"
+          : "gift_a_smile.block.greeting",
+        target: { id: data.id, type: "gift_block" },
+      },
+      async () =>
+        data.approve
+          ? await approveBlockGreeting(data.id)
+          : await setBlockGreeting(data.id, data.text ?? null)
+    );
+  });
+
+export const linkGiftBlockFundraiser = createServerFn({ method: "POST" })
+  .middleware([authMiddleware])
+  .validator(blockFundraiserSchema)
+  .handler(async ({ context, data }) => {
+    await assertServerPermission(context.session, PERMISSION);
+    if (!context.session) {
+      throw new HttpError(401, "Unauthorized");
+    }
+    await runSessionAuditedAction(
+      context.session,
+      context.headers,
+      {
+        action: "gift_a_smile.block.fundraiser",
+        target: { id: data.id, type: "gift_block" },
+      },
+      async () => await linkBlockFundraiser(data)
+    );
+  });
+
+/** The company withdrew before paying: its Wishes are freed. */
+export const cancelGiftBlock = createServerFn({ method: "POST" })
+  .middleware([authMiddleware])
+  .validator(z.object({ id: z.uuid() }))
+  .handler(async ({ context, data }) => {
+    await assertServerPermission(context.session, PERMISSION);
+    if (!context.session) {
+      throw new HttpError(401, "Unauthorized");
+    }
+    return await runSessionAuditedAction(
+      context.session,
+      context.headers,
+      {
+        action: "gift_a_smile.block.cancel",
+        target: { id: data.id, type: "gift_block" },
+      },
+      async () => await cancelBlock(data.id)
+    );
+  });
+
+/** Finance only: the company's full PAN. Revealing it is recorded in the audit ledger on purpose. */
+export const revealGiftBlockPan = createServerFn({ method: "POST" })
+  .middleware([authMiddleware])
+  .validator(z.object({ id: z.uuid() }))
+  .handler(async ({ context, data }): Promise<{ pan: string | null }> => {
+    await assertServerPermission(context.session, REFUND_PERMISSION);
+    if (!context.session) {
+      throw new HttpError(401, "Unauthorized");
+    }
+    return await runSessionAuditedAction(
+      context.session,
+      context.headers,
+      {
+        action: "gift_a_smile.block.pan.reveal",
+        target: { id: data.id, type: "gift_block" },
+      },
+      async () => ({
+        pan: await mapUnreadableValue(
+          {
+            action: "gift_a_smile.block.pan.reveal",
+            ids: { blockId: data.id },
+            path: "revealGiftBlockPan",
+            what: "ID number",
+          },
+          () => revealBlockPan(data.id)
+        ),
+      })
+    );
+  });
+
+/** Finance only: the company's bank transfer arrived; its Wishes are Funded. */
+export const recordGiftBlockTransfer = createServerFn({ method: "POST" })
+  .middleware([authMiddleware])
+  .validator(blockTransferSchema)
+  .handler(async ({ context, data }) => {
+    await assertServerPermission(context.session, REFUND_PERMISSION);
+    if (!context.session) {
+      throw new HttpError(401, "Unauthorized");
+    }
+    return await runSessionAuditedAction(
+      context.session,
+      context.headers,
+      {
+        action: "gift_a_smile.block.transfer",
+        // The bank reference and PAN stay out of the ledger.
+        target: { id: data.id, type: "gift_block" },
+      },
+      async () => await recordBlockTransfer(data)
     );
   });

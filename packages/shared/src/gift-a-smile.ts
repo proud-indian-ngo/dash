@@ -339,6 +339,8 @@ export interface PublicGiftWishSource {
   neighbourhood: string;
   /** Whether a donor's Basket paid for it; only the results count it. */
   paidByDonor?: boolean;
+  /** Whether a company's paid Block covers it. */
+  viaCompany?: boolean;
   /** Whether that Basket came through an approved Fundraiser. */
   viaFundraiser?: boolean;
   pricePaise: number;
@@ -410,6 +412,7 @@ export function buildGiftFeed(
               neighbourhood: wish.neighbourhood,
               paidByDonor: wish.paidByDonor ?? false,
               state: wish.state,
+              viaCompany: wish.viaCompany ?? false,
               viaFundraiser: wish.viaFundraiser ?? false,
             })),
             campaign.resultPhotos
@@ -756,6 +759,8 @@ export type GiftMessageStatus = (typeof giftMessageStatusValues)[number];
 /** What one Card prints: the child's first name, the final words and who they are from. */
 export function giftCardFor(input: {
   cardText: string | null;
+  /** The paying company of a Block Wish, with its greeting once approved. */
+  company?: { greeting: string | null; name: string } | null;
   donorName: string | null;
   firstName: string;
   messageStatus: GiftMessageStatus;
@@ -763,6 +768,13 @@ export function giftCardFor(input: {
   signOffKind: GiftSignOffKind | null;
   signOffText: string | null;
 }): { firstName: string; signOff: string; text: string } {
+  if (input.company) {
+    return {
+      firstName: input.firstName,
+      signOff: input.company.name,
+      text: input.company.greeting?.trim() || GIFT_STANDARD_GREETING,
+    };
+  }
   const settled =
     input.messageStatus === "approved" || input.messageStatus === "edited";
   // A typed sign-off is the donor's own words: it prints only once a
@@ -782,12 +794,13 @@ export function giftCardFor(input: {
   };
 }
 
-/** The totals the feed publishes after handover. Companies count from their own layer. */
+/** The totals the feed publishes after handover, split by who paid. */
 export function buildGiftResults(
   wishes: readonly {
     neighbourhood: string;
     paidByDonor: boolean;
     state: WishState;
+    viaCompany?: boolean;
     viaFundraiser?: boolean;
   }[],
   photos: readonly { alt: string; url: string }[]
@@ -795,11 +808,14 @@ export function buildGiftResults(
   const granted = wishes.filter((wish) => wish.state === "handed_over");
   const paid = granted.filter((wish) => wish.paidByDonor);
   const byFundraisers = paid.filter((wish) => wish.viaFundraiser).length;
+  const byCompanies = granted.filter(
+    (wish) => wish.viaCompany && !wish.paidByDonor
+  ).length;
   return {
-    byCompanies: 0,
+    byCompanies,
     byDonors: paid.length - byFundraisers,
     byFundraisers,
-    covered: granted.length - paid.length,
+    covered: granted.length - paid.length - byCompanies,
     granted: granted.length,
     neighbourhoods: [
       ...new Set(granted.map((wish) => wish.neighbourhood)),

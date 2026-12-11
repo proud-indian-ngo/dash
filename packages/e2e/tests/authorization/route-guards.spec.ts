@@ -37,6 +37,7 @@ const guards: {
       "/gift-a-smile/handover",
       "/gift-a-smile/attention",
       "/gift-a-smile/fundraisers",
+      "/gift-a-smile/companies",
     ],
     role: "volunteer",
   },

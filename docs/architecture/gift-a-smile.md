@@ -1,7 +1,7 @@
 # Gift a Smile wishlist
 
 > **Load when**: Gift a Smile, Campaign, Wish, Item, Neighbourhood, wishlist import, `gift_a_smile.manage`, `/gift-a-smile`, `/api/gift-a-smile`.
-> **Related**: `gift-a-smile-fundraisers.md` (Fundraisers), `authorization.md`, `audit-log.md`, `data-layer.md`, `finance-income.md`; terms in [CONTEXT.md](../../CONTEXT.md#gift-a-smile)
+> **Related**: `gift-a-smile-fundraisers.md` (Fundraisers, company Blocks), `authorization.md`, `audit-log.md`, `data-layer.md`, `finance-income.md`; terms in [CONTEXT.md](../../CONTEXT.md#gift-a-smile)
 
 Donors on proudindian.ngo pay for a child's wished-for gift. The dashboard holds every record and runs the season; the website shows the public side. The product decisions are in the website repository's issue 51 (the map) and issue 65 (the build spec).
 
@@ -49,7 +49,7 @@ A donor's payment runs through `apps/web/src/lib/gift-a-smile/checkout.ts` and t
 
 ## Permissions
 
-`gift_a_smile.manage` is the coordinator: the Campaign, the import, Wishes with children's names. Refunds and a donor's PAN and address are not part of it; they stay with the finance permissions ([authorization](authorization.md)). A refund needs both: the screens are the coordinator's, the action is finance's ([needs attention](#needs-attention-and-refunds)).
+`gift_a_smile.manage` is the coordinator: the Campaign, the import, Wishes with children's names. Refunds and a donor's PAN and address are not part of it; they stay with the finance permissions ([authorization](authorization.md)). A refund needs both: the screens are the coordinator's, the action is finance's ([needs attention](#needs-attention-and-refunds)). So does recording a company's bank transfer and reading its PAN ([company blocks](gift-a-smile-fundraisers.md#company-blocks)).
 
 ## Campaign
 

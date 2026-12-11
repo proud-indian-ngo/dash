@@ -140,6 +140,12 @@ const AUDITED_SERVER_FUNCTIONS = [
   "refundGiftWish",
   "checkGiftPaymentsNow",
   "decideGiftFundraiser",
+  "cancelGiftBlock",
+  "createGiftBlock",
+  "setGiftBlockGreeting",
+  "linkGiftBlockFundraiser",
+  "recordGiftBlockTransfer",
+  "revealGiftBlockPan",
   "confirmGiftWishImport",
 ];
 
@@ -200,6 +206,7 @@ const EXEMPT_SERVER_FUNCTIONS = [
   "listGiftMessages",
   "listGiftAttention",
   "listGiftFundraisers",
+  "listGiftBlocks",
   "previewGiftWishImport",
 ];
 
