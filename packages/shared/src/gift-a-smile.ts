@@ -3,6 +3,8 @@
  * the server apply. See docs/architecture/gift-a-smile.md.
  */
 
+import { formatPaise } from "./money";
+
 export const GIFT_A_SMILE_PERMISSION = "gift_a_smile.manage";
 
 export const giftCampaignStatusValues = [
@@ -468,3 +470,199 @@ export function giftCorsOrigin(
   }
   return allowLocalhost && LOCALHOST_ORIGIN.test(origin) ? origin : null;
 }
+
+/** A Hold lasts this long from Pay pressed. */
+export const GIFT_HOLD_MINUTES = 20;
+/** The website gives Razorpay Checkout this long, well inside the Hold. */
+export const GIFT_CHECKOUT_TIMEOUT_SECONDS = 480;
+export const GIFT_BASKET_MAX_WISHES = 10;
+export const GIFT_MESSAGE_MAX_LENGTH = 200;
+
+export const giftBasketStatusValues = [
+  "open",
+  "paid",
+  "partly_refunded",
+  "refunded",
+  "expired",
+] as const;
+export type GiftBasketStatus = (typeof giftBasketStatusValues)[number];
+
+/** What became of one Wish of a Basket once its payment was looked at. */
+export const giftBasketWishResultValues = [
+  "pending",
+  "funded",
+  "refunded",
+] as const;
+export type GiftBasketWishResult = (typeof giftBasketWishResultValues)[number];
+
+export const giftMessageStatusValues = [
+  "none",
+  "pending",
+  "approved",
+  "edited",
+  "dropped",
+] as const;
+
+export const giftSignOffKindValues = [
+  "first_name",
+  "custom",
+  "friend",
+] as const;
+export type GiftSignOffKind = (typeof giftSignOffKindValues)[number];
+
+/**
+ * A paid Basket, Wish by Wish: a Wish still held for this Basket, or free
+ * again because the Hold lapsed, is funded; one someone else took is refunded.
+ */
+export function settleBasketWishes(
+  basketId: string,
+  wishes: readonly {
+    basketId: string | null;
+    pricePaise: number;
+    state: WishState;
+    wishId: string;
+    withdrawn: boolean;
+  }[]
+): {
+  funded: string[];
+  refunded: string[];
+  refundPaise: number;
+  status: Extract<GiftBasketStatus, "paid" | "partly_refunded" | "refunded">;
+} {
+  const funded: string[] = [];
+  const refunded: string[] = [];
+  let refundPaise = 0;
+  for (const wish of wishes) {
+    const ours = wish.state === "held" && wish.basketId === basketId;
+    if (!wish.withdrawn && (ours || wish.state === "available")) {
+      funded.push(wish.wishId);
+    } else {
+      refunded.push(wish.wishId);
+      refundPaise += wish.pricePaise;
+    }
+  }
+  let status: "paid" | "partly_refunded" | "refunded" = "paid";
+  if (refunded.length > 0) {
+    status = funded.length > 0 ? "partly_refunded" : "refunded";
+  }
+  return { funded, refundPaise, refunded, status };
+}
+
+/** The standard greeting's sign-off for each choice at checkout. */
+export function giftSignOff(
+  kind: GiftSignOffKind,
+  donorName: string,
+  text: string | null
+): string {
+  if (kind === "custom" && text?.trim()) {
+    return text.trim();
+  }
+  if (kind === "first_name") {
+    return donorName.trim().split(/\s+/)[0] ?? "A friend";
+  }
+  return "A friend";
+}
+
+interface GiftMessageWish {
+  age: number;
+  item: string;
+  neighbourhood: string;
+  pricePaise: number;
+}
+
+/**
+ * The email after a payment: the confirmation, or the "wish taken" note when
+ * part or all was refunded. Children appear by age and Neighbourhood only.
+ */
+export function buildGiftDonorMessage(input: {
+  funded: readonly GiftMessageWish[];
+  refunded: readonly GiftMessageWish[];
+  wants80g: boolean;
+}): {
+  heading: string;
+  lists: { items: string[]; title: string }[];
+  paragraphs: string[];
+  subject: string;
+} {
+  const line = (wish: GiftMessageWish) =>
+    `${wish.item} for a ${wish.age}-year-old in ${wish.neighbourhood} (${formatPaise(wish.pricePaise)})`;
+  const total = (wishes: readonly GiftMessageWish[]) =>
+    formatPaise(wishes.reduce((sum, wish) => sum + wish.pricePaise, 0));
+  const lists: { items: string[]; title: string }[] = [];
+  if (input.funded.length > 0) {
+    lists.push({ items: input.funded.map(line), title: "Wishes you funded" });
+  }
+  if (input.refunded.length > 0) {
+    lists.push({
+      items: input.refunded.map(line),
+      title: "Already taken, refunded",
+    });
+  }
+  const paragraphs: string[] = [];
+  let subject: string;
+  let heading: string;
+  if (input.funded.length === 0) {
+    subject = `Your Gift a Smile ${input.refunded.length === 1 ? "wish was" : "wishes were"} already taken`;
+    heading = "Someone else got there first";
+    paragraphs.push(
+      `Another donor paid for ${input.refunded.length === 1 ? "this wish" : "these wishes"} moments before your payment arrived, so your payment of ${total(input.refunded)} is being refunded in full. Refunds reach the original payment method in 5 to 7 working days.`,
+      "Other wishes may still be open on the wishlist."
+    );
+  } else {
+    const gifts = `${input.funded.length} ${input.funded.length === 1 ? "gift" : "gifts"}`;
+    if (input.refunded.length > 0) {
+      subject = `One of your Gift a Smile wishes was already taken`;
+      heading = "Thank you, with one change";
+      paragraphs.push(
+        `Thank you for ${gifts}, ${total(input.funded)} in all. Another donor paid for ${input.refunded.length === 1 ? "one wish" : `${input.refunded.length} wishes`} moments before your payment arrived, so ${total(input.refunded)} is being refunded. Refunds reach the original payment method in 5 to 7 working days.`
+      );
+    } else {
+      subject = `Thank you for ${gifts} with Gift a Smile`;
+      heading = "Thank you";
+      paragraphs.push(
+        `We have received ${total(input.funded)} for ${gifts}. Our volunteers will buy and hand over each one, with your message on its card.`
+      );
+    }
+    paragraphs.push(
+      "Prices include everything. If a gift costs a little more we cover the difference, and anything left over stays with Gift a Smile."
+    );
+    if (input.wants80g) {
+      paragraphs.push(
+        "Your 80G receipt will follow in a separate email once the donation is recorded."
+      );
+    }
+  }
+  return { heading, lists, paragraphs, subject };
+}
+
+/**
+ * Keys a Basket's payment carries in its staged import row, beside the
+ * donor's details: what makes the donation a Gift a Smile one.
+ */
+export const GIFT_RAW_KEYS = {
+  basket: "gift.basket",
+  noticeVersion: "gift.notice_version",
+  programmeId: "gift.programme_id",
+} as const;
+
+/** The Gift a Smile facts of a staged payment, or null for any other payment. */
+export function giftMarkers(raw: Readonly<Record<string, string>>): {
+  noticeVersion: string;
+  orderRef: string;
+  programmeId: string | null;
+} | null {
+  const orderRef = raw[GIFT_RAW_KEYS.basket];
+  if (!orderRef) {
+    return null;
+  }
+  return {
+    noticeVersion: raw[GIFT_RAW_KEYS.noticeVersion] ?? "",
+    orderRef,
+    programmeId: raw[GIFT_RAW_KEYS.programmeId] || null,
+  };
+}
+
+/** How a Basket's donor is recorded in `private.collection_event`. */
+export const GIFT_COLLECTION_CHANNEL = "gift_a_smile_checkout";
+export const GIFT_COLLECTION_NOTE =
+  "Given by the donor at the Gift a Smile checkout on proudindian.ngo, after accepting the wishlist privacy notice.";

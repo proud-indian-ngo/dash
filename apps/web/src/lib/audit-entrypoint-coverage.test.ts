@@ -190,6 +190,11 @@ const CLASSIFIED_API_POST_FILES = [
   // unsubscribe is authorised by the signed link in the email, not a session.
   "routes/api/email/unsubscribe.ts",
   "routes/api/email/webhook.ts",
+  // Public checkout for proudindian.ngo: no session, so no actor to audit.
+  // The Basket row records the donor's notice acceptance and the payment.
+  "routes/api/gift-a-smile/baskets/$id/confirm.ts",
+  "routes/api/gift-a-smile/baskets/$id/release.ts",
+  "routes/api/gift-a-smile/baskets/index.ts",
   "routes/api/jobs/$id/cancel.ts",
   "routes/api/jobs/$id/retry.ts",
   "routes/api/jobs/index.ts",

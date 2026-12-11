@@ -102,7 +102,7 @@ All optional. See [Switching WhatsApp to the Cloud API](#switching-whatsapp-to-t
 
 ### Razorpay
 
-All optional. Ingestion needs both `RAZORPAY_KEY_ID` and `RAZORPAY_WEBHOOK_SECRET`; without the secret the webhook answers 404. Settlements and "Import past payments" also need `RAZORPAY_KEY_SECRET`.
+All optional. Ingestion needs both `RAZORPAY_KEY_ID` and `RAZORPAY_WEBHOOK_SECRET`; without the secret the webhook answers 404. Settlements and "Import past payments" also need `RAZORPAY_KEY_SECRET`. So does the Gift a Smile checkout, which creates orders, captures and refunds: the live key's IP allowlist must include the server's outbound address, the webhook must send `payment.authorized`, `payment.captured`, `order.paid` and `refund.processed`, and the Turnstile widget behind `TURNSTILE_SECRET_KEY` must list the website's hostname.
 
 ### Social API and website
 

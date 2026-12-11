@@ -14,7 +14,11 @@
  * Group adds and removals are kept: `GET /__adds?group=<jid>` and
  * `GET /__removals?group=<jid>` list the participants added to or removed
  * from a group, so a spec can see one happen.
+ *
+ * It also serves the fake Razorpay API (fake-razorpay.ts) under `/razorpay`.
  */
+import { razorpayRoutes } from "./fake-razorpay";
+
 const port = Number(process.env.E2E_GOWA_PORT);
 if (!port) {
   throw new Error("E2E_GOWA_PORT is required");
@@ -68,6 +72,7 @@ async function send(request: Request): Promise<Response> {
 Bun.serve({
   port,
   routes: {
+    ...razorpayRoutes,
     "/group": { POST: () => ok({ group_id: `${nextId()}@g.us` }) },
     "/group/info": { GET: () => ok({ Participants: [] }) },
     "/group/invite-link": { GET: () => ok({}) },

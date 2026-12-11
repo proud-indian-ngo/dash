@@ -177,3 +177,111 @@ describe("pacing and rate limits", () => {
     ).toBe(5000);
   });
 });
+
+describe("Razorpay writes for the Gift a Smile checkout", () => {
+  /** A fake fetch that keeps each request for the assertions. */
+  function recording(answer: () => Response) {
+    const calls: {
+      body: unknown;
+      headers: Headers;
+      method: string;
+      url: string;
+    }[] = [];
+    const fetchImpl = (async (url: string, init?: RequestInit) => {
+      calls.push({
+        body: JSON.parse(String(init?.body)),
+        headers: new Headers(init?.headers),
+        method: init?.method ?? "GET",
+        url,
+      });
+      return answer();
+    }) as unknown as typeof fetch;
+    return { calls, fetchImpl };
+  }
+
+  it("creates an order with our receipt and notes only", async () => {
+    const { calls, fetchImpl } = recording(() =>
+      json({
+        amount: 60_000,
+        currency: "INR",
+        id: "order_O1",
+        status: "created",
+      })
+    );
+    const order = await createRazorpayClient(KEY, { fetchImpl }).createOrder({
+      amountPaise: 60_000,
+      notes: { gift_basket: "gas_abc" },
+      receipt: "gas_abc",
+    });
+    expect(order.id).toBe("order_O1");
+    expect(calls).toHaveLength(1);
+    expect(calls[0]?.url).toBe("https://api.razorpay.com/v1/orders");
+    expect(calls[0]?.method).toBe("POST");
+    expect(calls[0]?.body).toEqual({
+      amount: 60_000,
+      currency: "INR",
+      notes: { gift_basket: "gas_abc" },
+      payment: {
+        capture: "automatic",
+        capture_options: {
+          automatic_expiry_period: 12,
+          manual_expiry_period: 7200,
+          refund_speed: "normal",
+        },
+      },
+      receipt: "gas_abc",
+    });
+  });
+
+  it("captures the whole authorised amount", async () => {
+    const { calls, fetchImpl } = recording(() => json(payment(1)));
+    await createRazorpayClient(KEY, { fetchImpl }).capturePayment(
+      "pay_P1",
+      10_000
+    );
+    expect(calls[0]?.url).toBe(
+      "https://api.razorpay.com/v1/payments/pay_P1/capture"
+    );
+    expect(calls[0]?.body).toEqual({ amount: 10_000, currency: "INR" });
+  });
+
+  it("refunds at normal speed under an idempotency key, on another host when told", async () => {
+    const { calls, fetchImpl } = recording(() =>
+      json({
+        amount: 60_000,
+        created_at: 1_791_900_000,
+        currency: "INR",
+        id: "rfnd_R1",
+        payment_id: "pay_P1",
+        status: "processed",
+      })
+    );
+    const refund = await createRazorpayClient(KEY, {
+      baseUrl: "http://localhost:1/razorpay/v1",
+      fetchImpl,
+    }).refundPayment({
+      amountPaise: 60_000,
+      idempotencyKey: "gas_abc_taken",
+      paymentId: "pay_P1",
+      receipt: "gas_abc_taken",
+    });
+    expect(refund.id).toBe("rfnd_R1");
+    expect(calls[0]?.url).toBe(
+      "http://localhost:1/razorpay/v1/payments/pay_P1/refund"
+    );
+    expect(calls[0]?.body).toEqual({
+      amount: 60_000,
+      receipt: "gas_abc_taken",
+      speed: "normal",
+    });
+    expect(calls[0]?.headers.get("x-refund-idempotency")).toBe("gas_abc_taken");
+  });
+
+  it("throws on a refused write and never retries it", async () => {
+    const { calls, fetchImpl } = recording(() => json({ error: {} }, 400));
+    await expect(
+      createRazorpayClient(KEY, { fetchImpl }).capturePayment("pay_P1", 1)
+    ).rejects.toThrow("Razorpay API answered 400");
+    expect(calls).toHaveLength(1);
+  });
+});

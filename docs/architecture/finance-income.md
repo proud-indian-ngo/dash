@@ -13,7 +13,7 @@ Overview and decisions in [finance-and-programmes.md](finance-and-programmes.md)
 
 `private.collection_event` records why and how we hold a donor's details, the evidence section 6(10) puts on us. Every donor has at least one, all on basis 7(a). `notice_version` names our notice only when the donor saw it: a Razorpay payment made after `RAZORPAY_NOTICE.shownFrom` records the version of the privacy item in the Payment Page's terms. Changing that wording on Razorpay needs a new version and time in code, or later donors are recorded against the old text.
 
-The dashboard sends donors nothing but receipts. A feature that sends donors appeals or updates needs its own recorded consent, separate from the details given for a receipt, and a withdrawal that stops the messages.
+The dashboard sends donors receipts, and a Gift a Smile donor the confirmation or refund notice of their own payment. A Gift a Smile checkout records the wishlist notice version the donor accepted, on the Basket and on the collection event (channel `gift_a_smile_checkout`). A feature that sends donors appeals or updates needs its own recorded consent, separate from the details given for a receipt, and a withdrawal that stops the messages.
 
 ### Tax certificate opt-out
 
@@ -61,7 +61,7 @@ The daily retention job never touches pending or held rows, contributions, ident
 
 The key prefix gives the mode (`live` or `test`), used as the identity's provider account so live and test IDs never mix. A test key on a production server is refused everywhere: deliveries are acknowledged and logged, nothing is stored. Code: `apps/web/src/lib/razorpay/`.
 
-The Razorpay account takes only donations (founder), so every captured payment is treated as one.
+The Razorpay account takes only donations (founder), so every captured payment is treated as one. A payment for a Gift a Smile order takes its donor from the Basket instead of the payment's notes ([checkout](gift-a-smile.md#checkout)).
 
 ### Webhook and sync
 
@@ -76,7 +76,7 @@ Reconcile re-syncs stuck payments, then walks India days through a paced client 
 
 ### Refunds
 
-- Only processed refunds count; manual refunds are not built.
+- Only processed refunds count. The dashboard issues one kind of refund itself: the automatic refund of a Gift a Smile Wish someone else took ([checkout](gift-a-smile.md#checkout)). It reaches the contribution like any other, through `refund.processed`. Refunds started by a person are not built.
 - Each refund is an external identity, so reapplying is a no-op and a different amount is flagged.
 - A full refund turns a `received` or `pending` gift `refunded`; a partial refund is derived, not a status. A `receipted` gift keeps its status and the refund is flagged.
 - Decision: a refund whose payment isn't a contribution yet waits indefinitely and is applied by the transaction that creates it.

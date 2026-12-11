@@ -722,6 +722,11 @@ export interface RazorpaySyncPaymentPayload {
  * webhook's amount, time and status, used when no API key secret is set;
  * with one the job fetches the refund. IDs, an amount and times only.
  */
+/** A paid Basket: the confirmation, or the "wish taken" note when part was refunded. */
+export interface GiftBasketJobPayload {
+  basketId: string;
+}
+
 export interface RazorpaySyncRefundPayload {
   copy?: {
     amount: number;
@@ -870,6 +875,9 @@ export interface JobPayloads {
   "process-event-reminders": ProcessEventRemindersPayload;
   "razorpay-reconcile": RazorpayReconcilePayload;
   "razorpay-sync-payment": RazorpaySyncPaymentPayload;
+  "gift-a-smile-donor-message": GiftBasketJobPayload;
+  "gift-a-smile-expire-holds": Record<string, never>;
+  "gift-a-smile-refund": GiftBasketJobPayload;
   "razorpay-sync-refund": RazorpaySyncRefundPayload;
   "razorpay-sync-settlement": RazorpaySyncSettlementPayload;
   "process-post-event-reminders": ProcessPostEventRemindersPayload;

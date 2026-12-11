@@ -11,6 +11,22 @@ import { defineMiddleware } from "nitro/h3";
 const SKIP_PREFIXES = ["/_build/", "/assets/", "/_server/"];
 const SKIP_EXACT = new Set(["/api/log/ingest", "/api/health", "/api/version"]);
 
+/**
+ * Path parts that are credentials and so never logged. A Basket's id is the
+ * donor's only key to confirm, release and read it.
+ */
+const SECRET_PARTS: [RegExp, string][] = [
+  [/^(\/api\/gift-a-smile\/baskets\/)[^/]+/, "$1:id"],
+];
+
+function loggedPath(path: string): string {
+  let logged = path;
+  for (const [pattern, replacement] of SECRET_PARTS) {
+    logged = logged.replace(pattern, replacement);
+  }
+  return logged;
+}
+
 function shouldSkip(path: string): boolean {
   return SKIP_EXACT.has(path) || SKIP_PREFIXES.some((p) => path.startsWith(p));
 }
@@ -30,7 +46,7 @@ export default defineMiddleware(async (event, next) => {
 
   const log = createRequestLogger({
     method: event.req.method,
-    path,
+    path: loggedPath(path),
     requestId: traceId,
   });
   event.res.headers.set("X-Request-Id", traceId);

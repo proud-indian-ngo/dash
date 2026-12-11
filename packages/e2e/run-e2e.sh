@@ -358,6 +358,10 @@ export SOCIAL_MEDIA_SIGNING_SECRET="${SOCIAL_MEDIA_SIGNING_SECRET:-e2e-social-me
 export RAZORPAY_KEY_ID="rzp_test_e2e0000000000"
 export RAZORPAY_WEBHOOK_SECRET="${E2E_RAZORPAY_WEBHOOK_SECRET:-e2e-razorpay-webhook-secret}"
 export RAZORPAY_KEY_SECRET=""
+# The Gift a Smile checkout creates orders, captures and refunds against the
+# fake Razorpay served by the fake GoWA process (fake-razorpay.ts). Keep in
+# step with the e2e job env in .github/workflows/ci.yml.
+export RAZORPAY_E2E_API_URL="http://localhost:$TEST_GOWA_PORT/razorpay/v1"
 
 # The token the ChatGPT plugin portal checks for; any value serves the route.
 # Keep in step with the e2e job env in .github/workflows/ci.yml.

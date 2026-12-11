@@ -24,6 +24,8 @@ export const campaignInputSchema = z
     id: z.uuid(),
     mode: z.enum(["create", "update"]),
     opensAt: z.number().int(),
+    /** The programme Wish donations are earmarked for, if any. */
+    programmeId: z.uuid().nullable(),
     slug: z
       .string()
       .trim()
@@ -85,6 +87,7 @@ export interface GiftItemView {
 export interface GiftCampaignView {
   closesAt: number;
   handoverDates: string[];
+  programmeId: string | null;
   id: string;
   items: GiftItemView[];
   opensAt: number;
