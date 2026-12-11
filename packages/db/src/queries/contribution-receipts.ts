@@ -1083,20 +1083,29 @@ export interface ReceiptDeliveryTarget {
   email: string | null;
   /** The donor's current phone number, or null. */
   phone: string | null;
+  /** Recorded refunds cover the gift's whole amount. */
+  refunded: boolean;
   voided: boolean;
 }
 
 export async function loadReceiptDeliveryTarget(
-  receiptId: string
+  receiptId: string,
+  executor: Pick<ReceiptTx, "select"> = db
 ): Promise<ReceiptDeliveryTarget | null> {
-  const [row] = await db
+  const [row] = await executor
     .select({
+      amountPaise: contribution.amountPaise,
       contributionId: contributionReceipt.contributionId,
       email: partyPrivate.email,
       emailedAt: contributionReceipt.emailedAt,
       giftPartyId: contribution.partyId,
       issuedPartyId: contributionReceiptSnapshot.partyId,
       phone: partyPrivate.phone,
+      refundedPaise: sql<string>`(
+        select coalesce(sum(${contributionRefund.amountPaise}), 0)
+        from ${contributionRefund}
+        where ${contributionRefund.contributionId} = ${contribution.id}
+      )`,
       voidedAt: contributionReceipt.voidedAt,
       whatsappSentAt: contributionReceipt.whatsappSentAt,
     })
@@ -1121,6 +1130,7 @@ export async function loadReceiptDeliveryTarget(
     donorChanged: row.giftPartyId !== row.issuedPartyId,
     email: row.email?.trim() || null,
     phone: row.phone?.trim() || null,
+    refunded: Number(row.refundedPaise) >= row.amountPaise,
     voided: row.voidedAt !== null,
   };
 }

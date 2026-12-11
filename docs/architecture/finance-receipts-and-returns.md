@@ -30,7 +30,7 @@ Receipts have no ledger effect.
 
 ### Delivery
 
-- Founder decision: issue now, send later. An automatic receipt is numbered and stored at once, so finance can check it, but goes to the donor only after a one-hour cooling-off window. Receipts issued by hand never send on their own.
+- Founder decision: issue now, send later. An automatic receipt is numbered and stored at once, so finance can check it, but goes to the donor only after a one-hour cooling-off window. The automatic send is skipped when recorded refunds cover the gift by then; the refund is flagged as after the receipt, so finance voids it. Receipts issued by hand never send on their own.
 - The automatic send uses email when the donor has an address, otherwise WhatsApp. A suppressed address, an email failure or missing email setup doesn't fall back to WhatsApp.
 - "Send now" moves the scheduled time to now and queues the same job. Both copies use the same email and WhatsApp idempotency keys, so they can't deliver twice. A WhatsApp attempt Meta refused isn't retried under that key, so finance uses "Send on WhatsApp".
 - Manual email and WhatsApp sends never touch the automatic send: if one goes, the automatic job finds the receipt delivered; if it fails, the automatic send still goes. A click within seconds of the automatic send can deliver twice.

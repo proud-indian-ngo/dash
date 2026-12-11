@@ -1,9 +1,12 @@
 import { createHmac } from "node:crypto";
 
 import { db } from "@pi-dash/db";
-import { issueReceiptsIn } from "@pi-dash/db/queries/contribution-receipts";
+import {
+  issueReceiptsIn,
+  loadReceiptDeliveryTarget,
+} from "@pi-dash/db/queries/contribution-receipts";
 import { appConfig } from "@pi-dash/db/schema/app-config";
-import { contribution } from "@pi-dash/db/schema/income";
+import { contribution, contributionRefund } from "@pi-dash/db/schema/income";
 import { party } from "@pi-dash/db/schema/party";
 import {
   giftAttention,
@@ -17,6 +20,7 @@ import {
 import { importRow } from "@pi-dash/db/schema/private/imports";
 import { partyPrivate } from "@pi-dash/db/schema/private/party-private";
 import { contributionReceiptSnapshot } from "@pi-dash/db/schema/private/receipts";
+import { deliverContributionReceipt } from "@pi-dash/jobs/handlers/deliver-contribution-receipt";
 import { and, eq, sql } from "drizzle-orm";
 
 /**
@@ -285,6 +289,7 @@ class RolledBack extends Error {}
 async function basketReceipt(paymentId: string) {
   const [gift] = await db
     .select({
+      amountPaise: contribution.amountPaise,
       dashboardOrder: contribution.dashboardOrder,
       id: contribution.id,
     })
@@ -299,6 +304,7 @@ async function basketReceipt(paymentId: string) {
           and data->>'contributionId' = ${gift.id}`
   );
   let issued: { eightyG: boolean; skipped: string | null } | null = null;
+  let delivery: { afterRefund: string; refundedBefore: boolean } | null = null;
   try {
     await db.transaction(async (tx) => {
       await tx
@@ -328,6 +334,34 @@ async function basketReceipt(paymentId: string) {
         eightyG: Boolean(snapshot?.id),
         skipped: result.skipped[0]?.reason ?? null,
       };
+      if (receipt) {
+        // A full refund recorded before the cooling-off hour ends stops the
+        // automatic send; nothing may reach the email or WhatsApp channel.
+        const refundedBefore =
+          (await loadReceiptDeliveryTarget(receipt.id, tx))?.refunded ?? true;
+        await tx.insert(contributionRefund).values({
+          amountPaise: gift.amountPaise,
+          contributionId: gift.id,
+          createdAt: new Date(),
+          id: crypto.randomUUID(),
+          reference: "rfnd_e2e_full",
+          refundAfterReceipt: true,
+          refundedOn: new Date().toISOString().slice(0, 10),
+          source: "razorpay",
+        });
+        const unused = () => {
+          throw new Error("A refunded gift's receipt must not be sent");
+        };
+        const { outcome } = await deliverContributionReceipt(
+          { receiptId: receipt.id },
+          {
+            email: new Proxy({}, { get: unused }) as never,
+            loadTarget: (id) => loadReceiptDeliveryTarget(id, tx),
+            whatsapp: new Proxy({}, { get: unused }) as never,
+          }
+        );
+        delivery = { afterRefund: outcome, refundedBefore };
+      }
       throw new RolledBack();
     });
   } catch (error) {
@@ -337,6 +371,7 @@ async function basketReceipt(paymentId: string) {
   }
   return {
     dashboardOrder: gift.dashboardOrder,
+    delivery,
     issue: issued,
     queued: [...jobs].map((job) => ({ actorId: job.actorId })),
   };

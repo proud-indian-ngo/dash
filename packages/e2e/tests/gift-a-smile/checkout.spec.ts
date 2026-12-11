@@ -387,8 +387,10 @@ test.describe("Gift a Smile checkout", () => {
       // Razorpay sends no receipt for the dashboard's own order, so the
       // import queues the automatic one, and the existing issue step
       // receipts the gift with the 80G line from the PAN the donor gave.
+      // Refunded in full before the cooling-off hour ends, it is not sent.
       expect(await giftFixture("receipt", paidOne.id)).toEqual({
         dashboardOrder: true,
+        delivery: { afterRefund: "refunded", refundedBefore: false },
         issue: { eightyG: true, skipped: null },
         queued: [{ actorId: null }],
       });
