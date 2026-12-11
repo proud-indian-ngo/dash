@@ -33,8 +33,9 @@ const defaults: ReceiptDeliveryDependencies = {
  * reads the donor's contacts once and applies the rule: email when the
  * donor has an address, else WhatsApp; a suppressed address or an email
  * failure doesn't fall back to WhatsApp. It skips a voided receipt, one
- * whose gift changed donor, and one already emailed or sent on WhatsApp,
- * so a send from finance that went out, or an earlier copy, ends it.
+ * whose gift was refunded in full, one whose gift changed donor, and one
+ * already emailed or sent on WhatsApp, so a send from finance that went
+ * out, or an earlier copy, ends it.
  */
 export async function deliverContributionReceipt(
   data: DeliverContributionReceiptPayload,
@@ -46,6 +47,9 @@ export async function deliverContributionReceipt(
   }
   if (target.voided) {
     return { outcome: "voided" };
+  }
+  if (target.refunded) {
+    return { outcome: "refunded" };
   }
   if (target.donorChanged) {
     await deps.email.recordFailure(data.receiptId, "donor_changed");

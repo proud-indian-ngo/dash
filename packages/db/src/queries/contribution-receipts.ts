@@ -42,6 +42,7 @@ import {
   inArray,
   isNull,
   notExists,
+  or,
   sql,
 } from "drizzle-orm";
 import { uuidv7 } from "uuidv7";
@@ -197,10 +198,17 @@ function partyIsIntermediary(reader: Pick<typeof db, "select">) {
   )}`;
 }
 
+/** Gifts pi-dash receipts: direct ones and payments against its own orders. */
+const receiptedHere = or(
+  inArray(contribution.channel, [...DIRECT_RECEIPT_CHANNELS]),
+  eq(contribution.dashboardOrder, true)
+);
+
 interface GiftRow {
   amountPaise: number;
   channel: ContributionChannel;
   currency: string;
+  dashboardOrder: boolean;
   deductionEligible: DeductionEligible;
   donationType: DonationType;
   donationTypeDescription: string | null;
@@ -232,7 +240,7 @@ async function loadGifts(
   const filters = ids
     ? inArray(contribution.id, ids)
     : and(
-        inArray(contribution.channel, [...DIRECT_RECEIPT_CHANNELS]),
+        receiptedHere,
         gte(contribution.receivedOn, RECEIPTING_START_DAY),
         inArray(contribution.status, ["received", "receipted"])
       );
@@ -241,6 +249,7 @@ async function loadGifts(
       amountPaise: contribution.amountPaise,
       channel: contribution.channel,
       currency: contribution.currency,
+      dashboardOrder: contribution.dashboardOrder,
       deductionEligible: contribution.deductionEligible,
       donationType: contribution.donationType,
       donationTypeDescription: contribution.donationTypeDescription,
@@ -304,6 +313,7 @@ async function loadGifts(
     amountPaise: row.amountPaise,
     channel: row.channel as ContributionChannel,
     currency: row.currency,
+    dashboardOrder: row.dashboardOrder,
     deductionEligible: row.deductionEligible as DeductionEligible,
     donationType: row.donationType as DonationType,
     donationTypeDescription: row.donationTypeDescription,
@@ -425,6 +435,7 @@ function assess(
       amountPaise: gift.amountPaise,
       channel: gift.channel,
       currency: gift.currency,
+      dashboardOrder: gift.dashboardOrder,
       deductionEligible: gift.deductionEligible,
       fromIntermediary: gift.fromIntermediary,
       hasActiveReceipt: live.has(gift.id),
@@ -536,6 +547,7 @@ export async function loadReceiptReadiness(
       amountPaise: contribution.amountPaise,
       channel: contribution.channel,
       currency: contribution.currency,
+      dashboardOrder: contribution.dashboardOrder,
       deductionEligible: contribution.deductionEligible,
       fromIntermediary: partyIsIntermediary(reader),
       id: contribution.id,
@@ -547,7 +559,7 @@ export async function loadReceiptReadiness(
     .from(contribution)
     .where(
       and(
-        inArray(contribution.channel, [...DIRECT_RECEIPT_CHANNELS]),
+        receiptedHere,
         gte(contribution.receivedOn, RECEIPTING_START_DAY),
         inArray(contribution.status, ["received", "receipted"]),
         notExists(
@@ -624,6 +636,7 @@ export async function loadReceiptReadiness(
     amountPaise: gift.amountPaise,
     channel: gift.channel as ContributionChannel,
     currency: gift.currency,
+    dashboardOrder: gift.dashboardOrder,
     deductionEligible: gift.deductionEligible as DeductionEligible,
     fromIntermediary: gift.fromIntermediary,
     hasActiveReceipt: false,
@@ -741,7 +754,8 @@ export async function hasReceiptHistoryIn(
 export async function issueReceiptsIn(
   tx: ReceiptTx,
   input: {
-    actorId: string;
+    /** Null for an automatic issue on a gift the system imported. */
+    actorId: string | null;
     /** Set for automatic issues: when the receipt goes to the donor. */
     autoSendAt?: Date;
     contributionIds: string[];
@@ -1069,20 +1083,29 @@ export interface ReceiptDeliveryTarget {
   email: string | null;
   /** The donor's current phone number, or null. */
   phone: string | null;
+  /** Recorded refunds cover the gift's whole amount. */
+  refunded: boolean;
   voided: boolean;
 }
 
 export async function loadReceiptDeliveryTarget(
-  receiptId: string
+  receiptId: string,
+  executor: Pick<ReceiptTx, "select"> = db
 ): Promise<ReceiptDeliveryTarget | null> {
-  const [row] = await db
+  const [row] = await executor
     .select({
+      amountPaise: contribution.amountPaise,
       contributionId: contributionReceipt.contributionId,
       email: partyPrivate.email,
       emailedAt: contributionReceipt.emailedAt,
       giftPartyId: contribution.partyId,
       issuedPartyId: contributionReceiptSnapshot.partyId,
       phone: partyPrivate.phone,
+      refundedPaise: sql<string>`(
+        select coalesce(sum(${contributionRefund.amountPaise}), 0)
+        from ${contributionRefund}
+        where ${contributionRefund.contributionId} = ${contribution.id}
+      )`,
       voidedAt: contributionReceipt.voidedAt,
       whatsappSentAt: contributionReceipt.whatsappSentAt,
     })
@@ -1107,6 +1130,7 @@ export async function loadReceiptDeliveryTarget(
     donorChanged: row.giftPartyId !== row.issuedPartyId,
     email: row.email?.trim() || null,
     phone: row.phone?.trim() || null,
+    refunded: Number(row.refundedPaise) >= row.amountPaise,
     voided: row.voidedAt !== null,
   };
 }

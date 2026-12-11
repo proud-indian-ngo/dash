@@ -1492,6 +1492,13 @@
       "when": 1796872667113,
       "tag": "0212_gift_a_smile_blocks",
       "breakpoints": true
+    },
+    {
+      "idx": 213,
+      "version": "7",
+      "when": 1796884341252,
+      "tag": "0213_gift_a_smile_receipt",
+      "breakpoints": true
     }
   ]
 }

@@ -40,6 +40,7 @@ const target = {
   donorChanged: false,
   email: "donor@example.com",
   phone: null,
+  refunded: false,
   voided: false,
 };
 

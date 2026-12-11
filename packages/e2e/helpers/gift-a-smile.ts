@@ -1,7 +1,12 @@
 import { createHmac } from "node:crypto";
 
 import { db } from "@pi-dash/db";
-import { contribution } from "@pi-dash/db/schema/income";
+import {
+  issueReceiptsIn,
+  loadReceiptDeliveryTarget,
+} from "@pi-dash/db/queries/contribution-receipts";
+import { appConfig } from "@pi-dash/db/schema/app-config";
+import { contribution, contributionRefund } from "@pi-dash/db/schema/income";
 import { party } from "@pi-dash/db/schema/party";
 import {
   giftAttention,
@@ -14,6 +19,8 @@ import {
 } from "@pi-dash/db/schema/private/gift-a-smile";
 import { importRow } from "@pi-dash/db/schema/private/imports";
 import { partyPrivate } from "@pi-dash/db/schema/private/party-private";
+import { contributionReceiptSnapshot } from "@pi-dash/db/schema/private/receipts";
+import { deliverContributionReceipt } from "@pi-dash/jobs/handlers/deliver-contribution-receipt";
 import { and, eq, sql } from "drizzle-orm";
 
 /**
@@ -270,6 +277,106 @@ async function donation(paymentId: string) {
   };
 }
 
+class RolledBack extends Error {}
+
+/**
+ * The receipt a paid Basket gets: the automatic issue the import queued (as
+ * the system, with no actor), and what the existing issue step does with
+ * the gift. The issue runs in a transaction that also enters an 80G
+ * registration, and is rolled back, so the receipts spec, which enters the
+ * registration itself, sees nothing.
+ */
+async function basketReceipt(paymentId: string) {
+  const [gift] = await db
+    .select({
+      amountPaise: contribution.amountPaise,
+      dashboardOrder: contribution.dashboardOrder,
+      id: contribution.id,
+    })
+    .from(contribution)
+    .where(eq(contribution.reference, paymentId));
+  if (!gift) {
+    return null;
+  }
+  const jobs = await db.execute<{ actorId: string | null }>(
+    sql`select data->>'actorId' as "actorId" from pgboss.job
+        where name = 'issue-contribution-receipt'
+          and data->>'contributionId' = ${gift.id}`
+  );
+  let issued: { eightyG: boolean; skipped: string | null } | null = null;
+  let delivery: { afterRefund: string; refundedBefore: boolean } | null = null;
+  try {
+    await db.transaction(async (tx) => {
+      await tx
+        .insert(appConfig)
+        .values({
+          key: "donations_return_registration",
+          updatedAt: new Date(),
+          value: JSON.stringify({
+            sectionCode: "Section 80G",
+            urn: "AAATE0000EE20260",
+            urnIssuedOn: "2026-04-01",
+          }),
+        })
+        .onConflictDoNothing();
+      const result = await issueReceiptsIn(tx, {
+        actorId: null,
+        contributionIds: [gift.id],
+      });
+      const receipt = result.issued[0];
+      const [snapshot] = receipt
+        ? await tx
+            .select({ id: contributionReceiptSnapshot.idNumberEncrypted })
+            .from(contributionReceiptSnapshot)
+            .where(eq(contributionReceiptSnapshot.receiptId, receipt.id))
+        : [];
+      issued = {
+        eightyG: Boolean(snapshot?.id),
+        skipped: result.skipped[0]?.reason ?? null,
+      };
+      if (receipt) {
+        // A full refund recorded before the cooling-off hour ends stops the
+        // automatic send; nothing may reach the email or WhatsApp channel.
+        const refundedBefore =
+          (await loadReceiptDeliveryTarget(receipt.id, tx))?.refunded ?? true;
+        await tx.insert(contributionRefund).values({
+          amountPaise: gift.amountPaise,
+          contributionId: gift.id,
+          createdAt: new Date(),
+          id: crypto.randomUUID(),
+          reference: "rfnd_e2e_full",
+          refundAfterReceipt: true,
+          refundedOn: new Date().toISOString().slice(0, 10),
+          source: "razorpay",
+        });
+        const unused = () => {
+          throw new Error("A refunded gift's receipt must not be sent");
+        };
+        const { outcome } = await deliverContributionReceipt(
+          { receiptId: receipt.id },
+          {
+            email: new Proxy({}, { get: unused }) as never,
+            loadTarget: (id) => loadReceiptDeliveryTarget(id, tx),
+            whatsapp: new Proxy({}, { get: unused }) as never,
+          }
+        );
+        delivery = { afterRefund: outcome, refundedBefore };
+      }
+      throw new RolledBack();
+    });
+  } catch (error) {
+    if (!(error instanceof RolledBack)) {
+      throw error;
+    }
+  }
+  return {
+    dashboardOrder: gift.dashboardOrder,
+    delivery,
+    issue: issued,
+    queued: [...jobs].map((job) => ({ actorId: job.actorId })),
+  };
+}
+
 /** A new price for the Item, as the Items screen saves it: Available Wishes follow. */
 async function itemPrice(pricePaise: number) {
   await db.update(giftItem).set({ pricePaise });
@@ -326,6 +433,8 @@ if (import.meta.main) {
     output = await handoverNoteQueued(argument);
   } else if (action === "handover-note-link") {
     output = handoverNoteLink(argument);
+  } else if (action === "receipt") {
+    output = await basketReceipt(argument);
   } else if (action === "donation") {
     output = await donation(argument);
   } else if (action === "item-price") {

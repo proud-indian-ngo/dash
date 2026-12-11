@@ -33,6 +33,7 @@ const target = {
   donorChanged: false,
   email: null,
   phone: "+919999999999",
+  refunded: false,
   voided: false,
 };
 

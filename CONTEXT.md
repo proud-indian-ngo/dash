@@ -171,7 +171,7 @@ The work an expense served: an event, a Programme (with optional Project) or the
 _Avoid_: Expense category, Account head, cost centre
 
 **Donation receipt**:
-A numbered receipt the dashboard issues for a direct gift, with an 80G line when the donor qualifies.
+A numbered receipt the dashboard issues for a direct gift or a Gift a Smile payment, with an 80G line when the donor qualifies.
 _Avoid_: Form 114 certificate, Razorpay or give.do receipt
 
 **Donations return**:

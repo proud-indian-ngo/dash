@@ -46,6 +46,8 @@ import { partyIdNumberContext } from "./party-private";
 
 /** A gift with the fields the page and the CA's file show beside its outcome. */
 export interface ReturnGiftRow extends ReturnGiftFacts {
+  /** Paid against a Razorpay order the dashboard created; decides who receipts it. */
+  dashboardOrder: boolean;
   eligibilityReason: string | null;
 }
 
@@ -98,6 +100,7 @@ export async function loadReturnFacts(
       amountPaise: contribution.amountPaise,
       channel: contribution.channel,
       currency: contribution.currency,
+      dashboardOrder: contribution.dashboardOrder,
       deductionEligible: contribution.deductionEligible,
       donationType: contribution.donationType,
       eligibilityReason: contribution.eligibilityReason,
@@ -128,6 +131,7 @@ export async function loadReturnFacts(
     amountPaise: row.amountPaise,
     channel: row.channel as ContributionChannel,
     currency: row.currency,
+    dashboardOrder: row.dashboardOrder,
     deductionEligible: row.deductionEligible as DeductionEligible,
     donationType: row.donationType as DonationType,
     eligibilityReason: row.eligibilityReason,

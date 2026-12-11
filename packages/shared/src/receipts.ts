@@ -7,10 +7,13 @@
  * Policy (founder, 14 October 2026): Razorpay Payment Pages and give.do
  * already send their own 80G receipts (give.do under Proud Indian's own
  * registration), so pi-dash never receipts those gifts. pi-dash receipts
- * direct gifts only (UPI, NEFT/IMPS, cheque, and cash should it ever
- * happen) received on or after 1 April 2026; earlier gifts were receipted
+ * direct gifts (UPI, NEFT/IMPS, cheque, and cash should it ever happen)
+ * received on or after 1 April 2026; earlier gifts were receipted
  * outside pi-dash. Nobody is receipted for money passed on by a platform
  * (a party with an active intermediary role, such as Goodera's CSR funds).
+ * A Razorpay payment against an order the dashboard created (a Gift a Smile
+ * Basket) gets no Razorpay receipt, so pi-dash receipts it like a direct gift
+ * (owner decision, 10 December 2026).
  */
 import type {
   ContributionChannel,
@@ -48,7 +51,7 @@ export const RECEIPT_ISSUER_POLICY: readonly {
   {
     channels: "Razorpay",
     issuer: "razorpay",
-    note: "Razorpay Payment Pages email the 80G receipt.",
+    note: "Razorpay Payment Pages email the 80G receipt. Gift a Smile payments are receipted by Proud Indian.",
   },
   {
     channels: "give.do",
@@ -70,10 +73,17 @@ export const DIRECT_RECEIPT_CHANNELS: readonly ContributionChannel[] = [
   "cash",
 ];
 
-/** Who receipts a channel's gifts; null for in-kind gifts, which nobody receipts here. */
+/**
+ * Who receipts a gift; null for in-kind gifts, which nobody receipts here.
+ * A payment against an order the dashboard created is receipted here.
+ */
 export function receiptIssuerFor(
-  channel: ContributionChannel
+  channel: ContributionChannel,
+  dashboardOrder = false
 ): ReceiptIssuer | null {
+  if (dashboardOrder) {
+    return "pi_dash";
+  }
   if (channel === "razorpay" || channel === "give_do") {
     return channel;
   }
@@ -337,6 +347,8 @@ export interface ReceiptGiftFacts {
   amountPaise: number;
   channel: ContributionChannel;
   currency: string;
+  /** Paid against a Razorpay order the dashboard created (a Gift a Smile Basket). */
+  dashboardOrder: boolean;
   deductionEligible: DeductionEligible;
   /** Whether the gift's party holds an active intermediary role. */
   fromIntermediary: boolean;
@@ -399,7 +411,7 @@ export function assessReceipt(
   gift: ReceiptGiftFacts,
   donor: ReceiptDonorFacts | undefined
 ): ReceiptAssessment {
-  const issuer = receiptIssuerFor(gift.channel);
+  const issuer = receiptIssuerFor(gift.channel, gift.dashboardOrder);
   if (issuer === "razorpay" || issuer === "give_do") {
     return { issuer, kind: "external" };
   }

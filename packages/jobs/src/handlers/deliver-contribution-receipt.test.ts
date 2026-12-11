@@ -42,6 +42,7 @@ const target = {
   donorChanged: false,
   email: "donor@example.com" as string | null,
   phone: "+919999999999" as string | null,
+  refunded: false,
   voided: false,
 };
 const rendered = {

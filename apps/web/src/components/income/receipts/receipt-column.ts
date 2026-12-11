@@ -46,6 +46,7 @@ export function contributionReceiptValue(
     amountPaise: row.amountPaise,
     channel: row.channel as ContributionChannel,
     currency: row.currency ?? "INR",
+    dashboardOrder: row.dashboardOrder ?? false,
     deductionEligible: row.deductionEligible ?? "unknown",
     fromIntermediary: fromIntermediary(row),
     hasActiveReceipt: liveReceipt(row.receipts) !== null,

@@ -133,7 +133,8 @@ export interface GenerateCashVoucherPayload {
 
 // Automatic donation receipt creation; IDs only.
 export interface IssueContributionReceiptPayload {
-  actorId: string;
+  /** Null when the system imported the gift (a Gift a Smile Basket's payment). */
+  actorId: string | null;
   contributionId: string;
 }
 
