@@ -135,6 +135,18 @@ export async function assignWishes(
     if (!basket || basket.paymentId) {
       throw new HttpError(409, "This Basket is already paid");
     }
+    // A closed wishlist has no Available Wishes, and the Basket's own must
+    // stay Covered for the buying list.
+    const [campaign] = await tx
+      .select({ status: giftCampaign.status })
+      .from(giftCampaign)
+      .where(eq(giftCampaign.id, basket.campaignId));
+    if (campaign?.status !== "draft" && campaign?.status !== "open") {
+      throw new HttpError(
+        409,
+        "The wishlist is closed. Keep the payment as a general donation or refund it."
+      );
+    }
     const now = new Date();
     // The Wishes the Basket asked for go back first; it never paid for
     // them, and one of them may be picked again here.
