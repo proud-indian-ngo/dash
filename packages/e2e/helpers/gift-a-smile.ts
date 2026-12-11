@@ -6,6 +6,7 @@ import {
   issueReceiptsIn,
   loadReceiptDeliveryTarget,
 } from "@pi-dash/db/queries/contribution-receipts";
+import { applyRetention } from "@pi-dash/db/queries/retention";
 import { appConfig } from "@pi-dash/db/schema/app-config";
 import { user } from "@pi-dash/db/schema/auth";
 import { contribution, contributionRefund } from "@pi-dash/db/schema/income";
@@ -14,6 +15,7 @@ import { role, rolePermission } from "@pi-dash/db/schema/permission";
 import {
   giftAttention,
   giftBasket,
+  giftBasketWish,
   giftCampaign,
   giftFundraiser,
   giftItem,
@@ -467,6 +469,43 @@ async function refundJobsSettled() {
   return Number(row?.n ?? 0) === 0;
 }
 
+/**
+ * Runs the retention job with the last handover day today, then 91 days
+ * back, and counts what the Campaign's Baskets still hold each time.
+ */
+async function giftRetention() {
+  const held = async () => {
+    const [baskets] = await db
+      .select({
+        contact: sql<number>`count(*) filter (where ${giftBasket.donorEmail} is not null or ${giftBasket.donorPhone} is not null or ${giftBasket.message} is not null or ${giftBasket.signOffText} is not null)::int`,
+        paid: sql<number>`count(${giftBasket.paymentId})::int`,
+      })
+      .from(giftBasket)
+      .where(eq(giftBasket.campaignId, CAMPAIGN_ID));
+    const [cards] = await db
+      .select({
+        words: sql<number>`count(*) filter (where ${giftBasketWish.messageText} is not null or ${giftBasketWish.cardText} is not null)::int`,
+      })
+      .from(giftBasketWish)
+      .innerJoin(giftBasket, eq(giftBasket.id, giftBasketWish.basketId))
+      .where(eq(giftBasket.campaignId, CAMPAIGN_ID));
+    return { ...baskets, ...cards };
+  };
+  const setLastHandover = async (daysAgo: number) => {
+    const day = new Date(Date.now() - daysAgo * DAY).toISOString().slice(0, 10);
+    await db
+      .update(giftCampaign)
+      .set({ handoverDates: [day] })
+      .where(eq(giftCampaign.id, CAMPAIGN_ID));
+  };
+  await setLastHandover(0);
+  await applyRetention();
+  const kept = await held();
+  await setLastHandover(91);
+  const run = await applyRetention();
+  return { kept, pruned: await held(), run };
+}
+
 if (import.meta.main) {
   const [action, argument = ""] = process.argv.slice(2);
   let output: unknown = {};
@@ -490,6 +529,8 @@ if (import.meta.main) {
     output = await coordinator();
   } else if (action === "donor-messages") {
     output = await donorMessages(argument);
+  } else if (action === "retention") {
+    output = await giftRetention();
   } else if (action === "receipt") {
     output = await basketReceipt(argument);
   } else if (action === "donation") {

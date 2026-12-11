@@ -122,7 +122,10 @@ function GiftFundraisersRoute() {
             </div>
             <p className="mt-2 text-sm whitespace-pre-wrap">{row.story}</p>
             <p className="text-muted-foreground mt-2 text-sm">
-              {row.organiserName} · {row.organiserEmail} · {row.organiserPhone}
+              {row.organiserName} ·{" "}
+              {row.organiserEmail
+                ? `${row.organiserEmail} · ${row.organiserPhone ?? ""}`
+                : "contact details deleted"}
             </p>
             {row.pendingEdit ? (
               <div className="bg-muted/40 mt-3 rounded-md border p-3 text-sm">

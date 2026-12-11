@@ -368,9 +368,10 @@ export interface GiftFundraiserRow {
   funded: number;
   goal: number;
   id: string;
-  organiserEmail: string;
+  /** Null once deleted, 90 days after the handover. */
+  organiserEmail: string | null;
   organiserName: string;
-  organiserPhone: string;
+  organiserPhone: string | null;
   pendingEdit: { story: string; title: string } | null;
   slug: string;
   status: GiftFundraiserStatus;

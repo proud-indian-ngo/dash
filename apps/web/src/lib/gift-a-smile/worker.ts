@@ -46,7 +46,7 @@ const REGISTERED_KEY = "__gift_a_smile_worker_registered__";
 
 interface DonorWhatsApp {
   noticeVersion: string;
-  phone: string;
+  phone: string | null;
   whatsappOptIn: boolean;
 }
 
@@ -69,6 +69,9 @@ async function sendDonorWhatsApp(
     !(basket.whatsappOptIn && giftNoticeCoversWhatsApp(basket.noticeVersion))
   ) {
     return "not_opted_in";
+  }
+  if (!basket.phone) {
+    return "contact_deleted";
   }
   if (!isCloudApiEnabled()) {
     return "cloud_api_off";
@@ -103,6 +106,9 @@ async function sendDonorMessage(basketId: string): Promise<string> {
     .where(eq(giftBasket.id, basketId));
   if (!basket?.paymentId) {
     return "not_paid";
+  }
+  if (!basket.email) {
+    return "contact_deleted";
   }
   const wishes = await db
     .select({
@@ -175,6 +181,10 @@ async function sendDeliveryNote(basketId: string): Promise<string> {
   if (!basket) {
     return "not_due";
   }
+  // Deleted 90 days after the handover; the phone went with it.
+  if (!basket.email) {
+    return "contact_deleted";
+  }
   if (!basket.photosUrl) {
     return "no_photos";
   }
@@ -239,10 +249,13 @@ const REFUND_ARRIVES =
   "Refunds take 5 to 7 working days to reach the account you paid from.";
 
 async function sendRefundEmail(input: {
-  email: string;
+  email: string | null;
   key: string;
   what: string;
 }): Promise<string> {
+  if (!input.email) {
+    return "contact_deleted";
+  }
   const result = await sendEmail({
     html: await renderNotificationEmail({
       heading: "Your Gift a Smile refund",
@@ -322,6 +335,9 @@ async function sendFundraiserEmail({
   const fundraiser = await fundraiserForEmail(fundraiserId);
   if (!fundraiser) {
     return "gone";
+  }
+  if (!fundraiser.email) {
+    return "contact_deleted";
   }
   const wishes = `${fundraiser.funded} ${fundraiser.funded === 1 ? "Wish" : "Wishes"}`;
   const content = {
