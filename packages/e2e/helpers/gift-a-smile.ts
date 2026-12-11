@@ -277,6 +277,19 @@ async function donation(paymentId: string) {
   };
 }
 
+/** What the donor message job did for a payment's Basket, as its output records. */
+async function donorMessages(paymentId: string) {
+  const rows = await db.execute<{ outcomes: string[] | null }>(
+    sql`select j.output->'result'->'outcomes' as outcomes
+        from pgboss.job j
+        join private.gift_basket b on b.id::text = j.data->>'basketId'
+        where j.name = 'gift-a-smile-donor-message'
+          and j.state = 'completed'
+          and b.payment_id = ${paymentId}`
+  );
+  return [...rows].flatMap((row) => row.outcomes ?? []);
+}
+
 class RolledBack extends Error {}
 
 /**
@@ -433,6 +446,8 @@ if (import.meta.main) {
     output = await handoverNoteQueued(argument);
   } else if (action === "handover-note-link") {
     output = handoverNoteLink(argument);
+  } else if (action === "donor-messages") {
+    output = await donorMessages(argument);
   } else if (action === "receipt") {
     output = await basketReceipt(argument);
   } else if (action === "donation") {

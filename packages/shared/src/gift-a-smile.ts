@@ -590,10 +590,6 @@ interface GiftMessageWish {
 }
 
 /**
- * The email after a payment: the confirmation, or the "wish taken" note when
- * part or all was refunded. Children appear by age and Neighbourhood only.
- */
-/**
  * The last wishlist notice that did not tell donors about the note after
  * the handover. Notice versions are the dates the website publishes them
  * on, so a later one compares greater as text.
@@ -611,6 +607,24 @@ export function giftNoticeCoversHandoverNote(noticeVersion: string): boolean {
   );
 }
 
+/**
+ * The first wishlist notice that tells donors they can have the confirmation
+ * and the note after the handover on WhatsApp as well, when they tick it.
+ */
+export const GIFT_NOTICE_WITH_WHATSAPP = "2026-12-12";
+
+/** Whether the notice a donor accepted covers WhatsApp, for a donor who ticked it. */
+export function giftNoticeCoversWhatsApp(noticeVersion: string): boolean {
+  return (
+    /^\d{4}-\d{2}-\d{2}/.test(noticeVersion) &&
+    noticeVersion >= GIFT_NOTICE_WITH_WHATSAPP
+  );
+}
+
+/**
+ * The email after a payment: the confirmation, or the "wish taken" note when
+ * part or all was refunded. Children appear by age and Neighbourhood only.
+ */
 export function buildGiftDonorMessage(input: {
   funded: readonly GiftMessageWish[];
   /** Where the donor says no to the note after the handover; null when none will be sent. */
@@ -672,7 +686,7 @@ export function buildGiftDonorMessage(input: {
     }
     if (input.handoverNoteOptOutUrl) {
       paragraphs.push(
-        `After the handover we will send you one more email, with group photos of the day. If you would rather not get it, say so here: ${input.handoverNoteOptOutUrl}`
+        `After the handover we will send you one more note, with group photos of the day, by email and on WhatsApp if you asked for that. If you would rather not get it, say so here: ${input.handoverNoteOptOutUrl}`
       );
     }
   }

@@ -233,6 +233,11 @@ export const giftBasket = privateSchema.table(
     status: giftBasketStatusEnum("status").default("open").notNull(),
     updatedAt: timestamp("updated_at").notNull(),
     wants80g: boolean("wants_80g").default(false).notNull(),
+    /**
+     * The donor ticked WhatsApp at checkout. Honoured only on a notice that
+     * covers it (`giftNoticeCoversWhatsApp`).
+     */
+    whatsappOptIn: boolean("whatsapp_opt_in").default(false).notNull(),
   },
   (t) => [
     uniqueIndex("gift_basket_order_ref_uidx").on(t.orderRef),
