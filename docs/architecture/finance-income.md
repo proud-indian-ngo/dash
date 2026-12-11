@@ -13,7 +13,7 @@ Overview and decisions in [finance-and-programmes.md](finance-and-programmes.md)
 
 `private.collection_event` records why and how we hold a donor's details, the evidence section 6(10) puts on us. Every donor has at least one, all on basis 7(a). `notice_version` names our notice only when the donor saw it: a Razorpay payment made after `RAZORPAY_NOTICE.shownFrom` records the version of the privacy item in the Payment Page's terms. Changing that wording on Razorpay needs a new version and time in code, or later donors are recorded against the old text.
 
-The dashboard sends donors receipts, and a Gift a Smile donor the confirmation or refund notice of their own payment. A Gift a Smile checkout records the wishlist notice version the donor accepted, on the Basket and on the collection event (channel `gift_a_smile_checkout`). A feature that sends donors appeals or updates needs its own recorded consent, separate from the details given for a receipt, and a withdrawal that stops the messages.
+The dashboard sends donors receipts, and a Gift a Smile donor the confirmation or refund notice of their own payment. The one note after the Gift a Smile handover is neither: it goes only to a donor whose accepted notice version says it will come, and who has not used the opt-out link ([handover](gift-a-smile.md#close-buying-and-handover)). A Gift a Smile checkout records the wishlist notice version the donor accepted, on the Basket and on the collection event (channel `gift_a_smile_checkout`). A feature that sends donors appeals or updates needs its own recorded consent, separate from the details given for a receipt, and a withdrawal that stops the messages.
 
 ### Tax certificate opt-out
 

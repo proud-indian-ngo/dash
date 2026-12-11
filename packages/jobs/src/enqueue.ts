@@ -97,6 +97,7 @@ export const QUEUE_NAMES: JobName[] = [
   "notify-vp-invoice-rejected",
   "notify-vp-invoice-submitted",
   "notify-vpt-approved",
+  "gift-a-smile-delivery-note",
   "gift-a-smile-donor-message",
   "gift-a-smile-expire-holds",
   "gift-a-smile-refund",

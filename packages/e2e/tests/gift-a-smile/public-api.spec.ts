@@ -32,6 +32,8 @@ test.describe("Gift a Smile public API (read side)", () => {
     if (testInfo.project.name !== "admin") {
       return;
     }
+    // The other Gift a Smile files hold the lock for their whole run.
+    testInfo.setTimeout(300_000);
     release = await lockGiftCampaign(testInfo.project.use.baseURL);
     await giftFixture("reset");
   });

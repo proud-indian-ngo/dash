@@ -33,7 +33,7 @@ Workers that need web-only code (Razorpay import rules, the Leegality and signin
 
 - Maintenance that acts on current state uses `missed: "once"`, so an occurrence that came due while the app was down runs on the next pass. Reminders and digests keep the default `skip`, because a send hours late is worse than none.
 - `razorpay-reconcile` never runs with a test key in production.
-- `gift-a-smile-expire-holds` runs every minute and its workers live in the web app, beside the Razorpay client ([checkout](gift-a-smile.md#checkout)).
+- `gift-a-smile-expire-holds` runs every minute and its workers live in the web app, beside the Razorpay client ([checkout](gift-a-smile.md#checkout)). The delivery note's worker lives there too.
 - `expire-event-interests` sets `reviewed_at` with a null `reviewed_by`, notifies no one and writes no audit entry. Approve, reject and cancel all require `pending`, so expiry is final.
 - `sync-public-events-deploy` and `sync-gift-a-smile-deploy` keep their feed fingerprints in memory, so the first run after a restart always dispatches to the website.
 - `collect-esign-signatures` takes over deciding resolutions past their date while Leegality is configured ([Aadhaar eSign](governance-resolutions.md#aadhaar-esign)). R2 backups are in [backups.md](../backups.md#files-in-r2).

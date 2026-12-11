@@ -242,19 +242,30 @@ export const currentItemPrice = sql<number>`coalesce((select ${giftItem.pricePai
 async function releaseHolds(basketId: string, now: Date): Promise<boolean> {
   return await db.transaction(async (tx) => {
     const [basket] = await tx
-      .select({ paymentId: giftBasket.paymentId, status: giftBasket.status })
+      .select({
+        campaignId: giftBasket.campaignId,
+        paymentId: giftBasket.paymentId,
+        status: giftBasket.status,
+      })
       .from(giftBasket)
       .where(eq(giftBasket.id, basketId))
       .for("update");
     if (!basket || basket.status !== "open" || basket.paymentId) {
       return false;
     }
+    // Once the wishlist is closed nobody can pick the Wish again, so it is
+    // Covered like every other Wish left at close.
+    const [campaign] = await tx
+      .select({ status: giftCampaign.status })
+      .from(giftCampaign)
+      .where(eq(giftCampaign.id, basket.campaignId));
+    const open = campaign?.status === "draft" || campaign?.status === "open";
     await tx
       .update(giftWish)
       .set({
         basketId: null,
         pricePaise: currentItemPrice,
-        state: "available",
+        state: open ? "available" : "covered",
         updatedAt: now,
       })
       .where(and(eq(giftWish.basketId, basketId), eq(giftWish.state, "held")));

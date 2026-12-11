@@ -208,6 +208,9 @@ _Avoid_: Lock, reservation
 A donor's optional words for a child, with a sign-off, printed on the Card once a coordinator approves them.
 _Avoid_: Note, greeting
 
+**Card**:
+The printed note that goes with a gift: the child's first name, the approved Message or the standard greeting, and who it is from.
+
 **Coordinator**:
 A volunteer holding `gift_a_smile.manage`, who runs the Campaign without access to refunds or a donor's PAN and address.
 _Avoid_: Admin, manager

@@ -137,7 +137,11 @@ export const areas = {
       "seed-governance*",
     ],
   },
-  "gift-a-smile": { app: ["gift-a-smile"], named: ["gift-a-smile*"] },
+  "gift-a-smile": {
+    app: ["gift-a-smile"],
+    globs: ["apps/web/src/routes/api/gift-cards.ts"],
+    named: ["gift-a-smile*"],
+  },
   income: {
     app: [
       "income",

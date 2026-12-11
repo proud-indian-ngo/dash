@@ -24,6 +24,7 @@ import { toast } from "sonner";
 import { CampaignFormDialog } from "@/components/gift-a-smile/campaign-form-dialog";
 import { GiftNav } from "@/components/gift-a-smile/gift-nav";
 import { ItemFormDialog } from "@/components/gift-a-smile/item-form-dialog";
+import { ResultsFormDialog } from "@/components/gift-a-smile/results-form-dialog";
 import {
   asActionResult,
   useGiftCampaign,
@@ -41,7 +42,12 @@ import { ResponsiveActionMenu } from "@/components/shared/responsive-action-menu
 import { RowActionsButton } from "@/components/shared/row-actions-button";
 import { StatusBadge, type StatusTone } from "@/components/shared/status-badge";
 import { StatsCards } from "@/components/stats/stats-cards";
-import { deleteGiftItem, setGiftWishlistOpen } from "@/functions/gift-a-smile";
+import {
+  closeGiftCampaign,
+  deleteGiftItem,
+  sendGiftDeliveryNotes,
+  setGiftWishlistOpen,
+} from "@/functions/gift-a-smile";
 import { useConfirmAction } from "@/hooks/use-confirm-action";
 import { DATE, DATE_TIME } from "@/lib/date-formats";
 import type { GiftCampaignView, GiftItemView } from "@/lib/gift-a-smile/schema";
@@ -135,6 +141,102 @@ function ItemList({
         </li>
       ))}
     </ul>
+  );
+}
+
+function ResultsSection({
+  campaign,
+  onChanged,
+}: {
+  campaign: GiftCampaignView;
+  onChanged: () => void;
+}) {
+  const [open, setOpen] = useState(false);
+  const sendNotes = useServerFn(sendGiftDeliveryNotes);
+  const noteAction = useConfirmAction<string>({
+    onConfirm: (campaignId) =>
+      asActionResult("giftCampaign.deliveryNote", () =>
+        sendNotes({ data: { campaignId } })
+      ),
+    onError: (message) =>
+      toast.error("Couldn't send the delivery note", { description: message }),
+    onSuccess: () => {
+      toast.success("Delivery note queued for the donors who are due it");
+      onChanged();
+    },
+  });
+  const startPublish = useEventCallback(() => setOpen(true));
+  const handleNoteOpenChange = useEventCallback((next: boolean) => {
+    if (!next) {
+      noteAction.cancel();
+    }
+  });
+  const published = campaign.resultsPublishedAt !== null;
+
+  return (
+    <RecordSection
+      action={
+        <Button
+          onClick={startPublish}
+          size="sm"
+          type="button"
+          variant="outline"
+        >
+          {published ? "Edit results" : "Publish results"}
+        </Button>
+      }
+      title="Results"
+    >
+      <div className="grid gap-3 rounded-lg border px-4 py-4 text-sm">
+        {published ? (
+          <p>
+            Published on{" "}
+            {format(new Date(campaign.resultsPublishedAt ?? 0), DATE_TIME)} with{" "}
+            {campaign.resultPhotos.length}{" "}
+            {campaign.resultPhotos.length === 1 ? "photo" : "photos"}.
+          </p>
+        ) : (
+          <p className="text-muted-foreground">
+            Publishing puts the season's totals and the approved group photos on
+            the website.
+          </p>
+        )}
+        {campaign.deliveryNoteSentAt === null ? (
+          <div>
+            <Button
+              disabled={!published}
+              onClick={() => noteAction.trigger(campaign.id)}
+              size="sm"
+              type="button"
+            >
+              Send delivery note
+            </Button>
+          </div>
+        ) : (
+          <p>
+            Delivery note sent on{" "}
+            {format(new Date(campaign.deliveryNoteSentAt), DATE_TIME)}.
+          </p>
+        )}
+      </div>
+      <ResultsFormDialog
+        campaign={campaign}
+        onOpenChange={setOpen}
+        onSaved={onChanged}
+        open={open}
+      />
+      <ConfirmDialog
+        confirmLabel="Send delivery note"
+        description="Every donor whose payment was kept gets one email saying the gifts were handed over, with the link to the photos. It is sent once."
+        loading={noteAction.isLoading}
+        loadingLabel="Sending..."
+        onConfirm={noteAction.confirm}
+        onOpenChange={handleNoteOpenChange}
+        open={noteAction.isOpen}
+        title="Send the delivery note?"
+        variant="default"
+      />
+    </RecordSection>
   );
 }
 
@@ -241,6 +343,9 @@ function CampaignBody({
               onEdit={editItem}
             />
           </RecordSection>
+          {campaign.status === "handed_over" ? (
+            <ResultsSection campaign={campaign} onChanged={onChanged} />
+          ) : null}
         </RecordDetailLayout>
       </div>
       <ItemFormDialog
@@ -284,6 +389,24 @@ function GiftCampaignRoute() {
       toast.success("Wishlist updated");
       reload();
     },
+  });
+  const close = useServerFn(closeGiftCampaign);
+  const closeAction = useConfirmAction<string>({
+    onConfirm: (campaignId) =>
+      asActionResult("giftCampaign.close", () =>
+        close({ data: { campaignId } })
+      ),
+    onError: (message) =>
+      toast.error("Couldn't close the wishlist", { description: message }),
+    onSuccess: () => {
+      toast.success("Wishlist closed");
+      reload();
+    },
+  });
+  const handleCloseOpenChange = useEventCallback((open: boolean) => {
+    if (!open) {
+      closeAction.cancel();
+    }
   });
   const startCreate = useEventCallback(() => {
     setCreating(true);
@@ -330,6 +453,15 @@ function GiftCampaignRoute() {
             variant="outline"
           >
             Back to draft
+          </Button>
+        ) : null}
+        {campaign.status === "open" ? (
+          <Button
+            onClick={() => closeAction.trigger(campaign.id)}
+            type="button"
+            variant="outline"
+          >
+            Close wishlist
           </Button>
         ) : null}
         <Button onClick={startEdit} type="button" variant="outline">
@@ -407,6 +539,17 @@ function GiftCampaignRoute() {
         title={
           opening ? "Open the wishlist?" : "Take the wishlist back to draft?"
         }
+        variant="default"
+      />
+      <ConfirmDialog
+        confirmLabel="Close wishlist"
+        description="Donors can no longer pay. Every Wish nobody paid for becomes Covered, so every child still gets their gift, and the buying list is final. This can't be undone."
+        loading={closeAction.isLoading}
+        loadingLabel="Closing..."
+        onConfirm={closeAction.confirm}
+        onOpenChange={handleCloseOpenChange}
+        open={closeAction.isOpen}
+        title="Close the wishlist?"
         variant="default"
       />
     </div>

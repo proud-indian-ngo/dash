@@ -23,6 +23,8 @@ export async function getPublicGiftSource(): Promise<PublicGiftSource> {
       handoverDates: giftCampaign.handoverDates,
       id: giftCampaign.id,
       opensAt: giftCampaign.opensAt,
+      resultPhotos: giftCampaign.resultPhotos,
+      resultsPublishedAt: giftCampaign.resultsPublishedAt,
       slug: giftCampaign.slug,
       status: giftCampaign.status,
       title: giftCampaign.title,
@@ -36,6 +38,7 @@ export async function getPublicGiftSource(): Promise<PublicGiftSource> {
   const wishes = await db
     .select({
       age: giftWish.age,
+      basketId: giftWish.basketId,
       item: giftWish.item,
       neighbourhood: giftWish.neighbourhood,
       pricePaise: giftWish.pricePaise,
@@ -53,10 +56,14 @@ export async function getPublicGiftSource(): Promise<PublicGiftSource> {
       closesAt: campaign.closesAt.getTime(),
       handoverDates: campaign.handoverDates,
       opensAt: campaign.opensAt.getTime(),
+      resultPhotos: campaign.resultsPublishedAt ? campaign.resultPhotos : null,
       slug: campaign.slug,
       status: campaign.status,
       title: campaign.title,
     },
-    wishes,
+    wishes: wishes.map(({ basketId, ...wish }) => ({
+      ...wish,
+      paidByDonor: basketId !== null && wish.state !== "held",
+    })),
   };
 }

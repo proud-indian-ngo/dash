@@ -126,6 +126,14 @@ const AUDITED_SERVER_FUNCTIONS = [
   "deleteGiftItem",
   "saveGiftWish",
   "withdrawGiftWish",
+  "closeGiftCampaign",
+  "decideGiftMessage",
+  "markGiftGroupBought",
+  "markGiftHandedOver",
+  "publishGiftResults",
+  "sendGiftDeliveryNotes",
+  "setGiftSubstituteNote",
+  "untickGiftWishBought",
   "confirmGiftWishImport",
 ];
 
@@ -181,6 +189,9 @@ const EXEMPT_SERVER_FUNCTIONS = [
   // Gift a Smile reads; the import preview checks a sheet and saves nothing.
   "getGiftCampaign",
   "listGiftWishes",
+  "getGiftBuyingList",
+  "getGiftHandoverList",
+  "listGiftMessages",
   "previewGiftWishImport",
 ];
 
@@ -195,6 +206,7 @@ const CLASSIFIED_API_POST_FILES = [
   "routes/api/gift-a-smile/baskets/$id/confirm.ts",
   "routes/api/gift-a-smile/baskets/$id/release.ts",
   "routes/api/gift-a-smile/baskets/index.ts",
+  "routes/api/gift-a-smile/handover-note.ts",
   "routes/api/jobs/$id/cancel.ts",
   "routes/api/jobs/$id/retry.ts",
   "routes/api/jobs/index.ts",

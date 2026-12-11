@@ -2,6 +2,7 @@ import { db } from "@pi-dash/db";
 import {
   giftBasket,
   giftBasketWish,
+  giftCampaign,
   giftWish,
 } from "@pi-dash/db/schema/private/gift-a-smile";
 import { renderNotificationEmail } from "@pi-dash/email";
@@ -9,11 +10,15 @@ import { sendEmail } from "@pi-dash/email/mailer";
 import type { getBossInstance } from "@pi-dash/jobs/boss-instance";
 import { withDefaultOutput } from "@pi-dash/jobs/handlers/create-handler";
 import type { GiftBasketJobPayload } from "@pi-dash/jobs/types";
-import { buildGiftDonorMessage } from "@pi-dash/shared/gift-a-smile";
-import { eq } from "drizzle-orm";
+import {
+  buildGiftDonorMessage,
+  giftNoticeCoversHandoverNote,
+} from "@pi-dash/shared/gift-a-smile";
+import { and, eq } from "drizzle-orm";
 import { createRequestLogger } from "evlog";
 
 import { expireGiftHolds, refundTakenWishes } from "./checkout";
+import { handoverNoteDue, handoverNoteOptOutUrl } from "./fulfilment";
 
 const REGISTERED_KEY = "__gift_a_smile_worker_registered__";
 
@@ -26,6 +31,7 @@ async function sendDonorMessage(basketId: string): Promise<string> {
   const [basket] = await db
     .select({
       email: giftBasket.donorEmail,
+      noticeVersion: giftBasket.noticeVersion,
       orderRef: giftBasket.orderRef,
       paymentId: giftBasket.paymentId,
       wants80g: giftBasket.wants80g,
@@ -49,6 +55,10 @@ async function sendDonorMessage(basketId: string): Promise<string> {
     .orderBy(giftWish.publicId);
   const message = buildGiftDonorMessage({
     funded: wishes.filter((wish) => wish.result === "funded"),
+    // Only a donor whose notice promised the note is offered the way out.
+    handoverNoteOptOutUrl: giftNoticeCoversHandoverNote(basket.noticeVersion)
+      ? handoverNoteOptOutUrl(basketId)
+      : null,
     refunded: wishes.filter((wish) => wish.result === "refunded"),
     wants80g: basket.wants80g,
   });
@@ -60,6 +70,46 @@ async function sendDonorMessage(basketId: string): Promise<string> {
     }),
     idempotencyKey: `gift-a-smile-paid-${basket.orderRef}`,
     subject: message.subject,
+    to: basket.email,
+  });
+  return result.status;
+}
+
+/**
+ * The one note after the handover: thanks, and the album of approved group
+ * photos. Sent on the notice the donor accepted at checkout, which says it
+ * will come; never to a donor who said no or whose notice did not say so.
+ */
+async function sendDeliveryNote(basketId: string): Promise<string> {
+  const [basket] = await db
+    .select({
+      email: giftBasket.donorEmail,
+      orderRef: giftBasket.orderRef,
+      photosUrl: giftCampaign.photosUrl,
+      title: giftCampaign.title,
+    })
+    .from(giftBasket)
+    .innerJoin(giftCampaign, eq(giftCampaign.id, giftBasket.campaignId))
+    // Checked again here: the donor may have said no since it was queued.
+    .where(and(eq(giftBasket.id, basketId), handoverNoteDue));
+  if (!basket) {
+    return "not_due";
+  }
+  if (!basket.photosUrl) {
+    return "no_photos";
+  }
+  const result = await sendEmail({
+    html: await renderNotificationEmail({
+      ctaLabel: "See the photos",
+      ctaUrl: basket.photosUrl,
+      heading: "Your gift has been handed over",
+      paragraphs: [
+        `The gifts of ${basket.title} have reached the children. Thank you for making one of them yours.`,
+        "The photos show the handover days as groups; to protect the children we do not share a photo of any one child.",
+      ],
+    }),
+    idempotencyKey: `gift-a-smile-delivered-${basket.orderRef}`,
+    subject: "Your Gift a Smile gift has been handed over",
     to: basket.email,
   });
   return result.status;
@@ -119,6 +169,12 @@ export async function registerGiftASmileWorker(
     "gift-a-smile-refund",
     withDefaultOutput<GiftBasketJobPayload>(
       basketJob("gift-a-smile-refund", refundTakenWishes)
+    )
+  );
+  await boss.work<GiftBasketJobPayload>(
+    "gift-a-smile-delivery-note",
+    withDefaultOutput<GiftBasketJobPayload>(
+      basketJob("gift-a-smile-delivery-note", sendDeliveryNote)
     )
   );
   await boss.work<GiftBasketJobPayload>(

@@ -83,6 +83,21 @@ States: Available, Held, Funded, Covered, Bought, Handed over. Withdrawn is a fl
 - Only an Available Wish can be withdrawn or change its Item.
 - Corrections to a child's details are allowed until the Campaign is handed over.
 
+## Messages and Cards
+
+- **Nothing a donor wrote prints unapproved.** A Message waits as `pending` until a coordinator approves, edits or drops it; the queue lists only paid Baskets. A typed sign-off is the donor's words too, so a line with one is queued even without a Message, and the Card says "A friend" unless that line was approved or edited. `flagGiftMessage` reads the Message and the typed sign-off, marks phone numbers, emails, links and handles and sorts those first. It only orders the queue: an unflagged Message still needs a person.
+- **A dropped Message becomes the standard greeting**, and the donor is not told. An edit is saved as the Card's words and approved in one step; the donor's own words stay on the Basket's row.
+- **`giftCardFor` decides what a Card prints**, for the PDF and nothing else: approved words with the donor's chosen sign-off, otherwise the standard greeting. A Covered Wish's Card is signed "Proud Indian", so no child can tell whose gift had a donor.
+- **Cards carry first names**, so `/api/gift-cards` needs a session with the permission, is never cached and is no part of the public API.
+
+## Close, buying and handover
+
+- **Close is a coordinator's action** and cannot be undone: every Available Wish becomes Covered. A Wish on Hold stays with its donor and is Covered if the Hold ends unpaid (`releaseHolds`), so no Wish is left Available after the close.
+- **The buying list is Funded and Covered Wishes together**, by Item and Neighbourhood. A line is ticked Bought as a whole; one child can be unticked, and a substitute is a note on the Wish. The Wish keeps its Item and price: the donor paid for what they saw.
+- **Handover is per Neighbourhood** and needs the wishlist closed and every gift there Bought. A gift for an absent child stays with the centre and counts as Handed over. When the last Neighbourhood is done the Campaign is Handed over.
+- **Results are published by hand** after the handover: totals computed from the Wishes (`buildGiftResults`) and group photos a coordinator lists by link. Only then does the feed carry `results`. Photos are links to images hosted elsewhere; the dashboard stores no handover photo.
+- **The delivery note goes once, on recorded consent.** The wishlist notice a donor accepts at checkout says they will get the confirmation and one note after the handover; that accepted, versioned notice is the consent. `GIFT_NOTICE_BEFORE_HANDOVER_NOTE` is the last version without that wording, so a Basket on it or on an earlier one gets no note (`handoverNoteDue`). The confirmation carries a signed link to `/api/gift-a-smile/handover-note`, where one button records the donor's no on the Basket; opening the link changes nothing, because mail scanners open links. `gift-a-smile-delivery-note` sends one email per Basket that is due it, after results are published, and checks again when it runs.
+
 ## Audit
 
 Writes are audited with ids and counts. A child's name, a sheet's cells and its file name never enter the audit ledger ([audit ledger](audit-log.md#metadata)). The Wishes list and the import preview are reads and are not audited: the list is the coordinator's working view, gated by the permission.
