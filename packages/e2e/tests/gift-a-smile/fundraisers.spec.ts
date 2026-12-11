@@ -26,6 +26,7 @@ const API = "/api/gift-a-smile";
 /** The stand-in key secret of `giftRazorpay` under the E2E fake. */
 const KEY_SECRET = "e2e-razorpay-key-secret";
 const ORGANISER = "ravi.organiser@example.com";
+const [QUITTER, WAITER] = ["asha.quits@example.com", "meena.waits@example.com"];
 const [W1, W2, W3] = ["e2eful01", "e2eful02", "e2eful03"];
 
 test.describe("Gift a Smile Fundraisers", () => {
@@ -264,6 +265,35 @@ test.describe("Gift a Smile Fundraisers", () => {
       });
     });
 
+    let waiting = "";
+    await test.step("a page closed before approval is deleted, never public", async () => {
+      const unread = async (email: string, title: string) => {
+        const created = await visitor.post(`${API}/fundraisers`, {
+          data: { ...body, email, title },
+        });
+        expect(created.status()).toBe(202);
+        const made = await giftFixture<{ slug: string; token: string }>(
+          "fundraiser",
+          email
+        );
+        expect((await visitor.get(`${manage}/${made.token}`)).status()).toBe(
+          200
+        );
+        return made;
+      };
+      const quit = await unread(QUITTER, "Asha's Unread Page");
+      const closed = await visitor.patch(`${manage}/${quit.token}`, {
+        data: { close: true, title: "Never read by anyone" },
+      });
+      expect(closed.status()).toBe(200);
+      expect(await closed.json()).toMatchObject({ status: "closed" });
+      expect(
+        (await visitor.get(`${API}/fundraisers/${quit.slug}`)).status()
+      ).toBe(404);
+      expect((await visitor.get(`${manage}/${quit.token}`)).status()).toBe(404);
+      waiting = (await unread(WAITER, "Meena's Waiting Page")).slug;
+    });
+
     await test.step("closing the wishlist ends the Fundraiser", async () => {
       await page.goto("/gift-a-smile");
       await page.getByRole("button", { name: "Close wishlist" }).click();
@@ -280,6 +310,9 @@ test.describe("Gift a Smile Fundraisers", () => {
         data: { title: "Too late" },
       });
       expect(late.status()).toBe(409);
+      expect(
+        (await visitor.get(`${API}/fundraisers/${waiting}`)).status()
+      ).toBe(404);
       expect(
         (await visitor.post(`${API}/fundraisers`, { data: body })).status()
       ).toBe(403);

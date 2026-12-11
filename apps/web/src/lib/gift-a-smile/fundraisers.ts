@@ -253,7 +253,8 @@ export async function managedFundraiser(
 /**
  * `PATCH fundraisers/manage/:token`. Before approval an edit changes the
  * page itself, since a coordinator has yet to read it. On a live page it
- * waits as a pending edit. Close is final.
+ * waits as a pending edit. Close is final, and deletes a page that was never
+ * approved, since a closed page is public.
  */
 export async function patchManagedFundraiser(
   token: string,
@@ -271,6 +272,15 @@ export async function patchManagedFundraiser(
     }
     if (row.status === "closed") {
       return "closed" as const;
+    }
+    if (patch.close && row.status !== "live") {
+      await tx.delete(giftFundraiser).where(eq(giftFundraiser.id, row.id));
+      return {
+        ...row,
+        pendingStory: null,
+        pendingTitle: null,
+        status: "closed" as const,
+      };
     }
     if (patch.close) {
       await tx
@@ -303,8 +313,11 @@ export async function patchManagedFundraiser(
       .where(eq(giftFundraiser.id, row.id));
     return "ok" as const;
   });
-  if (outcome !== "ok") {
+  if (outcome === null || outcome === "closed") {
     return outcome;
+  }
+  if (outcome !== "ok") {
+    return await managedView(outcome);
   }
   const [row] = await db.select().from(giftFundraiser).where(byToken(token));
   return row ? await managedView(row) : null;
@@ -438,7 +451,8 @@ type Tx = Parameters<Parameters<typeof db.transaction>[0]>[0];
 
 /**
  * Ends Fundraisers: one a coordinator closes, or all of a Campaign when its
- * wishlist closes. Only pages that were public get the final count.
+ * wishlist closes. A closed page is public, so one never approved is deleted
+ * instead; only pages that were live get the final count.
  */
 export async function endFundraisers(
   tx: Tx,
@@ -459,21 +473,33 @@ export async function endFundraisers(
   if (open.length === 0) {
     return 0;
   }
-  await tx
-    .update(giftFundraiser)
-    .set({
-      pendingStory: null,
-      pendingTitle: null,
-      status: "closed",
-      updatedAt: new Date(),
-    })
-    .where(
+  const live = open.filter((row) => row.status === "live");
+  const unread = open.filter((row) => row.status !== "live");
+  if (unread.length > 0) {
+    await tx.delete(giftFundraiser).where(
       inArray(
         giftFundraiser.id,
-        open.map((row) => row.id)
+        unread.map((row) => row.id)
       )
     );
-  for (const row of open.filter((entry) => entry.status === "live")) {
+  }
+  if (live.length > 0) {
+    await tx
+      .update(giftFundraiser)
+      .set({
+        pendingStory: null,
+        pendingTitle: null,
+        status: "closed",
+        updatedAt: new Date(),
+      })
+      .where(
+        inArray(
+          giftFundraiser.id,
+          live.map((row) => row.id)
+        )
+      );
+  }
+  for (const row of live) {
     await enqueue(
       "gift-a-smile-fundraiser-email",
       { fundraiserId: row.id, kind: "closed" },
