@@ -31,7 +31,7 @@ export function WhatsappOptOutDialog({
 
           <p className="mt-1">
             If you opt out, you will be removed from all the Whatsapp group even
-            if you are a part of group(s) currently?
+            if you are a part of group(s) currently.
           </p>
         </>
       }
