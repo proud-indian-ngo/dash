@@ -21,7 +21,20 @@ export function WhatsappOptOutDialog({
     <ConfirmDialog
       cancelLabel={cancelLabel}
       confirmLabel={confirmLabel}
-      description="All of Proud Indian's communication with volunteers happens on WhatsApp: event details, last-minute changes and team updates go to your team and event groups. Being in these groups is important for every volunteer. Without them, you'll miss everything we send."
+      description={
+        <>
+          <p>
+            All of Proud Indian's communication with volunteers happens on
+            WhatsApp, including event details, last-minute changes and team
+            updates. Being in these groups is important for every volunteer.
+          </p>
+
+          <p className="mt-1">
+            If you opt out, you will be removed from all the Whatsapp group even
+            if you are a part of group(s) currently?
+          </p>
+        </>
+      }
       onConfirm={onConfirm}
       onOpenChange={onOpenChange}
       open={open}
