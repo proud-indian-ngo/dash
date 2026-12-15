@@ -143,7 +143,7 @@ cat > "$E2E_COMPOSE_FILE" <<YAML
 name: ${COMPOSE_PROJECT}
 services:
   postgres-test:
-    image: postgres:18
+    image: postgres:19
     container_name: ${TEST_CONTAINER}
     environment:
       POSTGRES_DB: pi-dash-test

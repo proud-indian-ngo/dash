@@ -123,7 +123,7 @@ EOF
 name: pi-dash-wt${WORKTREE_ID}
 services:
   postgres:
-    image: postgres:18
+    image: pgautoupgrade/pgautoupgrade:19-trixie
     container_name: ${DB_CONTAINER}
     environment:
       POSTGRES_DB: pi-dash
