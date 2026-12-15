@@ -62,9 +62,11 @@ function NewKalakritiEditionRoute() {
       year: "",
     },
     onSubmit: async ({ value }) => {
-      if (
-        !(value.eventDate && value.ageCutoffDate && value.registrationCloseDate)
-      ) {
+      if (!(
+        value.eventDate &&
+        value.ageCutoffDate &&
+        value.registrationCloseDate
+      )) {
         return;
       }
       const editionId = uuidv7();

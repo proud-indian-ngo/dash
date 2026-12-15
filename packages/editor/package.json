@@ -34,7 +34,7 @@
     "@platejs/slash-command": "catalog:",
     "@platejs/table": "catalog:",
     "@platejs/toggle": "catalog:",
-    "@radix-ui/react-toolbar": "^1.2.1",
+    "@radix-ui/react-toolbar": "^1.2.4",
     "@udecode/cn": "^52.3.4",
     "class-variance-authority": "^0.7.1",
     "cmdk": "^1.1.1",

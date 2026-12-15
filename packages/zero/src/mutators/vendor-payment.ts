@@ -785,12 +785,10 @@ export const vendorPaymentMutators = {
       assertEntityExists(entity, "Vendor payment");
       assertNotVoided(entity);
       // The programme lead rejects a pending request waiting for them.
-      if (
-        !(
-          can(ctx, "requests.approve") ||
-          (await assertIsWaitingLead(tx, ctx, entity))
-        )
-      ) {
+      if (!(
+        can(ctx, "requests.approve") ||
+        (await assertIsWaitingLead(tx, ctx, entity))
+      )) {
         return;
       }
       // Review applies only to pending requests, even for admins who can edit

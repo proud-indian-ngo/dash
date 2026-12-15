@@ -83,11 +83,9 @@ function ImageUploadForm({
   const form = useForm({
     defaultValues: { alt: "" },
     onSubmit: async ({ value }) => {
-      if (
-        !(
-          file && (ALLOWED_IMAGE_TYPES as readonly string[]).includes(file.type)
-        )
-      ) {
+      if (!(
+        file && (ALLOWED_IMAGE_TYPES as readonly string[]).includes(file.type)
+      )) {
         toast.error("Choose a JPEG, PNG, WebP or GIF image");
         return;
       }

@@ -285,12 +285,10 @@ export const eventUpdateMutators = {
       if (!isOwnPendingOrRejected) {
         // Permission: delete_all or own author + delete_own
         const isAuthor = existing.createdBy === ctx.userId;
-        if (
-          !(
-            can(ctx, "event_updates.delete_all") ||
-            (isAuthor && can(ctx, "event_updates.delete_own"))
-          )
-        ) {
+        if (!(
+          can(ctx, "event_updates.delete_all") ||
+          (isAuthor && can(ctx, "event_updates.delete_own"))
+        )) {
           throw new Error("Unauthorized");
         }
       }
@@ -393,12 +391,10 @@ export const eventUpdateMutators = {
 
       // Permission: edit_all or own author + edit_own
       const isAuthor = existing.createdBy === ctx.userId;
-      if (
-        !(
-          can(ctx, "event_updates.edit_all") ||
-          (isAuthor && can(ctx, "event_updates.edit_own"))
-        )
-      ) {
+      if (!(
+        can(ctx, "event_updates.edit_all") ||
+        (isAuthor && can(ctx, "event_updates.edit_own"))
+      )) {
         throw new Error("Unauthorized");
       }
 

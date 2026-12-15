@@ -88,9 +88,9 @@ export const getVendorDetails = createServerFn({ method: "POST" })
     }
     const permissions = await permissionsOf(context.session);
     const row = await findVendor(data.vendorId);
-    if (
-      !(row && canViewVendorDetails(permissions, context.session.user.id, row))
-    ) {
+    if (!(
+      row && canViewVendorDetails(permissions, context.session.user.id, row)
+    )) {
       throw new HttpError(403, "Forbidden");
     }
     return {

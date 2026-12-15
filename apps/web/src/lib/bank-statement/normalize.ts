@@ -115,13 +115,11 @@ export function parseStatementAmount(text: string): AmountCell {
     value = value.slice(1).trim();
   }
   value = value.replace(CURRENCY, "").replaceAll(" ", "");
-  if (
-    !(
-      PLAIN.test(value) ||
-      INDIAN_GROUPED.test(value) ||
-      INTERNATIONAL_GROUPED.test(value)
-    )
-  ) {
+  if (!(
+    PLAIN.test(value) ||
+    INDIAN_GROUPED.test(value) ||
+    INTERNATIONAL_GROUPED.test(value)
+  )) {
     return { error: "Not a number; write it like 1,00,000.50" };
   }
   const paise = tryRupeesToPaise(value.replaceAll(",", ""));

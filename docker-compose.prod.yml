@@ -84,7 +84,7 @@ services:
     restart: unless-stopped
 
   zero-cache:
-    image: rocicorp/zero:1.12.0
+    image: rocicorp/zero:1.13.0
     expose:
       - 4848
     environment:

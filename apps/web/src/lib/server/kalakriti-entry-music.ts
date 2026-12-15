@@ -48,12 +48,10 @@ export async function authorizeKalakritiEntryMusicUpload({
 }): Promise<void> {
   const role = user.role ?? "unoriented_volunteer";
   const permissions = await resolvePermissions(role);
-  if (
-    !(
-      permissions.includes("kalakriti.admin") ||
-      permissions.includes("kalakriti.view")
-    )
-  ) {
+  if (!(
+    permissions.includes("kalakriti.admin") ||
+    permissions.includes("kalakriti.view")
+  )) {
     throw new PrivateMediaAccessError(403, "Forbidden");
   }
 

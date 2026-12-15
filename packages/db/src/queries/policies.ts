@@ -148,12 +148,10 @@ export async function safeguardingBlocks(
     .innerJoin(team, eq(team.id, teamEvent.teamId))
     .where(eq(teamEvent.id, eventId))
     .limit(1);
-  if (
-    !(
-      event &&
-      (event.managementDomain === "kalakriti" || event.worksWithChildren)
-    )
-  ) {
+  if (!(
+    event &&
+    (event.managementDomain === "kalakriti" || event.worksWithChildren)
+  )) {
     return false;
   }
   const versionIds = await gatingVersionsInForce(today);

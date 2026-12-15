@@ -41,12 +41,10 @@ export async function handleKalakritiIdCards(
     year: year.data,
   });
   if (!access) return Response.json({ error: "Not found" }, { status: 404 });
-  if (
-    !(
-      access.isGlobalAdmin ||
-      access.membership?.responsibilities.includes("edition_admin")
-    )
-  ) {
+  if (!(
+    access.isGlobalAdmin ||
+    access.membership?.responsibilities.includes("edition_admin")
+  )) {
     return Response.json({ error: "Forbidden" }, { status: 403 });
   }
   const log = createRequestLogger({

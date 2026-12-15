@@ -65,9 +65,9 @@ async function sendDonorWhatsApp(
     text: string;
   }
 ): Promise<string> {
-  if (
-    !(basket.whatsappOptIn && giftNoticeCoversWhatsApp(basket.noticeVersion))
-  ) {
+  if (!(
+    basket.whatsappOptIn && giftNoticeCoversWhatsApp(basket.noticeVersion)
+  )) {
     return "not_opted_in";
   }
   if (!basket.phone) {

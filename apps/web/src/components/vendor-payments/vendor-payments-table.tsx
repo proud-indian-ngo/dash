@@ -525,14 +525,12 @@ export function VendorPaymentsTable({
         );
         // Nobody approves a request they raised, unless they are the sole
         // finance approver.
-        if (
-          !(
-            showReview &&
-            request.status === "pending" &&
-            !voided &&
-            (soleFinanceApprover || request.userId !== currentUserId)
-          )
-        ) {
+        if (!(
+          showReview &&
+          request.status === "pending" &&
+          !voided &&
+          (soleFinanceApprover || request.userId !== currentUserId)
+        )) {
           return actions;
         }
         return (

@@ -53,9 +53,9 @@ export async function verifyReceiptLink(
     return { status: "limited" };
   }
   const receiptId = z.uuid().safeParse(input.receiptId);
-  if (
-    !(receiptId.success && isReceiptVerifySignature(receiptId.data, input.sig))
-  ) {
+  if (!(
+    receiptId.success && isReceiptVerifySignature(receiptId.data, input.sig)
+  )) {
     return { status: "invalid" };
   }
   const facts = await deps.loadFacts(receiptId.data);

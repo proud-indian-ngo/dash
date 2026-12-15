@@ -60,12 +60,10 @@ export async function loadContacts(
   const permissions = await deps.resolvePermissions(
     session.user.role ?? "unoriented_volunteer"
   );
-  if (
-    !(
-      permissions.includes(access.permission) ||
-      (await deps.isTeamLead(scope.teamId, session.user.id))
-    )
-  ) {
+  if (!(
+    permissions.includes(access.permission) ||
+    (await deps.isTeamLead(scope.teamId, session.user.id))
+  )) {
     return {};
   }
   const rows = await deps.listContacts(scopeId);

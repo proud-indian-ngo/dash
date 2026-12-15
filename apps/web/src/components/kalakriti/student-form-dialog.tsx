@@ -300,12 +300,10 @@ function StudentForm({
     onSubmit: async ({ value }) => {
       setSubmissionError(null);
       if (!canSubmit) return;
-      if (
-        !(
-          value.dateOfBirth &&
-          (value.gender === "female" || value.gender === "male")
-        )
-      ) {
+      if (!(
+        value.dateOfBirth &&
+        (value.gender === "female" || value.gender === "male")
+      )) {
         return;
       }
 

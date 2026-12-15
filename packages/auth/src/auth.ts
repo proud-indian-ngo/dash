@@ -291,13 +291,11 @@ function getRegisterEventId(ctx: AuthHookContext): string | undefined {
     "x-register-event-id"
   );
   const sig = getRegisterField(ctx, "registerEventSig", "x-register-event-sig");
-  if (
-    !(
-      eventId &&
-      sig &&
-      verifyEventSignupLink(env.EVENT_SIGNUP_LINK_SECRET, eventId, sig)
-    )
-  ) {
+  if (!(
+    eventId &&
+    sig &&
+    verifyEventSignupLink(env.EVENT_SIGNUP_LINK_SECRET, eventId, sig)
+  )) {
     return;
   }
   return eventId;
