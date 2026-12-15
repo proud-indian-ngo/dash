@@ -244,12 +244,13 @@ See [backups.md](docs/backups.md). Access, reviews, leavers and incidents are in
 
 ## Postgres major upgrades
 
-The `pgautoupgrade` image upgrades a volume from an older major in place with `pg_upgrade --link`, reindexes, then serves normally. A successful upgrade deletes the old major's directory, so the backup is the only way back.
+The official `postgres` image can't open an older major's data. For the upgrade, swap in the community `pgautoupgrade/pgautoupgrade:<n>-trixie` image: it upgrades the volume in place with `pg_upgrade --link`, reindexes, then serves normally. Use `-trixie`, since Alpine's musl collations differ from the glibc ones the data has. A successful upgrade deletes the old major's directory, so the backup is the only way back.
 
-1. Stop web and zero-cache. `pg_upgrade` carries Zero's replication slot across only once zero-cache has consumed all WAL, so nothing may write.
+1. Stop web, then zero-cache once it has caught up. `pg_upgrade` refuses a logical replication slot that hasn't consumed all WAL, so nothing may write. A stale slot, such as a dev worktree's, can be dropped instead; zero-cache then resyncs.
 2. Take a backup from the Backups tab in Dokploy.
-3. Deploy the Compose stack with the new image tag and watch the Postgres log for `Upgrade to PostgreSQL <n> complete`. An interrupted upgrade leaves the old data untouched but refuses to start until `/var/lib/postgresql/<n>` is deleted.
+3. Deploy the Compose stack with the `pgautoupgrade` image and watch the Postgres log for `Upgrade to PostgreSQL <n> complete`. An interrupted upgrade leaves the old data untouched but refuses to start until `/var/lib/postgresql/<n>` is deleted.
 4. Start zero-cache, then web. zero-cache resumes on its existing replica.
+5. Set the image back to `postgres:<n>.<minor>` and redeploy. Both images run the same build, so this is a plain restart.
 
 The reindex skips the `grant_agreement` exclusion index, which can't be rebuilt concurrently. It indexes no collatable columns, so it needs no rebuild.
 

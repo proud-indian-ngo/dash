@@ -2,8 +2,7 @@ name: pi-dash
 
 services:
   postgres:
-    # Upgrades a volume from an older major in place
-    image: pgautoupgrade/pgautoupgrade:19-trixie
+    image: postgres:19
     container_name: pi-dash-postgres
     environment:
       POSTGRES_DB: pi-dash
