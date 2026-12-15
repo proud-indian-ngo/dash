@@ -111,9 +111,9 @@ export function useVoteReauth(): {
       try {
         return await action();
       } catch (error) {
-        if (
-          !(error instanceof Error && error.message === VOTE_REAUTH_MESSAGE)
-        ) {
+        if (!(
+          error instanceof Error && error.message === VOTE_REAUTH_MESSAGE
+        )) {
           throw error;
         }
         if (!(await askForPassword())) {

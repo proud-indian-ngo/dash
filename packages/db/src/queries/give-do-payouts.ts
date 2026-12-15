@@ -165,15 +165,13 @@ export async function validateGiveDoPayoutLinks(
   for (const identity of identities) {
     const gift = giftsById.get(identity.contributionId);
     const item = itemById.get(identity.externalId);
-    if (
-      !(
-        gift &&
-        item &&
-        gift.channel === "give_do" &&
-        gift.orgAccountId === orgAccountId &&
-        gift.amountPaise === item.creditPaise + item.feePaise
-      )
-    ) {
+    if (!(
+      gift &&
+      item &&
+      gift.channel === "give_do" &&
+      gift.orgAccountId === orgAccountId &&
+      gift.amountPaise === item.creditPaise + item.feePaise
+    )) {
       throw new GiveDoPayoutInputError(
         "A recorded donation differs from this payout's amount, channel or account. Resolve it before importing the payout."
       );

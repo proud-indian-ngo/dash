@@ -56,13 +56,11 @@ interface VendorPaymentInvoiceSectionProps {
 }
 
 function ReviewedBy({ request }: { request: VendorPaymentWithRelations }) {
-  if (
-    !(
-      request.status === "completed" &&
-      request.invoiceReviewer &&
-      request.invoiceReviewedAt
-    )
-  ) {
+  if (!(
+    request.status === "completed" &&
+    request.invoiceReviewer &&
+    request.invoiceReviewedAt
+  )) {
     return null;
   }
   return (

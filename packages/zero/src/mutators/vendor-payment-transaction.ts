@@ -199,9 +199,9 @@ export const vendorPaymentTransactionMutators = {
       const vendorPayment = await tx.run(
         zql.vendorPayment.where("id", vpId).one()
       );
-      if (
-        !(vendorPayment && PAYABLE_STATUSES.has(vendorPayment.status as string))
-      ) {
+      if (!(
+        vendorPayment && PAYABLE_STATUSES.has(vendorPayment.status as string)
+      )) {
         throw new Error(
           "Cannot approve transaction: parent vendor payment is not approved"
         );

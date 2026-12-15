@@ -135,18 +135,16 @@ export async function seedKalakritiPerformance() {
     .from(user)
     .where(eq(user.email, KALAKRITI_ACTORS.overallEventsLead.email))
     .limit(1);
-  if (
-    !(
-      admin &&
-      guardianActor &&
-      liaisonActor &&
-      editionAdminActor &&
-      coordinatorActor &&
-      categoryActor &&
-      eventsActor &&
-      owningTeam
-    )
-  ) {
+  if (!(
+    admin &&
+    guardianActor &&
+    liaisonActor &&
+    editionAdminActor &&
+    coordinatorActor &&
+    categoryActor &&
+    eventsActor &&
+    owningTeam
+  )) {
     throw new Error(
       "Performance fixture requires the seeded admin, actors and team"
     );

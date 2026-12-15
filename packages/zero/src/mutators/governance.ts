@@ -759,11 +759,9 @@ export const deedVersionMutators = {
         if (!document) {
           throw new Error("The document isn't in the vault");
         }
-        if (
-          !(
-            document.kind === "trust_deed" || document.kind === "deed_amendment"
-          )
-        ) {
+        if (!(
+          document.kind === "trust_deed" || document.kind === "deed_amendment"
+        )) {
           throw new Error("Link a trust deed or a deed of amendment.");
         }
       }

@@ -417,12 +417,10 @@ export function assertCanDelete(
   hasDeleteAll: boolean,
   hasDeleteOwn: boolean
 ) {
-  if (
-    !(
-      hasDeleteAll ||
-      (hasDeleteOwn && entity.userId === userId && entity.status === "pending")
-    )
-  ) {
+  if (!(
+    hasDeleteAll ||
+    (hasDeleteOwn && entity.userId === userId && entity.status === "pending")
+  )) {
     throw new Error("Unauthorized");
   }
 }

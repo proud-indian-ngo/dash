@@ -224,13 +224,11 @@ function chunks(keys: string[]): string[][] {
 
 /** Null when the backup bucket isn't configured. */
 function defaultDeps(): BackupR2Deps | null {
-  if (
-    !(
-      env.R2_BACKUP_BUCKET_NAME &&
-      env.R2_BACKUP_ACCESS_KEY &&
-      env.R2_BACKUP_SECRET_ACCESS_KEY
-    )
-  ) {
+  if (!(
+    env.R2_BACKUP_BUCKET_NAME &&
+    env.R2_BACKUP_ACCESS_KEY &&
+    env.R2_BACKUP_SECRET_ACCESS_KEY
+  )) {
     return null;
   }
   const source = r2Credentials();

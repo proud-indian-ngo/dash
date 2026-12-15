@@ -175,13 +175,11 @@ function parseEditionDates(args: {
   const eventStart = new Date(`${args.eventDate}T00:00:00+05:30`).getTime();
   const eventDate = new Date(`${args.eventDate}T00:00:00Z`).getTime();
   const ageCutoffDate = new Date(`${args.ageCutoffDate}T00:00:00Z`).getTime();
-  if (
-    !(
-      Number.isFinite(eventStart) &&
-      Number.isFinite(eventDate) &&
-      Number.isFinite(ageCutoffDate)
-    )
-  ) {
+  if (!(
+    Number.isFinite(eventStart) &&
+    Number.isFinite(eventDate) &&
+    Number.isFinite(ageCutoffDate)
+  )) {
     throw new Error("Invalid event date");
   }
   if (args.plannedRegistrationCloseAt >= eventStart) {

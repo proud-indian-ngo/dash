@@ -264,17 +264,15 @@ function ReimbursementFormInner({
     isEdit || "bankAccountName" in (initialValues ?? {})
   );
   useEffect(() => {
-    if (
-      !(
-        defaultBankAccount &&
-        shouldApplyDefaultBankAccount({
-          currentId: form.getFieldValue("bankAccountId"),
-          defaultAccount: defaultBankAccount,
-          enabled: followsDefaultBankAccount,
-          pickedByUser: bankAccountPickedByUser.current,
-        })
-      )
-    ) {
+    if (!(
+      defaultBankAccount &&
+      shouldApplyDefaultBankAccount({
+        currentId: form.getFieldValue("bankAccountId"),
+        defaultAccount: defaultBankAccount,
+        enabled: followsDefaultBankAccount,
+        pickedByUser: bankAccountPickedByUser.current,
+      })
+    )) {
       return;
     }
     // A default, not an edit: leave the fields untouched and unvalidated.

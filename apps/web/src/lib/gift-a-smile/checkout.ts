@@ -954,19 +954,17 @@ export async function confirmBasket(
   if (!basket) {
     return { kind: "not_found" };
   }
-  if (
-    !(
-      parsed.success &&
-      razorpay &&
-      basket.orderId === parsed.data.razorpay_order_id &&
-      validCheckoutSignature(
-        parsed.data.razorpay_order_id,
-        parsed.data.razorpay_payment_id,
-        parsed.data.razorpay_signature,
-        razorpay.keySecret
-      )
+  if (!(
+    parsed.success &&
+    razorpay &&
+    basket.orderId === parsed.data.razorpay_order_id &&
+    validCheckoutSignature(
+      parsed.data.razorpay_order_id,
+      parsed.data.razorpay_payment_id,
+      parsed.data.razorpay_signature,
+      razorpay.keySecret
     )
-  ) {
+  )) {
     return { kind: "invalid_signature" };
   }
   if (!basket.paymentId) {

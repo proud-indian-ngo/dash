@@ -56,12 +56,9 @@ async function assertCanManageSignupLink(
   }
   const edition = await deps.findEdition(eventId);
   if (edition || event.managementDomain === "kalakriti") {
-    if (
-      !(
-        edition &&
-        (await deps.canManageEditionVolunteers(session, edition.year))
-      )
-    ) {
+    if (!(
+      edition && (await deps.canManageEditionVolunteers(session, edition.year))
+    )) {
       throw new HttpError(403, "Forbidden");
     }
     if (edition.lifecycle === "archived") {
@@ -72,12 +69,10 @@ async function assertCanManageSignupLink(
   const permissions = await deps.resolvePermissions(
     session.user.role ?? "unoriented_volunteer"
   );
-  if (
-    !(
-      permissions.includes("events.manage_members") ||
-      (await deps.isTeamLead(event.teamId, session.user.id))
-    )
-  ) {
+  if (!(
+    permissions.includes("events.manage_members") ||
+    (await deps.isTeamLead(event.teamId, session.user.id))
+  )) {
     throw new HttpError(403, "Forbidden");
   }
   return event;

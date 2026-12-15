@@ -336,9 +336,11 @@ function assertCanCollectPayeeSignature(
   entity: { status: null | string; userId: string }
 ) {
   const isOwner = entity.userId === ctx.userId;
-  if (
-    !(isOwner || can(ctx, "finance.manage") || can(ctx, "requests.approve"))
-  ) {
+  if (!(
+    isOwner ||
+    can(ctx, "finance.manage") ||
+    can(ctx, "requests.approve")
+  )) {
     throw new Error("Unauthorized");
   }
   if (entity.status === "approved") {
@@ -739,9 +741,11 @@ export const reimbursementMutators = {
       assertEntityExists(entity, "Reimbursement");
       assertNotVoided(entity);
       const isOwner = entity.userId === ctx.userId;
-      if (
-        !(isOwner || can(ctx, "finance.manage") || can(ctx, "requests.approve"))
-      ) {
+      if (!(
+        isOwner ||
+        can(ctx, "finance.manage") ||
+        can(ctx, "requests.approve")
+      )) {
         throw new Error("Unauthorized");
       }
       if (entity.status !== "approved") {
@@ -844,12 +848,10 @@ export const reimbursementMutators = {
       );
       assertEntityExists(lineItem, "Line item");
       const limitPaise = await readCashVoucherLimit(tx);
-      if (
-        !(
-          lineItem.generateVoucher &&
-          qualifiesForCashVoucher(lineItem.amountPaise, limitPaise)
-        )
-      ) {
+      if (!(
+        lineItem.generateVoucher &&
+        qualifiesForCashVoucher(lineItem.amountPaise, limitPaise)
+      )) {
         throw new Error("Only cash voucher items take a payee signature");
       }
       if (!lineItem.payeeName) {
