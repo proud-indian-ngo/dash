@@ -6,10 +6,8 @@ x-db-url: &db-url postgres://${POSTGRES_USER:-postgres}:${POSTGRES_PASSWORD}@tai
 services:
   postgres:
     # Pinned to the patch release so an upgrade is a deliberate, planned restart.
-    # pgautoupgrade runs pg_upgrade on a volume from an older major, then
-    # serves like postgres:19 (DEPLOYMENT.md#postgres-major-upgrades). Keep
-    # -trixie: alpine's musl collations differ from the glibc ones the data has.
-    image: pgautoupgrade/pgautoupgrade:19.0-trixie
+    # A major upgrade follows DEPLOYMENT.md#postgres-major-upgrades.
+    image: postgres:19.0
     environment:
       TZ: Asia/Kolkata
       POSTGRES_DB: ${POSTGRES_DB:-pi-dash}
