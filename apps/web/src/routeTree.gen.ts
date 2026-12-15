@@ -27,6 +27,7 @@ import { Route as AppDataRequestsRouteImport } from './routes/_app/data-requests
 import { Route as AppDonorsRouteRouteImport } from './routes/_app/donors/route'
 import { Route as AppEventsRouteRouteImport } from './routes/_app/events/route'
 import { Route as AppExportRouteImport } from './routes/_app/export'
+import { Route as AppGiftASmileRouteRouteImport } from './routes/_app/gift-a-smile/route'
 import { Route as AppGovernanceRouteRouteImport } from './routes/_app/governance/route'
 import { Route as AppIncomeRouteRouteImport } from './routes/_app/income/route'
 import { Route as AppJobsRouteImport } from './routes/_app/jobs'
@@ -50,6 +51,8 @@ import { Route as ApiAuditPackRouteImport } from './routes/api/audit-pack'
 import { Route as ApiAvatarRouteImport } from './routes/api/avatar'
 import { Route as ApiClearCacheRouteImport } from './routes/api/clear-cache'
 import { Route as ApiFinancialExportRouteImport } from './routes/api/financial-export'
+import { Route as ApiGiftBlockExportRouteImport } from './routes/api/gift-block-export'
+import { Route as ApiGiftCardsRouteImport } from './routes/api/gift-cards'
 import { Route as ApiHealthRouteImport } from './routes/api/health'
 import { Route as ApiMcpRouteImport } from './routes/api/mcp'
 import { Route as ApiVersionRouteImport } from './routes/api/version'
@@ -58,6 +61,15 @@ import { Route as AppDonorsIndexRouteImport } from './routes/_app/donors/index'
 import { Route as AppEventsIndexRouteImport } from './routes/_app/events/index'
 import { Route as AppEventsIdRouteImport } from './routes/_app/events/$id'
 import { Route as AppFinanceBudgetsRouteImport } from './routes/_app/finance/budgets'
+import { Route as AppGiftASmileIndexRouteImport } from './routes/_app/gift-a-smile/index'
+import { Route as AppGiftASmileAttentionRouteImport } from './routes/_app/gift-a-smile/attention'
+import { Route as AppGiftASmileBuyingRouteImport } from './routes/_app/gift-a-smile/buying'
+import { Route as AppGiftASmileCompaniesRouteImport } from './routes/_app/gift-a-smile/companies'
+import { Route as AppGiftASmileFundraisersRouteImport } from './routes/_app/gift-a-smile/fundraisers'
+import { Route as AppGiftASmileHandoverRouteImport } from './routes/_app/gift-a-smile/handover'
+import { Route as AppGiftASmileImportRouteImport } from './routes/_app/gift-a-smile/import'
+import { Route as AppGiftASmileMessagesRouteImport } from './routes/_app/gift-a-smile/messages'
+import { Route as AppGiftASmileWishesRouteImport } from './routes/_app/gift-a-smile/wishes'
 import { Route as AppGovernanceIndexRouteImport } from './routes/_app/governance/index'
 import { Route as AppGovernanceComplianceRouteImport } from './routes/_app/governance/compliance'
 import { Route as AppGovernanceDeclarationsRouteImport } from './routes/_app/governance/declarations'
@@ -105,6 +117,9 @@ import { Route as ApiDonationCertificatesCertificateIdRouteImport } from './rout
 import { Route as ApiDonationFilingsFilingIdRouteImport } from './routes/api/donation-filings/$filingId'
 import { Route as ApiEmailUnsubscribeRouteImport } from './routes/api/email/unsubscribe'
 import { Route as ApiEmailWebhookRouteImport } from './routes/api/email/webhook'
+import { Route as ApiGiftASmileFeedRouteImport } from './routes/api/gift-a-smile/feed'
+import { Route as ApiGiftASmileHandoverNoteRouteImport } from './routes/api/gift-a-smile/handover-note'
+import { Route as ApiGiftASmileStatusRouteImport } from './routes/api/gift-a-smile/status'
 import { Route as ApiHealthReplicationRouteImport } from './routes/api/health/replication'
 import { Route as ApiJobsIndexRouteImport } from './routes/api/jobs/index'
 import { Route as ApiJobsIdRouteImport } from './routes/api/jobs/$id'
@@ -155,6 +170,11 @@ import { Route as AppKalakritiYearVolunteersRouteImport } from './routes/_app/ka
 import { Route as AppSettingsRolesIndexRouteImport } from './routes/_app/settings/roles/index'
 import { Route as AppSettingsRolesRoleIdRouteImport } from './routes/_app/settings/roles/$roleId'
 import { Route as AppWhatsappGroupsGroupIdJoinRouteImport } from './routes/_app/whatsapp-groups/$groupId.join'
+import { Route as ApiGiftASmileBasketsIndexRouteImport } from './routes/api/gift-a-smile/baskets/index'
+import { Route as ApiGiftASmileFundraisersIndexRouteImport } from './routes/api/gift-a-smile/fundraisers/index'
+import { Route as ApiGiftASmileFundraisersSlugRouteImport } from './routes/api/gift-a-smile/fundraisers/$slug'
+import { Route as ApiGiftASmileLogosIdRouteImport } from './routes/api/gift-a-smile/logos.$id'
+import { Route as ApiGiftASmilePhotosIdRouteImport } from './routes/api/gift-a-smile/photos.$id'
 import { Route as ApiImmichOriginalIdRouteImport } from './routes/api/immich/original.$id'
 import { Route as ApiImmichThumbnailIdRouteImport } from './routes/api/immich/thumbnail.$id'
 import { Route as ApiJobsIdCancelRouteImport } from './routes/api/jobs/$id/cancel'
@@ -188,6 +208,10 @@ import { Route as AppKalakritiYearSettingsCategoriesRouteImport } from './routes
 import { Route as AppKalakritiYearSettingsEditionRouteImport } from './routes/_app/kalakriti/$year/settings/edition'
 import { Route as AppKalakritiYearSettingsEligibilityRouteImport } from './routes/_app/kalakriti/$year/settings/eligibility'
 import { Route as AppKalakritiYearSettingsVenuesRouteImport } from './routes/_app/kalakriti/$year/settings/venues'
+import { Route as ApiGiftASmileBasketsIdIndexRouteImport } from './routes/api/gift-a-smile/baskets/$id/index'
+import { Route as ApiGiftASmileBasketsIdConfirmRouteImport } from './routes/api/gift-a-smile/baskets/$id/confirm'
+import { Route as ApiGiftASmileBasketsIdReleaseRouteImport } from './routes/api/gift-a-smile/baskets/$id/release'
+import { Route as ApiGiftASmileFundraisersManageTokenRouteImport } from './routes/api/gift-a-smile/fundraisers/manage/$token'
 import { Route as ApiKalakritiYearPeopleLookupRouteImport } from './routes/api/kalakriti/$year/people/lookup'
 import { Route as AppKalakritiYearCompetitionsSessionsIdRouteImport } from './routes/_app/kalakriti/$year/competitions/sessions/$id'
 import { Route as ApiSocialV1EventsIdPhotosRouteImport } from './routes/api/social/v1/events.$id.photos'
@@ -280,6 +304,11 @@ const AppEventsRouteRoute = AppEventsRouteRouteImport.update({
 const AppExportRoute = AppExportRouteImport.update({
   id: '/export',
   path: '/export',
+  getParentRoute: () => AppRoute,
+} as any)
+const AppGiftASmileRouteRoute = AppGiftASmileRouteRouteImport.update({
+  id: '/gift-a-smile',
+  path: '/gift-a-smile',
   getParentRoute: () => AppRoute,
 } as any)
 const AppGovernanceRouteRoute = AppGovernanceRouteRouteImport.update({
@@ -397,6 +426,16 @@ const ApiFinancialExportRoute = ApiFinancialExportRouteImport.update({
   path: '/api/financial-export',
   getParentRoute: () => rootRouteImport,
 } as any)
+const ApiGiftBlockExportRoute = ApiGiftBlockExportRouteImport.update({
+  id: '/api/gift-block-export',
+  path: '/api/gift-block-export',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const ApiGiftCardsRoute = ApiGiftCardsRouteImport.update({
+  id: '/api/gift-cards',
+  path: '/api/gift-cards',
+  getParentRoute: () => rootRouteImport,
+} as any)
 const ApiHealthRoute = ApiHealthRouteImport.update({
   id: '/api/health',
   path: '/api/health',
@@ -436,6 +475,52 @@ const AppFinanceBudgetsRoute = AppFinanceBudgetsRouteImport.update({
   id: '/finance/budgets',
   path: '/finance/budgets',
   getParentRoute: () => AppRoute,
+} as any)
+const AppGiftASmileIndexRoute = AppGiftASmileIndexRouteImport.update({
+  id: '/',
+  path: '/',
+  getParentRoute: () => AppGiftASmileRouteRoute,
+} as any)
+const AppGiftASmileAttentionRoute = AppGiftASmileAttentionRouteImport.update({
+  id: '/attention',
+  path: '/attention',
+  getParentRoute: () => AppGiftASmileRouteRoute,
+} as any)
+const AppGiftASmileBuyingRoute = AppGiftASmileBuyingRouteImport.update({
+  id: '/buying',
+  path: '/buying',
+  getParentRoute: () => AppGiftASmileRouteRoute,
+} as any)
+const AppGiftASmileCompaniesRoute = AppGiftASmileCompaniesRouteImport.update({
+  id: '/companies',
+  path: '/companies',
+  getParentRoute: () => AppGiftASmileRouteRoute,
+} as any)
+const AppGiftASmileFundraisersRoute =
+  AppGiftASmileFundraisersRouteImport.update({
+    id: '/fundraisers',
+    path: '/fundraisers',
+    getParentRoute: () => AppGiftASmileRouteRoute,
+  } as any)
+const AppGiftASmileHandoverRoute = AppGiftASmileHandoverRouteImport.update({
+  id: '/handover',
+  path: '/handover',
+  getParentRoute: () => AppGiftASmileRouteRoute,
+} as any)
+const AppGiftASmileImportRoute = AppGiftASmileImportRouteImport.update({
+  id: '/import',
+  path: '/import',
+  getParentRoute: () => AppGiftASmileRouteRoute,
+} as any)
+const AppGiftASmileMessagesRoute = AppGiftASmileMessagesRouteImport.update({
+  id: '/messages',
+  path: '/messages',
+  getParentRoute: () => AppGiftASmileRouteRoute,
+} as any)
+const AppGiftASmileWishesRoute = AppGiftASmileWishesRouteImport.update({
+  id: '/wishes',
+  path: '/wishes',
+  getParentRoute: () => AppGiftASmileRouteRoute,
 } as any)
 const AppGovernanceIndexRoute = AppGovernanceIndexRouteImport.update({
   id: '/',
@@ -677,6 +762,22 @@ const ApiEmailUnsubscribeRoute = ApiEmailUnsubscribeRouteImport.update({
 const ApiEmailWebhookRoute = ApiEmailWebhookRouteImport.update({
   id: '/api/email/webhook',
   path: '/api/email/webhook',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const ApiGiftASmileFeedRoute = ApiGiftASmileFeedRouteImport.update({
+  id: '/api/gift-a-smile/feed',
+  path: '/api/gift-a-smile/feed',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const ApiGiftASmileHandoverNoteRoute =
+  ApiGiftASmileHandoverNoteRouteImport.update({
+    id: '/api/gift-a-smile/handover-note',
+    path: '/api/gift-a-smile/handover-note',
+    getParentRoute: () => rootRouteImport,
+  } as any)
+const ApiGiftASmileStatusRoute = ApiGiftASmileStatusRouteImport.update({
+  id: '/api/gift-a-smile/status',
+  path: '/api/gift-a-smile/status',
   getParentRoute: () => rootRouteImport,
 } as any)
 const ApiHealthReplicationRoute = ApiHealthReplicationRouteImport.update({
@@ -944,6 +1045,34 @@ const AppWhatsappGroupsGroupIdJoinRoute =
     path: '/whatsapp-groups/$groupId/join',
     getParentRoute: () => AppRoute,
   } as any)
+const ApiGiftASmileBasketsIndexRoute =
+  ApiGiftASmileBasketsIndexRouteImport.update({
+    id: '/api/gift-a-smile/baskets/',
+    path: '/api/gift-a-smile/baskets/',
+    getParentRoute: () => rootRouteImport,
+  } as any)
+const ApiGiftASmileFundraisersIndexRoute =
+  ApiGiftASmileFundraisersIndexRouteImport.update({
+    id: '/api/gift-a-smile/fundraisers/',
+    path: '/api/gift-a-smile/fundraisers/',
+    getParentRoute: () => rootRouteImport,
+  } as any)
+const ApiGiftASmileFundraisersSlugRoute =
+  ApiGiftASmileFundraisersSlugRouteImport.update({
+    id: '/api/gift-a-smile/fundraisers/$slug',
+    path: '/api/gift-a-smile/fundraisers/$slug',
+    getParentRoute: () => rootRouteImport,
+  } as any)
+const ApiGiftASmileLogosIdRoute = ApiGiftASmileLogosIdRouteImport.update({
+  id: '/api/gift-a-smile/logos/$id',
+  path: '/api/gift-a-smile/logos/$id',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const ApiGiftASmilePhotosIdRoute = ApiGiftASmilePhotosIdRouteImport.update({
+  id: '/api/gift-a-smile/photos/$id',
+  path: '/api/gift-a-smile/photos/$id',
+  getParentRoute: () => rootRouteImport,
+} as any)
 const ApiImmichOriginalIdRoute = ApiImmichOriginalIdRouteImport.update({
   id: '/api/immich/original/$id',
   path: '/api/immich/original/$id',
@@ -1127,6 +1256,30 @@ const AppKalakritiYearSettingsVenuesRoute =
     path: '/venues',
     getParentRoute: () => AppKalakritiYearSettingsRouteRoute,
   } as any)
+const ApiGiftASmileBasketsIdIndexRoute =
+  ApiGiftASmileBasketsIdIndexRouteImport.update({
+    id: '/api/gift-a-smile/baskets/$id/',
+    path: '/api/gift-a-smile/baskets/$id/',
+    getParentRoute: () => rootRouteImport,
+  } as any)
+const ApiGiftASmileBasketsIdConfirmRoute =
+  ApiGiftASmileBasketsIdConfirmRouteImport.update({
+    id: '/api/gift-a-smile/baskets/$id/confirm',
+    path: '/api/gift-a-smile/baskets/$id/confirm',
+    getParentRoute: () => rootRouteImport,
+  } as any)
+const ApiGiftASmileBasketsIdReleaseRoute =
+  ApiGiftASmileBasketsIdReleaseRouteImport.update({
+    id: '/api/gift-a-smile/baskets/$id/release',
+    path: '/api/gift-a-smile/baskets/$id/release',
+    getParentRoute: () => rootRouteImport,
+  } as any)
+const ApiGiftASmileFundraisersManageTokenRoute =
+  ApiGiftASmileFundraisersManageTokenRouteImport.update({
+    id: '/api/gift-a-smile/fundraisers/manage/$token',
+    path: '/api/gift-a-smile/fundraisers/manage/$token',
+    getParentRoute: () => rootRouteImport,
+  } as any)
 const ApiKalakritiYearPeopleLookupRoute =
   ApiKalakritiYearPeopleLookupRouteImport.update({
     id: '/api/kalakriti/$year/people/lookup',
@@ -1162,6 +1315,7 @@ export interface FileRoutesByFullPath {
   '/unsubscribe': typeof UnsubscribeRoute
   '/donors': typeof AppDonorsRouteRouteWithChildren
   '/events': typeof AppEventsRouteRouteWithChildren
+  '/gift-a-smile': typeof AppGiftASmileRouteRouteWithChildren
   '/governance': typeof AppGovernanceRouteRouteWithChildren
   '/income': typeof AppIncomeRouteRouteWithChildren
   '/kalakriti': typeof AppKalakritiRouteRouteWithChildren
@@ -1192,6 +1346,8 @@ export interface FileRoutesByFullPath {
   '/api/avatar': typeof ApiAvatarRoute
   '/api/clear-cache': typeof ApiClearCacheRoute
   '/api/financial-export': typeof ApiFinancialExportRoute
+  '/api/gift-block-export': typeof ApiGiftBlockExportRoute
+  '/api/gift-cards': typeof ApiGiftCardsRoute
   '/api/health': typeof ApiHealthRouteWithChildren
   '/api/mcp': typeof ApiMcpRoute
   '/api/version': typeof ApiVersionRoute
@@ -1200,6 +1356,14 @@ export interface FileRoutesByFullPath {
   '/settings/roles': typeof AppSettingsRolesRouteRouteWithChildren
   '/events/$id': typeof AppEventsIdRoute
   '/finance/budgets': typeof AppFinanceBudgetsRoute
+  '/gift-a-smile/attention': typeof AppGiftASmileAttentionRoute
+  '/gift-a-smile/buying': typeof AppGiftASmileBuyingRoute
+  '/gift-a-smile/companies': typeof AppGiftASmileCompaniesRoute
+  '/gift-a-smile/fundraisers': typeof AppGiftASmileFundraisersRoute
+  '/gift-a-smile/handover': typeof AppGiftASmileHandoverRoute
+  '/gift-a-smile/import': typeof AppGiftASmileImportRoute
+  '/gift-a-smile/messages': typeof AppGiftASmileMessagesRoute
+  '/gift-a-smile/wishes': typeof AppGiftASmileWishesRoute
   '/governance/compliance': typeof AppGovernanceComplianceRoute
   '/governance/declarations': typeof AppGovernanceDeclarationsRoute
   '/governance/deed': typeof AppGovernanceDeedRoute
@@ -1237,6 +1401,9 @@ export interface FileRoutesByFullPath {
   '/api/donation-filings/$filingId': typeof ApiDonationFilingsFilingIdRoute
   '/api/email/unsubscribe': typeof ApiEmailUnsubscribeRoute
   '/api/email/webhook': typeof ApiEmailWebhookRoute
+  '/api/gift-a-smile/feed': typeof ApiGiftASmileFeedRoute
+  '/api/gift-a-smile/handover-note': typeof ApiGiftASmileHandoverNoteRoute
+  '/api/gift-a-smile/status': typeof ApiGiftASmileStatusRoute
   '/api/health/replication': typeof ApiHealthReplicationRoute
   '/api/jobs/$id': typeof ApiJobsIdRouteWithChildren
   '/api/jobs/stats': typeof ApiJobsStatsRoute
@@ -1256,6 +1423,7 @@ export interface FileRoutesByFullPath {
   '/verify/r/$receiptId': typeof VerifyRReceiptIdRoute
   '/donors/': typeof AppDonorsIndexRoute
   '/events/': typeof AppEventsIndexRoute
+  '/gift-a-smile/': typeof AppGiftASmileIndexRoute
   '/governance/': typeof AppGovernanceIndexRoute
   '/income/': typeof AppIncomeIndexRoute
   '/kalakriti/': typeof AppKalakritiIndexRoute
@@ -1290,6 +1458,9 @@ export interface FileRoutesByFullPath {
   '/kalakriti/$year/volunteers': typeof AppKalakritiYearVolunteersRoute
   '/settings/roles/$roleId': typeof AppSettingsRolesRoleIdRoute
   '/whatsapp-groups/$groupId/join': typeof AppWhatsappGroupsGroupIdJoinRoute
+  '/api/gift-a-smile/fundraisers/$slug': typeof ApiGiftASmileFundraisersSlugRoute
+  '/api/gift-a-smile/logos/$id': typeof ApiGiftASmileLogosIdRoute
+  '/api/gift-a-smile/photos/$id': typeof ApiGiftASmilePhotosIdRoute
   '/api/immich/original/$id': typeof ApiImmichOriginalIdRoute
   '/api/immich/thumbnail/$id': typeof ApiImmichThumbnailIdRoute
   '/api/jobs/$id/cancel': typeof ApiJobsIdCancelRoute
@@ -1315,6 +1486,8 @@ export interface FileRoutesByFullPath {
   '/income/bank/': typeof AppIncomeBankIndexRoute
   '/kalakriti/$year/': typeof AppKalakritiYearIndexRoute
   '/settings/roles/': typeof AppSettingsRolesIndexRoute
+  '/api/gift-a-smile/baskets/': typeof ApiGiftASmileBasketsIndexRoute
+  '/api/gift-a-smile/fundraisers/': typeof ApiGiftASmileFundraisersIndexRoute
   '/finance/grants/certificates/$certificateId': typeof AppFinanceGrantsCertificatesCertificateIdRoute
   '/governance/resolutions/circulars/$circularId': typeof AppGovernanceResolutionsCircularsCircularIdRoute
   '/kalakriti/$year/competitions/catalog': typeof AppKalakritiYearCompetitionsCatalogRoute
@@ -1326,11 +1499,15 @@ export interface FileRoutesByFullPath {
   '/kalakriti/$year/settings/edition': typeof AppKalakritiYearSettingsEditionRoute
   '/kalakriti/$year/settings/eligibility': typeof AppKalakritiYearSettingsEligibilityRoute
   '/kalakriti/$year/settings/venues': typeof AppKalakritiYearSettingsVenuesRoute
+  '/api/gift-a-smile/baskets/$id/confirm': typeof ApiGiftASmileBasketsIdConfirmRoute
+  '/api/gift-a-smile/baskets/$id/release': typeof ApiGiftASmileBasketsIdReleaseRoute
+  '/api/gift-a-smile/fundraisers/manage/$token': typeof ApiGiftASmileFundraisersManageTokenRoute
   '/api/kalakriti/$year/people/lookup': typeof ApiKalakritiYearPeopleLookupRoute
   '/kalakriti/$year/centers/': typeof AppKalakritiYearCentersIndexRoute
   '/kalakriti/$year/competitions/': typeof AppKalakritiYearCompetitionsIndexRoute
   '/kalakriti/$year/entries/': typeof AppKalakritiYearEntriesIndexRoute
   '/kalakriti/$year/settings/': typeof AppKalakritiYearSettingsIndexRoute
+  '/api/gift-a-smile/baskets/$id/': typeof ApiGiftASmileBasketsIdIndexRoute
   '/kalakriti/$year/competitions/sessions/$id': typeof AppKalakritiYearCompetitionsSessionsIdRoute
   '/api/social/v1/events/$id/photos': typeof ApiSocialV1EventsIdPhotosRoute
   '/api/social/v1/media/$photoId/$variant': typeof ApiSocialV1MediaPhotoIdVariantRoute
@@ -1365,12 +1542,22 @@ export interface FileRoutesByTo {
   '/api/avatar': typeof ApiAvatarRoute
   '/api/clear-cache': typeof ApiClearCacheRoute
   '/api/financial-export': typeof ApiFinancialExportRoute
+  '/api/gift-block-export': typeof ApiGiftBlockExportRoute
+  '/api/gift-cards': typeof ApiGiftCardsRoute
   '/api/health': typeof ApiHealthRouteWithChildren
   '/api/mcp': typeof ApiMcpRoute
   '/api/version': typeof ApiVersionRoute
   '/oauth/consent': typeof OauthConsentRoute
   '/events/$id': typeof AppEventsIdRoute
   '/finance/budgets': typeof AppFinanceBudgetsRoute
+  '/gift-a-smile/attention': typeof AppGiftASmileAttentionRoute
+  '/gift-a-smile/buying': typeof AppGiftASmileBuyingRoute
+  '/gift-a-smile/companies': typeof AppGiftASmileCompaniesRoute
+  '/gift-a-smile/fundraisers': typeof AppGiftASmileFundraisersRoute
+  '/gift-a-smile/handover': typeof AppGiftASmileHandoverRoute
+  '/gift-a-smile/import': typeof AppGiftASmileImportRoute
+  '/gift-a-smile/messages': typeof AppGiftASmileMessagesRoute
+  '/gift-a-smile/wishes': typeof AppGiftASmileWishesRoute
   '/governance/compliance': typeof AppGovernanceComplianceRoute
   '/governance/declarations': typeof AppGovernanceDeclarationsRoute
   '/governance/deed': typeof AppGovernanceDeedRoute
@@ -1408,6 +1595,9 @@ export interface FileRoutesByTo {
   '/api/donation-filings/$filingId': typeof ApiDonationFilingsFilingIdRoute
   '/api/email/unsubscribe': typeof ApiEmailUnsubscribeRoute
   '/api/email/webhook': typeof ApiEmailWebhookRoute
+  '/api/gift-a-smile/feed': typeof ApiGiftASmileFeedRoute
+  '/api/gift-a-smile/handover-note': typeof ApiGiftASmileHandoverNoteRoute
+  '/api/gift-a-smile/status': typeof ApiGiftASmileStatusRoute
   '/api/health/replication': typeof ApiHealthReplicationRoute
   '/api/jobs/$id': typeof ApiJobsIdRouteWithChildren
   '/api/jobs/stats': typeof ApiJobsStatsRoute
@@ -1427,6 +1617,7 @@ export interface FileRoutesByTo {
   '/verify/r/$receiptId': typeof VerifyRReceiptIdRoute
   '/donors': typeof AppDonorsIndexRoute
   '/events': typeof AppEventsIndexRoute
+  '/gift-a-smile': typeof AppGiftASmileIndexRoute
   '/governance': typeof AppGovernanceIndexRoute
   '/income': typeof AppIncomeIndexRoute
   '/kalakriti': typeof AppKalakritiIndexRoute
@@ -1458,6 +1649,9 @@ export interface FileRoutesByTo {
   '/kalakriti/$year/volunteers': typeof AppKalakritiYearVolunteersRoute
   '/settings/roles/$roleId': typeof AppSettingsRolesRoleIdRoute
   '/whatsapp-groups/$groupId/join': typeof AppWhatsappGroupsGroupIdJoinRoute
+  '/api/gift-a-smile/fundraisers/$slug': typeof ApiGiftASmileFundraisersSlugRoute
+  '/api/gift-a-smile/logos/$id': typeof ApiGiftASmileLogosIdRoute
+  '/api/gift-a-smile/photos/$id': typeof ApiGiftASmilePhotosIdRoute
   '/api/immich/original/$id': typeof ApiImmichOriginalIdRoute
   '/api/immich/thumbnail/$id': typeof ApiImmichThumbnailIdRoute
   '/api/jobs/$id/cancel': typeof ApiJobsIdCancelRoute
@@ -1483,6 +1677,8 @@ export interface FileRoutesByTo {
   '/income/bank': typeof AppIncomeBankIndexRoute
   '/kalakriti/$year': typeof AppKalakritiYearIndexRoute
   '/settings/roles': typeof AppSettingsRolesIndexRoute
+  '/api/gift-a-smile/baskets': typeof ApiGiftASmileBasketsIndexRoute
+  '/api/gift-a-smile/fundraisers': typeof ApiGiftASmileFundraisersIndexRoute
   '/finance/grants/certificates/$certificateId': typeof AppFinanceGrantsCertificatesCertificateIdRoute
   '/governance/resolutions/circulars/$circularId': typeof AppGovernanceResolutionsCircularsCircularIdRoute
   '/kalakriti/$year/competitions/catalog': typeof AppKalakritiYearCompetitionsCatalogRoute
@@ -1494,11 +1690,15 @@ export interface FileRoutesByTo {
   '/kalakriti/$year/settings/edition': typeof AppKalakritiYearSettingsEditionRoute
   '/kalakriti/$year/settings/eligibility': typeof AppKalakritiYearSettingsEligibilityRoute
   '/kalakriti/$year/settings/venues': typeof AppKalakritiYearSettingsVenuesRoute
+  '/api/gift-a-smile/baskets/$id/confirm': typeof ApiGiftASmileBasketsIdConfirmRoute
+  '/api/gift-a-smile/baskets/$id/release': typeof ApiGiftASmileBasketsIdReleaseRoute
+  '/api/gift-a-smile/fundraisers/manage/$token': typeof ApiGiftASmileFundraisersManageTokenRoute
   '/api/kalakriti/$year/people/lookup': typeof ApiKalakritiYearPeopleLookupRoute
   '/kalakriti/$year/centers': typeof AppKalakritiYearCentersIndexRoute
   '/kalakriti/$year/competitions': typeof AppKalakritiYearCompetitionsIndexRoute
   '/kalakriti/$year/entries': typeof AppKalakritiYearEntriesIndexRoute
   '/kalakriti/$year/settings': typeof AppKalakritiYearSettingsIndexRoute
+  '/api/gift-a-smile/baskets/$id': typeof ApiGiftASmileBasketsIdIndexRoute
   '/kalakriti/$year/competitions/sessions/$id': typeof AppKalakritiYearCompetitionsSessionsIdRoute
   '/api/social/v1/events/$id/photos': typeof ApiSocialV1EventsIdPhotosRoute
   '/api/social/v1/media/$photoId/$variant': typeof ApiSocialV1MediaPhotoIdVariantRoute
@@ -1515,6 +1715,7 @@ export interface FileRoutesById {
   '/unsubscribe': typeof UnsubscribeRoute
   '/_app/donors': typeof AppDonorsRouteRouteWithChildren
   '/_app/events': typeof AppEventsRouteRouteWithChildren
+  '/_app/gift-a-smile': typeof AppGiftASmileRouteRouteWithChildren
   '/_app/governance': typeof AppGovernanceRouteRouteWithChildren
   '/_app/income': typeof AppIncomeRouteRouteWithChildren
   '/_app/kalakriti': typeof AppKalakritiRouteRouteWithChildren
@@ -1545,6 +1746,8 @@ export interface FileRoutesById {
   '/api/avatar': typeof ApiAvatarRoute
   '/api/clear-cache': typeof ApiClearCacheRoute
   '/api/financial-export': typeof ApiFinancialExportRoute
+  '/api/gift-block-export': typeof ApiGiftBlockExportRoute
+  '/api/gift-cards': typeof ApiGiftCardsRoute
   '/api/health': typeof ApiHealthRouteWithChildren
   '/api/mcp': typeof ApiMcpRoute
   '/api/version': typeof ApiVersionRoute
@@ -1554,6 +1757,14 @@ export interface FileRoutesById {
   '/_app/settings/roles': typeof AppSettingsRolesRouteRouteWithChildren
   '/_app/events/$id': typeof AppEventsIdRoute
   '/_app/finance/budgets': typeof AppFinanceBudgetsRoute
+  '/_app/gift-a-smile/attention': typeof AppGiftASmileAttentionRoute
+  '/_app/gift-a-smile/buying': typeof AppGiftASmileBuyingRoute
+  '/_app/gift-a-smile/companies': typeof AppGiftASmileCompaniesRoute
+  '/_app/gift-a-smile/fundraisers': typeof AppGiftASmileFundraisersRoute
+  '/_app/gift-a-smile/handover': typeof AppGiftASmileHandoverRoute
+  '/_app/gift-a-smile/import': typeof AppGiftASmileImportRoute
+  '/_app/gift-a-smile/messages': typeof AppGiftASmileMessagesRoute
+  '/_app/gift-a-smile/wishes': typeof AppGiftASmileWishesRoute
   '/_app/governance/compliance': typeof AppGovernanceComplianceRoute
   '/_app/governance/declarations': typeof AppGovernanceDeclarationsRoute
   '/_app/governance/deed': typeof AppGovernanceDeedRoute
@@ -1591,6 +1802,9 @@ export interface FileRoutesById {
   '/api/donation-filings/$filingId': typeof ApiDonationFilingsFilingIdRoute
   '/api/email/unsubscribe': typeof ApiEmailUnsubscribeRoute
   '/api/email/webhook': typeof ApiEmailWebhookRoute
+  '/api/gift-a-smile/feed': typeof ApiGiftASmileFeedRoute
+  '/api/gift-a-smile/handover-note': typeof ApiGiftASmileHandoverNoteRoute
+  '/api/gift-a-smile/status': typeof ApiGiftASmileStatusRoute
   '/api/health/replication': typeof ApiHealthReplicationRoute
   '/api/jobs/$id': typeof ApiJobsIdRouteWithChildren
   '/api/jobs/stats': typeof ApiJobsStatsRoute
@@ -1610,6 +1824,7 @@ export interface FileRoutesById {
   '/verify/r/$receiptId': typeof VerifyRReceiptIdRoute
   '/_app/donors/': typeof AppDonorsIndexRoute
   '/_app/events/': typeof AppEventsIndexRoute
+  '/_app/gift-a-smile/': typeof AppGiftASmileIndexRoute
   '/_app/governance/': typeof AppGovernanceIndexRoute
   '/_app/income/': typeof AppIncomeIndexRoute
   '/_app/kalakriti/': typeof AppKalakritiIndexRoute
@@ -1644,6 +1859,9 @@ export interface FileRoutesById {
   '/_app/kalakriti/$year/volunteers': typeof AppKalakritiYearVolunteersRoute
   '/_app/settings/roles/$roleId': typeof AppSettingsRolesRoleIdRoute
   '/_app/whatsapp-groups/$groupId/join': typeof AppWhatsappGroupsGroupIdJoinRoute
+  '/api/gift-a-smile/fundraisers/$slug': typeof ApiGiftASmileFundraisersSlugRoute
+  '/api/gift-a-smile/logos/$id': typeof ApiGiftASmileLogosIdRoute
+  '/api/gift-a-smile/photos/$id': typeof ApiGiftASmilePhotosIdRoute
   '/api/immich/original/$id': typeof ApiImmichOriginalIdRoute
   '/api/immich/thumbnail/$id': typeof ApiImmichThumbnailIdRoute
   '/api/jobs/$id/cancel': typeof ApiJobsIdCancelRoute
@@ -1669,6 +1887,8 @@ export interface FileRoutesById {
   '/_app/income/bank/': typeof AppIncomeBankIndexRoute
   '/_app/kalakriti/$year/': typeof AppKalakritiYearIndexRoute
   '/_app/settings/roles/': typeof AppSettingsRolesIndexRoute
+  '/api/gift-a-smile/baskets/': typeof ApiGiftASmileBasketsIndexRoute
+  '/api/gift-a-smile/fundraisers/': typeof ApiGiftASmileFundraisersIndexRoute
   '/_app/finance/grants/certificates/$certificateId': typeof AppFinanceGrantsCertificatesCertificateIdRoute
   '/_app/governance/resolutions/circulars/$circularId': typeof AppGovernanceResolutionsCircularsCircularIdRoute
   '/_app/kalakriti/$year/competitions/catalog': typeof AppKalakritiYearCompetitionsCatalogRoute
@@ -1680,11 +1900,15 @@ export interface FileRoutesById {
   '/_app/kalakriti/$year/settings/edition': typeof AppKalakritiYearSettingsEditionRoute
   '/_app/kalakriti/$year/settings/eligibility': typeof AppKalakritiYearSettingsEligibilityRoute
   '/_app/kalakriti/$year/settings/venues': typeof AppKalakritiYearSettingsVenuesRoute
+  '/api/gift-a-smile/baskets/$id/confirm': typeof ApiGiftASmileBasketsIdConfirmRoute
+  '/api/gift-a-smile/baskets/$id/release': typeof ApiGiftASmileBasketsIdReleaseRoute
+  '/api/gift-a-smile/fundraisers/manage/$token': typeof ApiGiftASmileFundraisersManageTokenRoute
   '/api/kalakriti/$year/people/lookup': typeof ApiKalakritiYearPeopleLookupRoute
   '/_app/kalakriti/$year/centers/': typeof AppKalakritiYearCentersIndexRoute
   '/_app/kalakriti/$year/competitions/': typeof AppKalakritiYearCompetitionsIndexRoute
   '/_app/kalakriti/$year/entries/': typeof AppKalakritiYearEntriesIndexRoute
   '/_app/kalakriti/$year/settings/': typeof AppKalakritiYearSettingsIndexRoute
+  '/api/gift-a-smile/baskets/$id/': typeof ApiGiftASmileBasketsIdIndexRoute
   '/_app/kalakriti/$year/competitions/sessions/$id': typeof AppKalakritiYearCompetitionsSessionsIdRoute
   '/api/social/v1/events/$id/photos': typeof ApiSocialV1EventsIdPhotosRoute
   '/api/social/v1/media/$photoId/$variant': typeof ApiSocialV1MediaPhotoIdVariantRoute
@@ -1701,6 +1925,7 @@ export interface FileRouteTypes {
     | '/unsubscribe'
     | '/donors'
     | '/events'
+    | '/gift-a-smile'
     | '/governance'
     | '/income'
     | '/kalakriti'
@@ -1731,6 +1956,8 @@ export interface FileRouteTypes {
     | '/api/avatar'
     | '/api/clear-cache'
     | '/api/financial-export'
+    | '/api/gift-block-export'
+    | '/api/gift-cards'
     | '/api/health'
     | '/api/mcp'
     | '/api/version'
@@ -1739,6 +1966,14 @@ export interface FileRouteTypes {
     | '/settings/roles'
     | '/events/$id'
     | '/finance/budgets'
+    | '/gift-a-smile/attention'
+    | '/gift-a-smile/buying'
+    | '/gift-a-smile/companies'
+    | '/gift-a-smile/fundraisers'
+    | '/gift-a-smile/handover'
+    | '/gift-a-smile/import'
+    | '/gift-a-smile/messages'
+    | '/gift-a-smile/wishes'
     | '/governance/compliance'
     | '/governance/declarations'
     | '/governance/deed'
@@ -1776,6 +2011,9 @@ export interface FileRouteTypes {
     | '/api/donation-filings/$filingId'
     | '/api/email/unsubscribe'
     | '/api/email/webhook'
+    | '/api/gift-a-smile/feed'
+    | '/api/gift-a-smile/handover-note'
+    | '/api/gift-a-smile/status'
     | '/api/health/replication'
     | '/api/jobs/$id'
     | '/api/jobs/stats'
@@ -1795,6 +2033,7 @@ export interface FileRouteTypes {
     | '/verify/r/$receiptId'
     | '/donors/'
     | '/events/'
+    | '/gift-a-smile/'
     | '/governance/'
     | '/income/'
     | '/kalakriti/'
@@ -1829,6 +2068,9 @@ export interface FileRouteTypes {
     | '/kalakriti/$year/volunteers'
     | '/settings/roles/$roleId'
     | '/whatsapp-groups/$groupId/join'
+    | '/api/gift-a-smile/fundraisers/$slug'
+    | '/api/gift-a-smile/logos/$id'
+    | '/api/gift-a-smile/photos/$id'
     | '/api/immich/original/$id'
     | '/api/immich/thumbnail/$id'
     | '/api/jobs/$id/cancel'
@@ -1854,6 +2096,8 @@ export interface FileRouteTypes {
     | '/income/bank/'
     | '/kalakriti/$year/'
     | '/settings/roles/'
+    | '/api/gift-a-smile/baskets/'
+    | '/api/gift-a-smile/fundraisers/'
     | '/finance/grants/certificates/$certificateId'
     | '/governance/resolutions/circulars/$circularId'
     | '/kalakriti/$year/competitions/catalog'
@@ -1865,11 +2109,15 @@ export interface FileRouteTypes {
     | '/kalakriti/$year/settings/edition'
     | '/kalakriti/$year/settings/eligibility'
     | '/kalakriti/$year/settings/venues'
+    | '/api/gift-a-smile/baskets/$id/confirm'
+    | '/api/gift-a-smile/baskets/$id/release'
+    | '/api/gift-a-smile/fundraisers/manage/$token'
     | '/api/kalakriti/$year/people/lookup'
     | '/kalakriti/$year/centers/'
     | '/kalakriti/$year/competitions/'
     | '/kalakriti/$year/entries/'
     | '/kalakriti/$year/settings/'
+    | '/api/gift-a-smile/baskets/$id/'
     | '/kalakriti/$year/competitions/sessions/$id'
     | '/api/social/v1/events/$id/photos'
     | '/api/social/v1/media/$photoId/$variant'
@@ -1904,12 +2152,22 @@ export interface FileRouteTypes {
     | '/api/avatar'
     | '/api/clear-cache'
     | '/api/financial-export'
+    | '/api/gift-block-export'
+    | '/api/gift-cards'
     | '/api/health'
     | '/api/mcp'
     | '/api/version'
     | '/oauth/consent'
     | '/events/$id'
     | '/finance/budgets'
+    | '/gift-a-smile/attention'
+    | '/gift-a-smile/buying'
+    | '/gift-a-smile/companies'
+    | '/gift-a-smile/fundraisers'
+    | '/gift-a-smile/handover'
+    | '/gift-a-smile/import'
+    | '/gift-a-smile/messages'
+    | '/gift-a-smile/wishes'
     | '/governance/compliance'
     | '/governance/declarations'
     | '/governance/deed'
@@ -1947,6 +2205,9 @@ export interface FileRouteTypes {
     | '/api/donation-filings/$filingId'
     | '/api/email/unsubscribe'
     | '/api/email/webhook'
+    | '/api/gift-a-smile/feed'
+    | '/api/gift-a-smile/handover-note'
+    | '/api/gift-a-smile/status'
     | '/api/health/replication'
     | '/api/jobs/$id'
     | '/api/jobs/stats'
@@ -1966,6 +2227,7 @@ export interface FileRouteTypes {
     | '/verify/r/$receiptId'
     | '/donors'
     | '/events'
+    | '/gift-a-smile'
     | '/governance'
     | '/income'
     | '/kalakriti'
@@ -1997,6 +2259,9 @@ export interface FileRouteTypes {
     | '/kalakriti/$year/volunteers'
     | '/settings/roles/$roleId'
     | '/whatsapp-groups/$groupId/join'
+    | '/api/gift-a-smile/fundraisers/$slug'
+    | '/api/gift-a-smile/logos/$id'
+    | '/api/gift-a-smile/photos/$id'
     | '/api/immich/original/$id'
     | '/api/immich/thumbnail/$id'
     | '/api/jobs/$id/cancel'
@@ -2022,6 +2287,8 @@ export interface FileRouteTypes {
     | '/income/bank'
     | '/kalakriti/$year'
     | '/settings/roles'
+    | '/api/gift-a-smile/baskets'
+    | '/api/gift-a-smile/fundraisers'
     | '/finance/grants/certificates/$certificateId'
     | '/governance/resolutions/circulars/$circularId'
     | '/kalakriti/$year/competitions/catalog'
@@ -2033,11 +2300,15 @@ export interface FileRouteTypes {
     | '/kalakriti/$year/settings/edition'
     | '/kalakriti/$year/settings/eligibility'
     | '/kalakriti/$year/settings/venues'
+    | '/api/gift-a-smile/baskets/$id/confirm'
+    | '/api/gift-a-smile/baskets/$id/release'
+    | '/api/gift-a-smile/fundraisers/manage/$token'
     | '/api/kalakriti/$year/people/lookup'
     | '/kalakriti/$year/centers'
     | '/kalakriti/$year/competitions'
     | '/kalakriti/$year/entries'
     | '/kalakriti/$year/settings'
+    | '/api/gift-a-smile/baskets/$id'
     | '/kalakriti/$year/competitions/sessions/$id'
     | '/api/social/v1/events/$id/photos'
     | '/api/social/v1/media/$photoId/$variant'
@@ -2053,6 +2324,7 @@ export interface FileRouteTypes {
     | '/unsubscribe'
     | '/_app/donors'
     | '/_app/events'
+    | '/_app/gift-a-smile'
     | '/_app/governance'
     | '/_app/income'
     | '/_app/kalakriti'
@@ -2083,6 +2355,8 @@ export interface FileRouteTypes {
     | '/api/avatar'
     | '/api/clear-cache'
     | '/api/financial-export'
+    | '/api/gift-block-export'
+    | '/api/gift-cards'
     | '/api/health'
     | '/api/mcp'
     | '/api/version'
@@ -2092,6 +2366,14 @@ export interface FileRouteTypes {
     | '/_app/settings/roles'
     | '/_app/events/$id'
     | '/_app/finance/budgets'
+    | '/_app/gift-a-smile/attention'
+    | '/_app/gift-a-smile/buying'
+    | '/_app/gift-a-smile/companies'
+    | '/_app/gift-a-smile/fundraisers'
+    | '/_app/gift-a-smile/handover'
+    | '/_app/gift-a-smile/import'
+    | '/_app/gift-a-smile/messages'
+    | '/_app/gift-a-smile/wishes'
     | '/_app/governance/compliance'
     | '/_app/governance/declarations'
     | '/_app/governance/deed'
@@ -2129,6 +2411,9 @@ export interface FileRouteTypes {
     | '/api/donation-filings/$filingId'
     | '/api/email/unsubscribe'
     | '/api/email/webhook'
+    | '/api/gift-a-smile/feed'
+    | '/api/gift-a-smile/handover-note'
+    | '/api/gift-a-smile/status'
     | '/api/health/replication'
     | '/api/jobs/$id'
     | '/api/jobs/stats'
@@ -2148,6 +2433,7 @@ export interface FileRouteTypes {
     | '/verify/r/$receiptId'
     | '/_app/donors/'
     | '/_app/events/'
+    | '/_app/gift-a-smile/'
     | '/_app/governance/'
     | '/_app/income/'
     | '/_app/kalakriti/'
@@ -2182,6 +2468,9 @@ export interface FileRouteTypes {
     | '/_app/kalakriti/$year/volunteers'
     | '/_app/settings/roles/$roleId'
     | '/_app/whatsapp-groups/$groupId/join'
+    | '/api/gift-a-smile/fundraisers/$slug'
+    | '/api/gift-a-smile/logos/$id'
+    | '/api/gift-a-smile/photos/$id'
     | '/api/immich/original/$id'
     | '/api/immich/thumbnail/$id'
     | '/api/jobs/$id/cancel'
@@ -2207,6 +2496,8 @@ export interface FileRouteTypes {
     | '/_app/income/bank/'
     | '/_app/kalakriti/$year/'
     | '/_app/settings/roles/'
+    | '/api/gift-a-smile/baskets/'
+    | '/api/gift-a-smile/fundraisers/'
     | '/_app/finance/grants/certificates/$certificateId'
     | '/_app/governance/resolutions/circulars/$circularId'
     | '/_app/kalakriti/$year/competitions/catalog'
@@ -2218,11 +2509,15 @@ export interface FileRouteTypes {
     | '/_app/kalakriti/$year/settings/edition'
     | '/_app/kalakriti/$year/settings/eligibility'
     | '/_app/kalakriti/$year/settings/venues'
+    | '/api/gift-a-smile/baskets/$id/confirm'
+    | '/api/gift-a-smile/baskets/$id/release'
+    | '/api/gift-a-smile/fundraisers/manage/$token'
     | '/api/kalakriti/$year/people/lookup'
     | '/_app/kalakriti/$year/centers/'
     | '/_app/kalakriti/$year/competitions/'
     | '/_app/kalakriti/$year/entries/'
     | '/_app/kalakriti/$year/settings/'
+    | '/api/gift-a-smile/baskets/$id/'
     | '/_app/kalakriti/$year/competitions/sessions/$id'
     | '/api/social/v1/events/$id/photos'
     | '/api/social/v1/media/$photoId/$variant'
@@ -2244,6 +2539,8 @@ export interface RootRouteChildren {
   ApiAvatarRoute: typeof ApiAvatarRoute
   ApiClearCacheRoute: typeof ApiClearCacheRoute
   ApiFinancialExportRoute: typeof ApiFinancialExportRoute
+  ApiGiftBlockExportRoute: typeof ApiGiftBlockExportRoute
+  ApiGiftCardsRoute: typeof ApiGiftCardsRoute
   ApiHealthRoute: typeof ApiHealthRouteWithChildren
   ApiMcpRoute: typeof ApiMcpRoute
   ApiVersionRoute: typeof ApiVersionRoute
@@ -2254,6 +2551,9 @@ export interface RootRouteChildren {
   ApiDonationFilingsFilingIdRoute: typeof ApiDonationFilingsFilingIdRoute
   ApiEmailUnsubscribeRoute: typeof ApiEmailUnsubscribeRoute
   ApiEmailWebhookRoute: typeof ApiEmailWebhookRoute
+  ApiGiftASmileFeedRoute: typeof ApiGiftASmileFeedRoute
+  ApiGiftASmileHandoverNoteRoute: typeof ApiGiftASmileHandoverNoteRoute
+  ApiGiftASmileStatusRoute: typeof ApiGiftASmileStatusRoute
   ApiJobsIdRoute: typeof ApiJobsIdRouteWithChildren
   ApiJobsStatsRoute: typeof ApiJobsStatsRoute
   ApiLogIngestRoute: typeof ApiLogIngestRoute
@@ -2271,6 +2571,9 @@ export interface RootRouteChildren {
   KalakritiYearScheduleRoute: typeof KalakritiYearScheduleRoute
   VerifyRReceiptIdRoute: typeof VerifyRReceiptIdRoute
   ApiJobsIndexRoute: typeof ApiJobsIndexRoute
+  ApiGiftASmileFundraisersSlugRoute: typeof ApiGiftASmileFundraisersSlugRoute
+  ApiGiftASmileLogosIdRoute: typeof ApiGiftASmileLogosIdRoute
+  ApiGiftASmilePhotosIdRoute: typeof ApiGiftASmilePhotosIdRoute
   ApiImmichOriginalIdRoute: typeof ApiImmichOriginalIdRoute
   ApiImmichThumbnailIdRoute: typeof ApiImmichThumbnailIdRoute
   ApiKalakritiYearAuditRoute: typeof ApiKalakritiYearAuditRoute
@@ -2287,7 +2590,13 @@ export interface RootRouteChildren {
   ApiSocialV1SettingsRoute: typeof ApiSocialV1SettingsRoute
   ApiSocialV1StatsRoute: typeof ApiSocialV1StatsRoute
   ApiWhatsappCloudWebhookRoute: typeof ApiWhatsappCloudWebhookRoute
+  ApiGiftASmileBasketsIndexRoute: typeof ApiGiftASmileBasketsIndexRoute
+  ApiGiftASmileFundraisersIndexRoute: typeof ApiGiftASmileFundraisersIndexRoute
+  ApiGiftASmileBasketsIdConfirmRoute: typeof ApiGiftASmileBasketsIdConfirmRoute
+  ApiGiftASmileBasketsIdReleaseRoute: typeof ApiGiftASmileBasketsIdReleaseRoute
+  ApiGiftASmileFundraisersManageTokenRoute: typeof ApiGiftASmileFundraisersManageTokenRoute
   ApiKalakritiYearPeopleLookupRoute: typeof ApiKalakritiYearPeopleLookupRoute
+  ApiGiftASmileBasketsIdIndexRoute: typeof ApiGiftASmileBasketsIdIndexRoute
   ApiSocialV1MediaPhotoIdVariantRoute: typeof ApiSocialV1MediaPhotoIdVariantRoute
 }
 
@@ -2417,6 +2726,13 @@ declare module '@tanstack/react-router' {
       path: '/export'
       fullPath: '/export'
       preLoaderRoute: typeof AppExportRouteImport
+      parentRoute: typeof AppRoute
+    }
+    '/_app/gift-a-smile': {
+      id: '/_app/gift-a-smile'
+      path: '/gift-a-smile'
+      fullPath: '/gift-a-smile'
+      preLoaderRoute: typeof AppGiftASmileRouteRouteImport
       parentRoute: typeof AppRoute
     }
     '/_app/governance': {
@@ -2580,6 +2896,20 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof ApiFinancialExportRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/api/gift-block-export': {
+      id: '/api/gift-block-export'
+      path: '/api/gift-block-export'
+      fullPath: '/api/gift-block-export'
+      preLoaderRoute: typeof ApiGiftBlockExportRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/api/gift-cards': {
+      id: '/api/gift-cards'
+      path: '/api/gift-cards'
+      fullPath: '/api/gift-cards'
+      preLoaderRoute: typeof ApiGiftCardsRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/api/health': {
       id: '/api/health'
       path: '/api/health'
@@ -2635,6 +2965,69 @@ declare module '@tanstack/react-router' {
       fullPath: '/finance/budgets'
       preLoaderRoute: typeof AppFinanceBudgetsRouteImport
       parentRoute: typeof AppRoute
+    }
+    '/_app/gift-a-smile/': {
+      id: '/_app/gift-a-smile/'
+      path: '/'
+      fullPath: '/gift-a-smile/'
+      preLoaderRoute: typeof AppGiftASmileIndexRouteImport
+      parentRoute: typeof AppGiftASmileRouteRoute
+    }
+    '/_app/gift-a-smile/attention': {
+      id: '/_app/gift-a-smile/attention'
+      path: '/attention'
+      fullPath: '/gift-a-smile/attention'
+      preLoaderRoute: typeof AppGiftASmileAttentionRouteImport
+      parentRoute: typeof AppGiftASmileRouteRoute
+    }
+    '/_app/gift-a-smile/buying': {
+      id: '/_app/gift-a-smile/buying'
+      path: '/buying'
+      fullPath: '/gift-a-smile/buying'
+      preLoaderRoute: typeof AppGiftASmileBuyingRouteImport
+      parentRoute: typeof AppGiftASmileRouteRoute
+    }
+    '/_app/gift-a-smile/companies': {
+      id: '/_app/gift-a-smile/companies'
+      path: '/companies'
+      fullPath: '/gift-a-smile/companies'
+      preLoaderRoute: typeof AppGiftASmileCompaniesRouteImport
+      parentRoute: typeof AppGiftASmileRouteRoute
+    }
+    '/_app/gift-a-smile/fundraisers': {
+      id: '/_app/gift-a-smile/fundraisers'
+      path: '/fundraisers'
+      fullPath: '/gift-a-smile/fundraisers'
+      preLoaderRoute: typeof AppGiftASmileFundraisersRouteImport
+      parentRoute: typeof AppGiftASmileRouteRoute
+    }
+    '/_app/gift-a-smile/handover': {
+      id: '/_app/gift-a-smile/handover'
+      path: '/handover'
+      fullPath: '/gift-a-smile/handover'
+      preLoaderRoute: typeof AppGiftASmileHandoverRouteImport
+      parentRoute: typeof AppGiftASmileRouteRoute
+    }
+    '/_app/gift-a-smile/import': {
+      id: '/_app/gift-a-smile/import'
+      path: '/import'
+      fullPath: '/gift-a-smile/import'
+      preLoaderRoute: typeof AppGiftASmileImportRouteImport
+      parentRoute: typeof AppGiftASmileRouteRoute
+    }
+    '/_app/gift-a-smile/messages': {
+      id: '/_app/gift-a-smile/messages'
+      path: '/messages'
+      fullPath: '/gift-a-smile/messages'
+      preLoaderRoute: typeof AppGiftASmileMessagesRouteImport
+      parentRoute: typeof AppGiftASmileRouteRoute
+    }
+    '/_app/gift-a-smile/wishes': {
+      id: '/_app/gift-a-smile/wishes'
+      path: '/wishes'
+      fullPath: '/gift-a-smile/wishes'
+      preLoaderRoute: typeof AppGiftASmileWishesRouteImport
+      parentRoute: typeof AppGiftASmileRouteRoute
     }
     '/_app/governance/': {
       id: '/_app/governance/'
@@ -2963,6 +3356,27 @@ declare module '@tanstack/react-router' {
       path: '/api/email/webhook'
       fullPath: '/api/email/webhook'
       preLoaderRoute: typeof ApiEmailWebhookRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/api/gift-a-smile/feed': {
+      id: '/api/gift-a-smile/feed'
+      path: '/api/gift-a-smile/feed'
+      fullPath: '/api/gift-a-smile/feed'
+      preLoaderRoute: typeof ApiGiftASmileFeedRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/api/gift-a-smile/handover-note': {
+      id: '/api/gift-a-smile/handover-note'
+      path: '/api/gift-a-smile/handover-note'
+      fullPath: '/api/gift-a-smile/handover-note'
+      preLoaderRoute: typeof ApiGiftASmileHandoverNoteRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/api/gift-a-smile/status': {
+      id: '/api/gift-a-smile/status'
+      path: '/api/gift-a-smile/status'
+      fullPath: '/api/gift-a-smile/status'
+      preLoaderRoute: typeof ApiGiftASmileStatusRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/api/health/replication': {
@@ -3315,6 +3729,41 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof AppWhatsappGroupsGroupIdJoinRouteImport
       parentRoute: typeof AppRoute
     }
+    '/api/gift-a-smile/baskets/': {
+      id: '/api/gift-a-smile/baskets/'
+      path: '/api/gift-a-smile/baskets'
+      fullPath: '/api/gift-a-smile/baskets/'
+      preLoaderRoute: typeof ApiGiftASmileBasketsIndexRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/api/gift-a-smile/fundraisers/': {
+      id: '/api/gift-a-smile/fundraisers/'
+      path: '/api/gift-a-smile/fundraisers'
+      fullPath: '/api/gift-a-smile/fundraisers/'
+      preLoaderRoute: typeof ApiGiftASmileFundraisersIndexRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/api/gift-a-smile/fundraisers/$slug': {
+      id: '/api/gift-a-smile/fundraisers/$slug'
+      path: '/api/gift-a-smile/fundraisers/$slug'
+      fullPath: '/api/gift-a-smile/fundraisers/$slug'
+      preLoaderRoute: typeof ApiGiftASmileFundraisersSlugRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/api/gift-a-smile/logos/$id': {
+      id: '/api/gift-a-smile/logos/$id'
+      path: '/api/gift-a-smile/logos/$id'
+      fullPath: '/api/gift-a-smile/logos/$id'
+      preLoaderRoute: typeof ApiGiftASmileLogosIdRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/api/gift-a-smile/photos/$id': {
+      id: '/api/gift-a-smile/photos/$id'
+      path: '/api/gift-a-smile/photos/$id'
+      fullPath: '/api/gift-a-smile/photos/$id'
+      preLoaderRoute: typeof ApiGiftASmilePhotosIdRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/api/immich/original/$id': {
       id: '/api/immich/original/$id'
       path: '/api/immich/original/$id'
@@ -3546,6 +3995,34 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof AppKalakritiYearSettingsVenuesRouteImport
       parentRoute: typeof AppKalakritiYearSettingsRouteRoute
     }
+    '/api/gift-a-smile/baskets/$id/': {
+      id: '/api/gift-a-smile/baskets/$id/'
+      path: '/api/gift-a-smile/baskets/$id'
+      fullPath: '/api/gift-a-smile/baskets/$id/'
+      preLoaderRoute: typeof ApiGiftASmileBasketsIdIndexRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/api/gift-a-smile/baskets/$id/confirm': {
+      id: '/api/gift-a-smile/baskets/$id/confirm'
+      path: '/api/gift-a-smile/baskets/$id/confirm'
+      fullPath: '/api/gift-a-smile/baskets/$id/confirm'
+      preLoaderRoute: typeof ApiGiftASmileBasketsIdConfirmRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/api/gift-a-smile/baskets/$id/release': {
+      id: '/api/gift-a-smile/baskets/$id/release'
+      path: '/api/gift-a-smile/baskets/$id/release'
+      fullPath: '/api/gift-a-smile/baskets/$id/release'
+      preLoaderRoute: typeof ApiGiftASmileBasketsIdReleaseRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/api/gift-a-smile/fundraisers/manage/$token': {
+      id: '/api/gift-a-smile/fundraisers/manage/$token'
+      path: '/api/gift-a-smile/fundraisers/manage/$token'
+      fullPath: '/api/gift-a-smile/fundraisers/manage/$token'
+      preLoaderRoute: typeof ApiGiftASmileFundraisersManageTokenRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/api/kalakriti/$year/people/lookup': {
       id: '/api/kalakriti/$year/people/lookup'
       path: '/api/kalakriti/$year/people/lookup'
@@ -3602,6 +4079,33 @@ const AppEventsRouteRouteChildren: AppEventsRouteRouteChildren = {
 const AppEventsRouteRouteWithChildren = AppEventsRouteRoute._addFileChildren(
   AppEventsRouteRouteChildren,
 )
+
+interface AppGiftASmileRouteRouteChildren {
+  AppGiftASmileAttentionRoute: typeof AppGiftASmileAttentionRoute
+  AppGiftASmileBuyingRoute: typeof AppGiftASmileBuyingRoute
+  AppGiftASmileCompaniesRoute: typeof AppGiftASmileCompaniesRoute
+  AppGiftASmileFundraisersRoute: typeof AppGiftASmileFundraisersRoute
+  AppGiftASmileHandoverRoute: typeof AppGiftASmileHandoverRoute
+  AppGiftASmileImportRoute: typeof AppGiftASmileImportRoute
+  AppGiftASmileMessagesRoute: typeof AppGiftASmileMessagesRoute
+  AppGiftASmileWishesRoute: typeof AppGiftASmileWishesRoute
+  AppGiftASmileIndexRoute: typeof AppGiftASmileIndexRoute
+}
+
+const AppGiftASmileRouteRouteChildren: AppGiftASmileRouteRouteChildren = {
+  AppGiftASmileAttentionRoute: AppGiftASmileAttentionRoute,
+  AppGiftASmileBuyingRoute: AppGiftASmileBuyingRoute,
+  AppGiftASmileCompaniesRoute: AppGiftASmileCompaniesRoute,
+  AppGiftASmileFundraisersRoute: AppGiftASmileFundraisersRoute,
+  AppGiftASmileHandoverRoute: AppGiftASmileHandoverRoute,
+  AppGiftASmileImportRoute: AppGiftASmileImportRoute,
+  AppGiftASmileMessagesRoute: AppGiftASmileMessagesRoute,
+  AppGiftASmileWishesRoute: AppGiftASmileWishesRoute,
+  AppGiftASmileIndexRoute: AppGiftASmileIndexRoute,
+}
+
+const AppGiftASmileRouteRouteWithChildren =
+  AppGiftASmileRouteRoute._addFileChildren(AppGiftASmileRouteRouteChildren)
 
 interface AppGovernanceRouteRouteChildren {
   AppGovernanceComplianceRoute: typeof AppGovernanceComplianceRoute
@@ -3922,6 +4426,7 @@ const AppVendorsRouteRouteWithChildren = AppVendorsRouteRoute._addFileChildren(
 interface AppRouteChildren {
   AppDonorsRouteRoute: typeof AppDonorsRouteRouteWithChildren
   AppEventsRouteRoute: typeof AppEventsRouteRouteWithChildren
+  AppGiftASmileRouteRoute: typeof AppGiftASmileRouteRouteWithChildren
   AppGovernanceRouteRoute: typeof AppGovernanceRouteRouteWithChildren
   AppIncomeRouteRoute: typeof AppIncomeRouteRouteWithChildren
   AppKalakritiRouteRoute: typeof AppKalakritiRouteRouteWithChildren
@@ -3954,6 +4459,7 @@ interface AppRouteChildren {
 const AppRouteChildren: AppRouteChildren = {
   AppDonorsRouteRoute: AppDonorsRouteRouteWithChildren,
   AppEventsRouteRoute: AppEventsRouteRouteWithChildren,
+  AppGiftASmileRouteRoute: AppGiftASmileRouteRouteWithChildren,
   AppGovernanceRouteRoute: AppGovernanceRouteRouteWithChildren,
   AppIncomeRouteRoute: AppIncomeRouteRouteWithChildren,
   AppKalakritiRouteRoute: AppKalakritiRouteRouteWithChildren,
@@ -4057,6 +4563,8 @@ const rootRouteChildren: RootRouteChildren = {
   ApiAvatarRoute: ApiAvatarRoute,
   ApiClearCacheRoute: ApiClearCacheRoute,
   ApiFinancialExportRoute: ApiFinancialExportRoute,
+  ApiGiftBlockExportRoute: ApiGiftBlockExportRoute,
+  ApiGiftCardsRoute: ApiGiftCardsRoute,
   ApiHealthRoute: ApiHealthRouteWithChildren,
   ApiMcpRoute: ApiMcpRoute,
   ApiVersionRoute: ApiVersionRoute,
@@ -4068,6 +4576,9 @@ const rootRouteChildren: RootRouteChildren = {
   ApiDonationFilingsFilingIdRoute: ApiDonationFilingsFilingIdRoute,
   ApiEmailUnsubscribeRoute: ApiEmailUnsubscribeRoute,
   ApiEmailWebhookRoute: ApiEmailWebhookRoute,
+  ApiGiftASmileFeedRoute: ApiGiftASmileFeedRoute,
+  ApiGiftASmileHandoverNoteRoute: ApiGiftASmileHandoverNoteRoute,
+  ApiGiftASmileStatusRoute: ApiGiftASmileStatusRoute,
   ApiJobsIdRoute: ApiJobsIdRouteWithChildren,
   ApiJobsStatsRoute: ApiJobsStatsRoute,
   ApiLogIngestRoute: ApiLogIngestRoute,
@@ -4086,6 +4597,9 @@ const rootRouteChildren: RootRouteChildren = {
   KalakritiYearScheduleRoute: KalakritiYearScheduleRoute,
   VerifyRReceiptIdRoute: VerifyRReceiptIdRoute,
   ApiJobsIndexRoute: ApiJobsIndexRoute,
+  ApiGiftASmileFundraisersSlugRoute: ApiGiftASmileFundraisersSlugRoute,
+  ApiGiftASmileLogosIdRoute: ApiGiftASmileLogosIdRoute,
+  ApiGiftASmilePhotosIdRoute: ApiGiftASmilePhotosIdRoute,
   ApiImmichOriginalIdRoute: ApiImmichOriginalIdRoute,
   ApiImmichThumbnailIdRoute: ApiImmichThumbnailIdRoute,
   ApiKalakritiYearAuditRoute: ApiKalakritiYearAuditRoute,
@@ -4103,7 +4617,14 @@ const rootRouteChildren: RootRouteChildren = {
   ApiSocialV1SettingsRoute: ApiSocialV1SettingsRoute,
   ApiSocialV1StatsRoute: ApiSocialV1StatsRoute,
   ApiWhatsappCloudWebhookRoute: ApiWhatsappCloudWebhookRoute,
+  ApiGiftASmileBasketsIndexRoute: ApiGiftASmileBasketsIndexRoute,
+  ApiGiftASmileFundraisersIndexRoute: ApiGiftASmileFundraisersIndexRoute,
+  ApiGiftASmileBasketsIdConfirmRoute: ApiGiftASmileBasketsIdConfirmRoute,
+  ApiGiftASmileBasketsIdReleaseRoute: ApiGiftASmileBasketsIdReleaseRoute,
+  ApiGiftASmileFundraisersManageTokenRoute:
+    ApiGiftASmileFundraisersManageTokenRoute,
   ApiKalakritiYearPeopleLookupRoute: ApiKalakritiYearPeopleLookupRoute,
+  ApiGiftASmileBasketsIdIndexRoute: ApiGiftASmileBasketsIdIndexRoute,
   ApiSocialV1MediaPhotoIdVariantRoute: ApiSocialV1MediaPhotoIdVariantRoute,
 }
 export const routeTree = rootRouteImport

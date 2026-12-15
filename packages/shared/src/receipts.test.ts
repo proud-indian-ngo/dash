@@ -29,6 +29,7 @@ const gift = (overrides: Partial<ReceiptGiftFacts> = {}): ReceiptGiftFacts => ({
   amountPaise: 500_000,
   channel: "upi",
   currency: "INR",
+  dashboardOrder: false,
   deductionEligible: "unknown",
   fromIntermediary: false,
   hasActiveReceipt: false,

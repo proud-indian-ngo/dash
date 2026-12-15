@@ -337,6 +337,25 @@ export async function registerSchedules(boss: PgBoss): Promise<void> {
     log.emit();
   }
 
+  // Every minute — free Gift a Smile Wishes whose Hold lapsed without a
+  // payment. The worker is registered by the web server, which holds the
+  // Razorpay client.
+  await boss.schedule(
+    "gift-a-smile-expire-holds",
+    "* * * * *",
+    {},
+    { expireInSeconds: 50, retryLimit: 0, tz: IST_TIMEZONE }
+  );
+
+  // 03:40 IST — compare Razorpay's payments with the Gift a Smile Baskets
+  // and settle or list anything a webhook missed.
+  await boss.schedule(
+    "gift-a-smile-reconcile",
+    "40 3 * * *",
+    {},
+    { expireInSeconds: 600, retryLimit: 1, tz: IST_TIMEZONE }
+  );
+
   // Every 5 minutes — rebuild proudindian.ngo when the public events feed changes
   if (hasWebsiteDispatchToken()) {
     await boss.schedule(
@@ -345,7 +364,15 @@ export async function registerSchedules(boss: PgBoss): Promise<void> {
       {},
       { expireInSeconds: 120, retryLimit: 0, tz: IST_TIMEZONE }
     );
+    // Same, for the Gift a Smile wishlist feed
+    await boss.schedule(
+      "sync-gift-a-smile-deploy",
+      "*/5 * * * *",
+      {},
+      { expireInSeconds: 120, retryLimit: 0, tz: IST_TIMEZONE }
+    );
   } else {
     await boss.unschedule("sync-public-events-deploy");
+    await boss.unschedule("sync-gift-a-smile-deploy");
   }
 }

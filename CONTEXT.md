@@ -1,6 +1,6 @@
 # Pi-dash Domain Language
 
-The canonical terms for the Kalakriti and Finance contexts, used alike in schema, code, UI and tests.
+The canonical terms for the Kalakriti, Finance and Gift a Smile contexts, used alike in schema, code, UI and tests.
 
 ## Kalakriti
 
@@ -171,9 +171,61 @@ The work an expense served: an event, a Programme (with optional Project) or the
 _Avoid_: Expense category, Account head, cost centre
 
 **Donation receipt**:
-A numbered receipt the dashboard issues for a direct gift, with an 80G line when the donor qualifies.
+A numbered receipt the dashboard issues for a direct gift or a Gift a Smile payment, with an 80G line when the donor qualifies.
 _Avoid_: Form 114 certificate, Razorpay or give.do receipt
 
 **Donations return**:
 The yearly Form 113 filing of received gifts by donor, from which the portal generates Form 114 certificates.
 _Avoid_: 10BD, receipts
+
+## Gift a Smile
+
+**Campaign**:
+One season of Gift a Smile, with an opening time, a closing time and handover days.
+_Avoid_: Drive, event, fundraiser
+
+**Wish**:
+One child's wished-for gift with a fixed, all-in price. One Wish per child.
+_Avoid_: Gift, request, listing
+
+**Item**:
+The thing wished for, from the small set children chose from, with the price every Wish for it takes.
+_Avoid_: Product, gift type
+
+**Neighbourhood**:
+The public place label of a Wish, such as "Bellandur, Bengaluru". Never the child's centre or address.
+_Avoid_: Area, location, centre
+
+**Basket**:
+The Wishes one donor pays for in one payment, 1 to 10, with the donor's details and words for the children.
+_Avoid_: Cart, order, checkout
+
+**Hold**:
+A 20-minute reservation of a Wish by a Basket while its donor pays.
+_Avoid_: Lock, reservation
+
+**Message**:
+A donor's optional words for a child, with a sign-off, printed on the Card once a coordinator approves them.
+_Avoid_: Note, greeting
+
+**Card**:
+The printed note that goes with a gift: the child's first name, the approved Message or the standard greeting, and who it is from.
+
+**Fundraiser**:
+A donor-made page that counts the Wishes funded through it. It holds no money and reserves no Wishes.
+_Avoid_: Campaign (that is the season), crowdfund, collection
+
+**Organiser**:
+The person who started a Fundraiser. They have no account; an emailed link is how they manage the page.
+
+**Block**:
+Wishes a coordinator assigns to a company that pays by bank transfer. Held from the written commitment, Funded when finance records the transfer, Covered if unpaid at close.
+_Avoid_: Bulk order, sponsorship, reservation
+
+**Coordinator**:
+A volunteer holding `gift_a_smile.manage` alone, who runs the Campaign without access to refunds or a donor's PAN and address.
+_Avoid_: Admin, manager
+
+**Withdrawn**:
+A Wish a coordinator took off the list. A flag on the Wish, not one of its states.
+_Avoid_: Deleted, cancelled

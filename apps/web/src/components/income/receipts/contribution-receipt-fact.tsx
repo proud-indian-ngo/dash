@@ -59,7 +59,10 @@ export function ContributionReceiptFact({
   row: ContributionRow;
 }) {
   const [issuing, setIssuing] = useState(false);
-  const issuer = receiptIssuerFor(row.channel as ContributionChannel);
+  const issuer = receiptIssuerFor(
+    row.channel as ContributionChannel,
+    row.dashboardOrder ?? false
+  );
   const live = liveReceipt(row.receipts);
   const skip = issuer === "pi_dash" && !live ? localSkip(row) : null;
   const askServer = canIssue && issuer === "pi_dash" && !live && skip === null;

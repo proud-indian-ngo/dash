@@ -7,3 +7,6 @@ export const TURNSTILE_ACTIONS = {
 
 export type TurnstileAction =
   (typeof TURNSTILE_ACTIONS)[keyof typeof TURNSTILE_ACTIONS];
+
+/** The website's Gift a Smile forms; its widget mints every token with this action. */
+export const GIFT_TURNSTILE_ACTION = "gift-a-smile";

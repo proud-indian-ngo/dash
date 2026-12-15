@@ -24,6 +24,7 @@ import { GENERAL_FUND_ID } from "@pi-dash/shared/constants";
 import { todayInKolkata } from "@pi-dash/shared/income";
 import { uuidv7 } from "uuidv7";
 
+import { giftBasketRaw } from "@/lib/gift-a-smile/basket-donor";
 import { IMPORT_PARSER_VERSION } from "@/lib/income-import/fields";
 import { rawRowHash } from "@/lib/income-import/identity";
 import {
@@ -98,10 +99,13 @@ export async function stageRazorpayPayment(
   // takes, so a batch is never opened without an account saved meanwhile.
   return await withRazorpayStageTransaction(async (tx) => {
     const config = await readRazorpayConfig(tx);
-    const raw = flattenPayment(
-      payment,
-      parseNotesKeys(config.get(RAZORPAY_CONFIG_KEYS.notesKeys))
-    );
+    const keys = parseNotesKeys(config.get(RAZORPAY_CONFIG_KEYS.notesKeys));
+    // A Gift a Smile order carries only our reference: the donor's details
+    // come from the Basket, in the shape a Payment Page's notes would have.
+    const raw = {
+      ...flattenPayment(payment, keys),
+      ...(await giftBasketRaw(payment.order_id, keys)),
+    };
     const rawHash = rawRowHash(raw);
     const existing = await findRazorpayPaymentRow(tx, key, payment.id);
     if (existing) {

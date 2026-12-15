@@ -135,6 +135,12 @@ import {
 } from "@pi-dash/db/schema/private/donation-filings";
 import { emailSuppression } from "@pi-dash/db/schema/private/email-suppression";
 import {
+  giftCampaign,
+  giftItem,
+  giftWish,
+  giftWishChild,
+} from "@pi-dash/db/schema/private/gift-a-smile";
+import {
   collectionEvent,
   externalIdentity,
   importRow,
@@ -661,6 +667,107 @@ const PARTIES = [
 
 const OPTED_OUT_DONOR_ID = "01930000-0000-7000-8000-000000000503";
 const NO_ADDRESS_DONOR_ID = "01930000-0000-7000-8000-000000000504";
+
+const GIFT_CAMPAIGN_ID = "01930000-0000-7000-8000-000000000900";
+const GIFT_ITEMS = [
+  {
+    id: "01930000-0000-7000-8000-000000000901",
+    name: "Badminton set",
+    pricePaise: 60_000,
+  },
+  {
+    id: "01930000-0000-7000-8000-000000000902",
+    name: "School bag",
+    pricePaise: 85_000,
+  },
+  {
+    id: "01930000-0000-7000-8000-000000000903",
+    name: "Story books",
+    pricePaise: 45_000,
+  },
+] as const;
+// Synthetic children: never seed a real child's name, centre or wish.
+const GIFT_WISHES = [
+  ["Asha Example", 7, "Bellandur, Bengaluru", "Test Centre A", "Girl", "2", 0],
+  ["Ravi Sample", 9, "HSR Layout, Bengaluru", "Test Centre B", "Boy", "4", 1],
+  [
+    "Meena Placeholder",
+    11,
+    "Bellandur, Bengaluru",
+    "Test Centre A",
+    "Girl",
+    "6",
+    1,
+  ],
+  ["Dev Fixture", 8, "HSR Layout, Bengaluru", "Test Centre B", "Boy", "3", 0],
+  ["Tara Standin", 6, "Whitefield, Bengaluru", "Test Centre C", "Girl", "1", 2],
+  ["Kiran Dummy", 12, "Whitefield, Bengaluru", "Test Centre C", "Boy", "7", 2],
+] as const;
+
+/** A draft Gift a Smile season with a few Wishes, opening next month. */
+async function seedGiftASmile(adminId: string): Promise<void> {
+  log("Seeding Gift a Smile...");
+  const day = 24 * 60 * 60 * 1000;
+  const opensAt = new Date(now.getTime() + 30 * day);
+  const closesAt = new Date(opensAt.getTime() + 21 * day);
+  await db
+    .insert(giftCampaign)
+    .values({
+      closesAt,
+      createdAt: now,
+      createdBy: adminId,
+      handoverDates: [
+        new Date(closesAt.getTime() + 14 * day).toISOString().slice(0, 10),
+      ],
+      id: GIFT_CAMPAIGN_ID,
+      opensAt,
+      slug: "seed-season",
+      title: "Gift a Smile (seed)",
+      updatedAt: now,
+    })
+    .onConflictDoNothing();
+  await db
+    .insert(giftItem)
+    .values(
+      GIFT_ITEMS.map((item) => ({ ...item, campaignId: GIFT_CAMPAIGN_ID }))
+    )
+    .onConflictDoNothing();
+  const wishes = GIFT_WISHES.map(
+    (
+      [fullName, age, neighbourhood, centre, gender, className, item],
+      index
+    ) => ({
+      child: {
+        centre,
+        className,
+        firstName: fullName.split(" ")[0] ?? fullName,
+        fullName,
+        gender,
+        wishId: `01930000-0000-7000-8000-00000000091${index}`,
+      },
+      wish: {
+        age,
+        campaignId: GIFT_CAMPAIGN_ID,
+        createdAt: now,
+        id: `01930000-0000-7000-8000-00000000091${index}`,
+        item: GIFT_ITEMS[item].name,
+        neighbourhood,
+        pricePaise: GIFT_ITEMS[item].pricePaise,
+        publicId: `seedwsh${index + 2}`,
+        updatedAt: now,
+      },
+    })
+  );
+  await db
+    .insert(giftWish)
+    .values(wishes.map((w) => w.wish))
+    .onConflictDoNothing();
+  await db
+    .insert(giftWishChild)
+    .values(wishes.map((w) => w.child))
+    .onConflictDoNothing();
+  log(`${GIFT_ITEMS.length} Items and ${wishes.length} Wishes ready`);
+}
 
 /** Identity rows only; contact and ID details are entered through the app. */
 async function seedParties(adminId: string): Promise<void> {
@@ -4226,6 +4333,7 @@ async function main(): Promise<void> {
   await seedFinanceDimensions();
   await seedParties(getUser(userMap, "admin@pi-dash.dev"));
   await seedIncome(getUser(userMap, "admin@pi-dash.dev"));
+  await seedGiftASmile(getUser(userMap, "admin@pi-dash.dev"));
   await seedDonationFilings(getUser(userMap, "admin@pi-dash.dev"));
   await seedBooks(getUser(userMap, "admin@pi-dash.dev"));
   await seedBankAccounts(userMap);

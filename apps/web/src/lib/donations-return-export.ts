@@ -197,12 +197,13 @@ export const ALL_GIFTS_HEADERS = [
 export function receiptIssuerCells(
   gift: {
     channel: Parameters<typeof receiptIssuerFor>[0];
+    dashboardOrder: boolean;
     fromIntermediary: boolean;
     receivedOn: string;
   },
   receiptNumber: string | undefined
 ): [string, string] {
-  const issuer = receiptIssuerFor(gift.channel);
+  const issuer = receiptIssuerFor(gift.channel, gift.dashboardOrder);
   if (issuer === null) {
     return ["", ""];
   }

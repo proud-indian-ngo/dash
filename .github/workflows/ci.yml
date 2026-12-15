@@ -182,6 +182,9 @@ jobs:
       # key secret, so the sync job never calls Razorpay.
       RAZORPAY_KEY_ID: rzp_test_e2e0000000000
       RAZORPAY_WEBHOOK_SECRET: e2e-razorpay-webhook-secret
+      # The fake Razorpay the Gift a Smile checkout calls, served by the fake
+      # GoWA process; the same as packages/e2e/run-e2e.sh.
+      RAZORPAY_E2E_API_URL: http://localhost:4873/razorpay/v1
       # The ChatGPT plugin portal's domain token, the same as packages/e2e/run-e2e.sh.
       OPENAI_APPS_CHALLENGE: e2e-openai-apps-challenge
       # The fake GoWA gateway, the same as packages/e2e/run-e2e.sh.

@@ -27,6 +27,11 @@ mock.module("@tanstack/react-router", () => ({
     return config;
   },
 }));
+// Gift a Smile's own settlement is covered by its E2E spec; here no
+// delivery belongs to a Basket.
+mock.module("@/lib/gift-a-smile/checkout", () => ({
+  settleGiftWebhook: async () => "not_a_basket",
+}));
 mock.module("@/lib/razorpay/config", () => ({
   razorpaySetup: () => state.setup,
 }));

@@ -101,6 +101,8 @@ export const env = createEnv({
         "RAZORPAY_KEY_ID must start with rzp_live_ or rzp_test_"
       )
       .optional(),
+    /** E2E only: the fake Razorpay the Gift a Smile checkout calls instead of api.razorpay.com. Ignored in production. */
+    RAZORPAY_E2E_API_URL: z.url().optional(),
     /** Optional: lets the sync job fetch each payment from the Razorpay API instead of trusting the webhook copy. */
     RAZORPAY_KEY_SECRET: z.string().min(1).optional(),
     /** The secret set on the Razorpay dashboard webhook; signs every delivery. */
@@ -154,6 +156,8 @@ export const env = createEnv({
     VOUCHER_ORG_PHONE: z.string().min(1),
     VOUCHER_ORG_REGISTRATION: z.string().min(1),
     WEBSITE_DISPATCH_TOKEN: z.string().min(1).optional(),
+    /** The public website, when it is not https://proudindian.ngo: the only origin the Gift a Smile API allows in production. */
+    WEBSITE_ORIGIN: z.url().optional(),
     WHATSAPP_API_URL: z.url().optional(),
     WHATSAPP_AUTH_PASS: z.string().min(1).optional(),
     WHATSAPP_AUTH_USER: z.string().min(1).optional(),

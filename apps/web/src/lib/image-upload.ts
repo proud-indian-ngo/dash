@@ -46,7 +46,7 @@ export async function publishImageUpload(
     key: string;
     keyPrefix: string;
     scopeId: string;
-    surface: "avatars" | "updates";
+    surface: "avatars" | "gift-a-smile" | "updates";
     userId: string;
   },
   deps: ImageUploadDeps = defaultDeps

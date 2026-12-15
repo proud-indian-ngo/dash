@@ -133,7 +133,8 @@ export interface GenerateCashVoucherPayload {
 
 // Automatic donation receipt creation; IDs only.
 export interface IssueContributionReceiptPayload {
-  actorId: string;
+  /** Null when the system imported the gift (a Gift a Smile Basket's payment). */
+  actorId: string | null;
   contributionId: string;
 }
 
@@ -722,6 +723,17 @@ export interface RazorpaySyncPaymentPayload {
  * webhook's amount, time and status, used when no API key secret is set;
  * with one the job fetches the refund. IDs, an amount and times only.
  */
+/** A paid Basket: the confirmation, or the "wish taken" note when part was refunded. */
+export interface GiftBasketJobPayload {
+  basketId: string;
+}
+
+/** An email to a Fundraiser's organiser: the management link, the approval, or the final count. */
+export interface GiftFundraiserEmailPayload {
+  fundraiserId: string;
+  kind: "approved" | "closed" | "link";
+}
+
 export interface RazorpaySyncRefundPayload {
   copy?: {
     amount: number;
@@ -870,6 +882,15 @@ export interface JobPayloads {
   "process-event-reminders": ProcessEventRemindersPayload;
   "razorpay-reconcile": RazorpayReconcilePayload;
   "razorpay-sync-payment": RazorpaySyncPaymentPayload;
+  "gift-a-smile-delivery-note": GiftBasketJobPayload;
+  "gift-a-smile-donor-message": GiftBasketJobPayload;
+  "gift-a-smile-expire-holds": Record<string, never>;
+  "gift-a-smile-fundraiser-email": GiftFundraiserEmailPayload;
+  "gift-a-smile-reconcile": Record<string, never>;
+  "gift-a-smile-refund": GiftBasketJobPayload;
+  /** One Wish finance refunded, or the whole payment of a Needs attention item. */
+  "gift-a-smile-refund-note": GiftBasketJobPayload &
+    ({ attentionId: string } | { wishId: string });
   "razorpay-sync-refund": RazorpaySyncRefundPayload;
   "razorpay-sync-settlement": RazorpaySyncSettlementPayload;
   "process-post-event-reminders": ProcessPostEventRemindersPayload;
@@ -904,6 +925,7 @@ export interface JobPayloads {
   "send-single-rsvp-poll": SendSingleRsvpPollPayload;
   "send-weekly-events-digest": SendWeeklyEventsDigestPayload;
   "send-whatsapp": WhatsAppPayload;
+  "sync-gift-a-smile-deploy": Record<string, never>;
   "sync-public-events-deploy": Record<string, never>;
   "sync-whatsapp-status": SyncWhatsAppStatusPayload;
   "whatsapp-add-member": WhatsAppAddMemberPayload;

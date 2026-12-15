@@ -3,10 +3,7 @@ import {
   getPublicEvents,
 } from "@pi-dash/db/queries/public-events";
 import { env } from "@pi-dash/env/server";
-import {
-  type PublicEvent,
-  parsePublicEventsQuery,
-} from "@pi-dash/shared/public-events";
+import { parsePublicEventsQuery } from "@pi-dash/shared/public-events";
 import { createRequestLogger } from "evlog";
 import type { Job } from "pg-boss";
 
@@ -19,7 +16,8 @@ const WEBSITE_DISPATCH_EVENT = "events-changed";
 export type PublicEventsDeployResult = "deployed" | "disabled" | "unchanged";
 
 interface PublicEventsDeployDeps {
-  fetchEvents: () => Promise<PublicEvent[]>;
+  /** Any JSON value: only whether it changed matters. */
+  fetchEvents: () => Promise<unknown>;
   postHook: (token: string) => Promise<Response>;
   token: string | undefined;
 }
@@ -27,7 +25,8 @@ interface PublicEventsDeployDeps {
 /** Asks GitHub to run the website's deploy workflow. Answers 204 on success. */
 export function postWebsiteDispatch(
   token: string,
-  fetchImpl: typeof fetch = fetch
+  fetchImpl: typeof fetch = fetch,
+  eventType = WEBSITE_DISPATCH_EVENT
 ): Promise<Response> {
   return fetchImpl(WEBSITE_DISPATCH_URL, {
     method: "POST",
@@ -37,7 +36,7 @@ export function postWebsiteDispatch(
       "x-github-api-version": "2022-11-28",
       "content-type": "application/json",
     },
-    body: JSON.stringify({ event_type: WEBSITE_DISPATCH_EVENT }),
+    body: JSON.stringify({ event_type: eventType }),
     signal: AbortSignal.timeout(HOOK_TIMEOUT_MS),
   });
 }

@@ -3,6 +3,7 @@ import { enqueue } from "@pi-dash/jobs/enqueue";
 import { createFileRoute } from "@tanstack/react-router";
 import { createRequestLogger } from "evlog";
 
+import { settleGiftWebhook } from "@/lib/gift-a-smile/checkout";
 import { razorpaySetup } from "@/lib/razorpay/config";
 import { stageRazorpayPayment } from "@/lib/razorpay/ingest";
 import { holdWebhookRefund } from "@/lib/razorpay/refund";
@@ -120,6 +121,22 @@ export const Route = createFileRoute("/api/razorpay/webhook")({
           log.warn("test mode refused");
           log.emit();
           return Response.json({ ok: true }, { status: 200 });
+        }
+        try {
+          // A Basket's payment funds its Wishes here; the donation is then
+          // recorded below like any other payment.
+          const gift = await settleGiftWebhook(parsed);
+          if (gift !== "not_a_basket") {
+            log.set({ gift });
+          }
+        } catch (error) {
+          log.set(databaseErrorFields(error));
+          log.error(sanitizedError(error, "gift_settle_failed"));
+          log.emit();
+          return Response.json(
+            { error: "Failed to record the payment" },
+            { status: 500 }
+          );
         }
         if (action.action === "fetch") {
           log.set({ event: action.event, paymentId: action.paymentId });

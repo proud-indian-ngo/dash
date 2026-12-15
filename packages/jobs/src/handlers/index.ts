@@ -144,6 +144,7 @@ import { handleSendSingleRsvpPoll } from "./send-single-rsvp-poll";
 import { handleSendWeeklyEventsDigest } from "./send-weekly-events-digest";
 import { handleSendWhatsApp } from "./send-whatsapp";
 import { handleStoreContributionReceiptPdf } from "./store-contribution-receipt-pdf";
+import { handleSyncGiftASmileDeploy } from "./sync-gift-a-smile-deploy";
 import { handleSyncPublicEventsDeploy } from "./sync-public-events-deploy";
 import { handleSyncWhatsAppStatus } from "./sync-user";
 import { handleNotifyUtilisationCertificate } from "./utilisation-certificates";
@@ -696,6 +697,11 @@ export async function registerHandlers(boss: PgBoss): Promise<void> {
     "sync-public-events-deploy",
     NOTIFY_POLL,
     withDefaultOutput(handleSyncPublicEventsDeploy)
+  );
+  await boss.work(
+    "sync-gift-a-smile-deploy",
+    NOTIFY_POLL,
+    withDefaultOutput(handleSyncGiftASmileDeploy)
   );
   await boss.work("backup-r2", NOTIFY_POLL, withDefaultOutput(handleBackupR2));
   await boss.work(
