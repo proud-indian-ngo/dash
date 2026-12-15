@@ -242,6 +242,17 @@ Template buttons link to production `APP_URL`, so keep `WHATSAPP_CLOUD_PHONE_NUM
 
 See [backups.md](docs/backups.md). Access, reviews, leavers and incidents are in the [security policy](docs/security-policy.md).
 
+## Postgres major upgrades
+
+The `pgautoupgrade` image upgrades a volume from an older major in place with `pg_upgrade --link`, reindexes, then serves normally. A successful upgrade deletes the old major's directory, so the backup is the only way back.
+
+1. Stop web and zero-cache. `pg_upgrade` carries Zero's replication slot across only once zero-cache has consumed all WAL, so nothing may write.
+2. Take a backup from the Backups tab in Dokploy.
+3. Deploy the Compose stack with the new image tag and watch the Postgres log for `Upgrade to PostgreSQL <n> complete`. An interrupted upgrade leaves the old data untouched but refuses to start until `/var/lib/postgresql/<n>` is deleted.
+4. Start zero-cache, then web. zero-cache resumes on its existing replica.
+
+The reindex skips the `grant_agreement` exclusion index, which can't be rebuilt concurrently. It indexes no collatable columns, so it needs no rebuild.
+
 ## Troubleshooting
 
 ### Clients stuck loading or not syncing

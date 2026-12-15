@@ -5,8 +5,11 @@ x-db-url: &db-url postgres://${POSTGRES_USER:-postgres}:${POSTGRES_PASSWORD}@tai
 
 services:
   postgres:
-    # Pinned to the patch release so an upgrade is a deliberate, planned restart
-    image: postgres:18.7
+    # Pinned to the patch release so an upgrade is a deliberate, planned restart.
+    # pgautoupgrade runs pg_upgrade on a volume from an older major, then
+    # serves like postgres:19 (DEPLOYMENT.md#postgres-major-upgrades). Keep
+    # -trixie: alpine's musl collations differ from the glibc ones the data has.
+    image: pgautoupgrade/pgautoupgrade:19.0-trixie
     environment:
       TZ: Asia/Kolkata
       POSTGRES_DB: ${POSTGRES_DB:-pi-dash}
@@ -30,6 +33,8 @@ services:
       - -c
       - timezone=UTC
     volumes:
+      # The name predates PG19; the upgrade happens inside the volume, so a
+      # new name would start an empty cluster
       - postgres18_data:/var/lib/postgresql
     depends_on:
       - tailscale-postgres
