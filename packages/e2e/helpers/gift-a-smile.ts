@@ -471,7 +471,7 @@ async function refundJobsSettled() {
 
 /**
  * Runs the retention job with the last handover day today, then 91 days
- * back, and counts what the Campaign's Baskets still hold each time.
+ * back, and counts what the Campaign still holds each time.
  */
 async function giftRetention() {
   const held = async () => {
@@ -489,7 +489,15 @@ async function giftRetention() {
       .from(giftBasketWish)
       .innerJoin(giftBasket, eq(giftBasket.id, giftBasketWish.basketId))
       .where(eq(giftBasket.campaignId, CAMPAIGN_ID));
-    return { ...baskets, ...cards };
+    const [wishes] = await db
+      .select({
+        children: sql<number>`count(${giftWishChild.wishId})::int`,
+        wishes: sql<number>`count(*)::int`,
+      })
+      .from(giftWish)
+      .leftJoin(giftWishChild, eq(giftWishChild.wishId, giftWish.id))
+      .where(eq(giftWish.campaignId, CAMPAIGN_ID));
+    return { ...baskets, ...cards, ...wishes };
   };
   const setLastHandover = async (daysAgo: number) => {
     const day = new Date(Date.now() - daysAgo * DAY).toISOString().slice(0, 10);

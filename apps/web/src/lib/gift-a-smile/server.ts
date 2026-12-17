@@ -295,7 +295,13 @@ export async function deleteItem(input: {
   });
 }
 
-/** Every Wish of the Campaign with the child's details, for coordinators. */
+/** Stands in for a child's name once retention has deleted it. */
+const DELETED_CHILD_NAME = "Name deleted";
+
+/**
+ * Every Wish of the Campaign with the child's details, for coordinators. The
+ * Wishes outlive those details, which retention deletes.
+ */
 export async function listWishes(campaignId: string): Promise<GiftWishRow[]> {
   const rows = await db
     .select({
@@ -315,11 +321,16 @@ export async function listWishes(campaignId: string): Promise<GiftWishRow[]> {
       withdrawnAt: giftWish.withdrawnAt,
     })
     .from(giftWish)
-    .innerJoin(giftWishChild, eq(giftWishChild.wishId, giftWish.id))
+    .leftJoin(giftWishChild, eq(giftWishChild.wishId, giftWish.id))
     .where(eq(giftWish.campaignId, campaignId))
     .orderBy(giftWish.neighbourhood, giftWishChild.fullName);
   return rows.map(({ basketId, withdrawnAt, ...row }) => ({
     ...row,
+    centre: row.centre ?? "",
+    className: row.className ?? "",
+    firstName: row.firstName ?? DELETED_CHILD_NAME,
+    fullName: row.fullName ?? DELETED_CHILD_NAME,
+    gender: row.gender ?? "",
     paidByDonor: basketId !== null && row.state !== "held",
     withdrawn: withdrawnAt !== null,
   }));

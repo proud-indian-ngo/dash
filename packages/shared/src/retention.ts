@@ -8,12 +8,13 @@ export const LOG_RETENTION_MONTHS = 13;
 export const DATA_REQUEST_RETENTION_YEARS = 3;
 
 /**
- * Gift a Smile donors' words and contact details, and Fundraiser organisers'
- * contact details, are deleted this long after the Campaign's last handover
- * day. The receipt does not need them: the donor's record holds what it
- * does, and payment and receipt records keep the tax retention.
+ * Gift a Smile children's names, centre, class and gender, donors' words and
+ * contact details, and Fundraiser organisers' contact details, are deleted
+ * this long after the Campaign's last handover day. The receipt does not need
+ * them: the donor's record holds what it does, and payment and receipt records
+ * keep the tax retention.
  */
-export const GIFT_DONOR_DATA_RETENTION_DAYS = 90;
+export const GIFT_PERSONAL_DATA_RETENTION_DAYS = 90;
 
 /** Volunteers who haven't signed in for this long are warned, then erased. */
 export const INACTIVE_ACCOUNT_YEARS = 3;

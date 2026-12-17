@@ -1,6 +1,6 @@
 import {
   DATA_REQUEST_RETENTION_YEARS,
-  GIFT_DONOR_DATA_RETENTION_DAYS,
+  GIFT_PERSONAL_DATA_RETENTION_DAYS,
   LOG_RETENTION_MONTHS,
   PSEUDONYMISED_ACTOR,
   RECORD_AUDIT_AREAS,
@@ -27,6 +27,8 @@ import {
   giftBlock,
   giftCampaign,
   giftFundraiser,
+  giftWish,
+  giftWishChild,
 } from "../schema/private/gift-a-smile";
 
 const logCutoff = sql`now() - make_interval(months => ${LOG_RETENTION_MONTHS})`;
@@ -36,7 +38,8 @@ const logCutoff = sql`now() - make_interval(months => ${LOG_RETENTION_MONTHS})`;
  * WhatsApp RSVP votes go, old audit entries outside money and governance
  * lose their actor's name, and data requests go 3 years after closing.
  * Email and WhatsApp send logs prune themselves at 90 days. Gift a Smile
- * words and contact details go 90 days after the handover (`pruneGiftDonorData`).
+ * words, contact details and children's details go 90 days after the handover
+ * (`pruneGiftPersonalData`).
  */
 export async function applyRetention() {
   const [sessions, rsvpVotes, auditEntries, dataRequests, gift] =
@@ -75,7 +78,7 @@ export async function applyRetention() {
           )
         )
         .returning({ id: dataRightsRequest.id }),
-      pruneGiftDonorData(),
+      pruneGiftPersonalData(),
     ]);
   return {
     auditEntries: auditEntries.length,
@@ -87,20 +90,21 @@ export async function applyRetention() {
 }
 
 /**
- * Deletes what Gift a Smile kept only to write to donors and print their
- * Cards, once the Campaign's last handover day is 90 days past: donors'
- * email, phone, address and words, the Cards' words, company greetings and
- * organisers' email and phone. Names, amounts and payment ids stay with the
- * payment records.
+ * Deletes what Gift a Smile kept only to write to donors, print their Cards
+ * and hand the gifts over, once the Campaign's last handover day is 90 days
+ * past: donors' email, phone, address and words, the Cards' words, company
+ * greetings, organisers' email and phone, and each child's identity row. The
+ * Wish stays for the totals; donors' names, amounts and payment ids stay with
+ * the payment records.
  */
-async function pruneGiftDonorData() {
+async function pruneGiftPersonalData() {
   const pastCampaigns = db
     .select({ id: giftCampaign.id })
     .from(giftCampaign)
     .where(
-      sql`(SELECT max(day) FROM unnest(${giftCampaign.handoverDates}) AS day) < current_date - ${GIFT_DONOR_DATA_RETENTION_DAYS}::int`
+      sql`(SELECT max(day) FROM unnest(${giftCampaign.handoverDates}) AS day) < current_date - ${GIFT_PERSONAL_DATA_RETENTION_DAYS}::int`
     );
-  const [baskets, cards, greetings, organisers] = await Promise.all([
+  const [baskets, cards, greetings, organisers, children] = await Promise.all([
     db
       .update(giftBasket)
       .set({
@@ -171,10 +175,23 @@ async function pruneGiftDonorData() {
         )
       )
       .returning({ id: giftFundraiser.id }),
+    db
+      .delete(giftWishChild)
+      .where(
+        inArray(
+          giftWishChild.wishId,
+          db
+            .select({ id: giftWish.id })
+            .from(giftWish)
+            .where(inArray(giftWish.campaignId, pastCampaigns))
+        )
+      )
+      .returning({ id: giftWishChild.wishId }),
   ]);
   return {
     giftBaskets: baskets.length,
     giftCards: cards.length,
+    giftChildren: children.length,
     giftGreetings: greetings.length,
     giftOrganisers: organisers.length,
   };

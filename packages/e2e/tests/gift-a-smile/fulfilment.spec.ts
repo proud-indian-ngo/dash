@@ -331,24 +331,37 @@ test.describe("Gift a Smile fulfilment", () => {
       expect(await giftFixture("handover-note-queued", optingOut)).toBe(false);
     });
 
-    await test.step("donors' words and contact details go 90 days after the handover", async () => {
+    await test.step("donors' words, contact details and children's details go 90 days after the handover", async () => {
       // Run after the delivery note, which is the last thing that needs them.
+      interface Held {
+        children: number;
+        contact: number;
+        paid: number;
+        wishes: number;
+        words: number;
+      }
       const retention = await giftFixture<{
-        kept: { contact: number; paid: number; words: number };
-        pruned: { contact: number; paid: number; words: number };
-        run: { giftBaskets: number; giftCards: number };
+        kept: Held;
+        pruned: Held;
+        run: { giftBaskets: number; giftCards: number; giftChildren: number };
       }>("retention");
+      expect(retention.kept.children).toBe(retention.kept.wishes);
       expect(retention.kept.contact).toBeGreaterThan(0);
       expect(retention.kept.words).toBeGreaterThan(0);
-      // The payment records stay; the words and contact details do not.
+      // The Wishes and payment records stay; the personal details do not.
       expect(retention.pruned).toEqual({
+        children: 0,
         contact: 0,
         paid: retention.kept.paid,
+        wishes: retention.kept.wishes,
         words: 0,
       });
+      expect(retention.run.giftChildren).toBe(retention.kept.children);
       expect(retention.run.giftBaskets).toBe(retention.kept.contact);
       await page.goto("/gift-a-smile");
       await expect(page.getByText(/Delivery note sent on/)).toBeVisible();
+      await page.goto("/gift-a-smile/wishes");
+      await expect(page.getByText("Name deleted").first()).toBeVisible();
     });
     await donor.dispose();
   });
