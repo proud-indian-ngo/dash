@@ -134,6 +134,7 @@ async function sendDonorMessage(basketId: string): Promise<string> {
   });
   const result = await sendEmail({
     html: await renderNotificationEmail({
+      public: true,
       heading: message.heading,
       lists: message.lists,
       paragraphs: message.paragraphs,
@@ -190,6 +191,7 @@ async function sendDeliveryNote(basketId: string): Promise<string> {
   }
   const result = await sendEmail({
     html: await renderNotificationEmail({
+      public: true,
       ctaLabel: "See the photos",
       ctaUrl: basket.photosUrl,
       heading: "Your gift has been handed over",
@@ -258,6 +260,7 @@ async function sendRefundEmail(input: {
   }
   const result = await sendEmail({
     html: await renderNotificationEmail({
+      public: true,
       heading: "Your Gift a Smile refund",
       paragraphs: [input.what, REFUND_ARRIVES],
     }),
@@ -372,7 +375,7 @@ async function sendFundraiserEmail({
   }[kind];
   const { subject, ...body } = content;
   const result = await sendEmail({
-    html: await renderNotificationEmail(body),
+    html: await renderNotificationEmail({ ...body, public: true }),
     idempotencyKey: `gift-a-smile-fundraiser-${kind}-${fundraiser.id}`,
     subject,
     to: fundraiser.email,
