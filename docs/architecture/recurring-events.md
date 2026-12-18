@@ -9,6 +9,8 @@ RFC 5545 RRULEs on `teamEvent`. A series parent has `recurrenceRule` and no `ser
 
 `expandSeries()` (`packages/shared/src/rrule-expand.ts`) turns a rule into virtual occurrences, which have no rows. An occurrence becomes an exception row only when someone edits or cancels it, adds a member or shows interest. Occurrence identity is an ISO date, so rules allow one time per date: sub-daily frequencies and compound recurrence sets are rejected. Expansion fails rather than return a partial series past its date cap.
 
+Rules run in India time (a fixed +05:30), so weekdays, month days and `excludeRules` mean the day in India: a session at 00:30 on a Saturday in India is a Saturday, though it is Friday in UTC. The date key stays the occurrence's UTC calendar date, which `originalDate`, `exdates` and `seriesStartDate` use, and UNTIL keeps its UTC meaning. For a session from 05:30 to midnight in India the two dates agree.
+
 Zero syncs only rows with `seriesId IS NULL`. Exceptions come through the parent's `exceptions` relation with each child's own visibility checked; a public parent never grants access to a private child.
 
 ### First session

@@ -150,14 +150,15 @@ describe("buildPublicEvents", () => {
   });
 
   it("dates occurrences in India while keeping the series' UTC date key", () => {
-    // 01:00 IST on Sat 2026-10-10 is 19:30Z on Fri 2026-10-09.
+    // 01:00 IST on Sat 2026-10-10 is 19:30Z on Fri 2026-10-09. BYDAY is the
+    // India weekday, as the form writes it.
     const seriesStart = Date.UTC(2026, 8, 4, 19, 30);
     const [event] = buildPublicEvents(
       [
         row({
           endTime: null,
           id: "late-night",
-          recurrenceRule: { rrule: "FREQ=WEEKLY;BYDAY=FR" },
+          recurrenceRule: { rrule: "FREQ=WEEKLY;BYDAY=SA" },
           startTime: seriesStart,
         }),
       ],

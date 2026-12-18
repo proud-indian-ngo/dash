@@ -211,6 +211,83 @@ describe("expandSeries", () => {
     ]);
   });
 
+  // Sessions between midnight and 05:30 in India fall on the day before in
+  // UTC. Weekdays and skips are India's; the date key stays the UTC date that
+  // saved exceptions and exdates already use.
+  it("matches weekdays and skips in India time for an early-morning series", () => {
+    // Saturday 19 December 2026, 00:30 in India.
+    const saturdayEarly = Date.UTC(2026, 11, 18, 19, 0);
+    const weekly = expandSeries(
+      {
+        rrule: "DTSTART:20261218T190000Z\nRRULE:FREQ=WEEKLY;BYDAY=SA;COUNT=2",
+      },
+      saturdayEarly,
+      null,
+      Date.UTC(2026, 11, 18),
+      Date.UTC(2027, 0, 1)
+    );
+    expect(weekly).toEqual([
+      { date: "2026-12-18", endTime: null, startTime: saturdayEarly },
+      {
+        date: "2026-12-25",
+        endTime: null,
+        startTime: Date.UTC(2026, 11, 25, 19, 0),
+      },
+    ]);
+
+    // Sunday 20 December 2026, midnight in India: the day after the 3rd
+    // Saturday, so a "skip 3rd Saturday" rule leaves it alone.
+    const sundayMidnight = Date.UTC(2026, 11, 19, 18, 30);
+    const monthly = expandSeries(
+      {
+        excludeRules: ["FREQ=MONTHLY;BYDAY=SA;BYSETPOS=3"],
+        rrule: "DTSTART:20261219T183000Z\nRRULE:FREQ=MONTHLY;COUNT=6",
+      },
+      sundayMidnight,
+      null,
+      Date.UTC(2026, 11, 18),
+      Date.UTC(2027, 0, 15)
+    );
+    expect(monthly.map((occurrence) => occurrence.startTime)).toEqual([
+      sundayMidnight,
+    ]);
+  });
+
+  it("keeps UNTIL on UTC date keys, where a split puts it", () => {
+    // Daily at 00:30 in India; the series was split on 2026-12-20.
+    const result = expandSeries(
+      { rrule: "FREQ=DAILY;UNTIL=20261219T235959Z" },
+      Date.UTC(2026, 11, 17, 19, 0),
+      null,
+      Date.UTC(2026, 11, 17),
+      Date.UTC(2026, 11, 25)
+    );
+    expect(result.map((occurrence) => occurrence.date)).toEqual([
+      "2026-12-17",
+      "2026-12-18",
+      "2026-12-19",
+    ]);
+  });
+
+  it("skips a 3rd Saturday in India time for an early-morning series", () => {
+    // Saturday 19 December 2026, 01:00 in India, daily for three days.
+    const thirdSaturday = Date.UTC(2026, 11, 18, 19, 30);
+    const result = expandSeries(
+      {
+        excludeRules: ["FREQ=MONTHLY;BYDAY=SA;BYSETPOS=3"],
+        rrule: "FREQ=DAILY;COUNT=3",
+      },
+      thirdSaturday,
+      null,
+      Date.UTC(2026, 11, 18),
+      Date.UTC(2026, 11, 22)
+    );
+    expect(result.map((occurrence) => occurrence.date)).toEqual([
+      "2026-12-19",
+      "2026-12-20",
+    ]);
+  });
+
   it("rejects unsafe rules at the expansion boundary", () => {
     const rangeStart = Date.UTC(2026, 3, 6);
     const rangeEnd = Date.UTC(2026, 3, 13);

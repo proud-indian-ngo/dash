@@ -117,6 +117,38 @@ interface ParsedRecurrenceRule {
   rrule: RRule;
 }
 
+/**
+ * India's offset from UTC; it has no daylight saving. Rules run on India's
+ * wall clock, so a session at 00:30 on a Saturday in India is a Saturday to
+ * BYDAY and to a "skip 3rd Saturday" rule, though it is Friday in UTC.
+ */
+const INDIA_OFFSET_MS = 330 * 60 * 1000;
+
+/**
+ * The rule moved onto India's wall clock, read as UTC. UNTIL moves with it so
+ * it still ends the rule at the same instant: splits set it from UTC date keys.
+ */
+function inIndiaTime(rule: RRule): RRule {
+  const { dtstart, until } = rule.options;
+  return new RRule({
+    ...rule.origOptions,
+    dtstart: new Date(dtstart.getTime() + INDIA_OFFSET_MS),
+    until: until ? new Date(until.getTime() + INDIA_OFFSET_MS) : until,
+  });
+}
+
+/** The parsed rule and exclusion rules on India's wall clock. */
+function parseInIndiaTime(
+  rule: RecurrenceRule,
+  dtstart: Date
+): ParsedRecurrenceRule {
+  const parsed = parseValidatedRecurrenceRule(rule, dtstart);
+  return {
+    excludeRules: parsed.excludeRules.map(inIndiaTime),
+    rrule: inIndiaTime(parsed.rrule),
+  };
+}
+
 function parseValidatedRecurrenceRule(
   rule: RecurrenceRule,
   dtstart: Date
@@ -223,6 +255,8 @@ function boundedBetween(
 
 /**
  * Expand a series RRULE into virtual occurrences within [rangeStart, rangeEnd].
+ * The rules run in India time; each occurrence's `date` key is still its UTC
+ * calendar date, which saved exceptions and exdates use.
  *
  * @param rule       The recurrence rule from the series parent.
  * @param seriesStart  The series parent's startTime (epoch ms) — used for time-of-day.
@@ -240,8 +274,8 @@ export function expandSeries(
   exceptionDates: ReadonlySet<string> = new Set()
 ): VirtualOccurrence[] {
   const dtstart = new Date(seriesStart);
-  const start = new Date(rangeStart);
-  const end = new Date(rangeEnd);
+  const start = new Date(rangeStart + INDIA_OFFSET_MS);
+  const end = new Date(rangeEnd + INDIA_OFFSET_MS);
   if (
     !Number.isFinite(seriesStart) ||
     !Number.isFinite(rangeStart) ||
@@ -250,30 +284,26 @@ export function expandSeries(
   ) {
     throw new Error("Recurrence expansion requires a valid date range");
   }
-  const parsedRule = parseValidatedRecurrenceRule(rule, dtstart);
+  const parsedRule = parseInIndiaTime(rule, dtstart);
   const exdateSet = new Set(rule.exdates ?? []);
+  // India dates, like the shifted rule's own dates.
+  const skippedIndiaDates = new Set<string>();
 
   for (const exRule of parsedRule.excludeRules) {
     for (const d of boundedBetween(exRule, start, end, "Exclusion rule")) {
-      exdateSet.add(toISODateUTC(d));
+      skippedIndiaDates.add(toISODateUTC(d));
     }
   }
 
   const dates = boundedBetween(parsedRule.rrule, start, end, "Recurrence rule");
 
   const duration = seriesEnd === null ? null : seriesEnd - seriesStart;
-  const seriesDate = new Date(seriesStart);
+  const seriesDate = new Date(seriesStart + INDIA_OFFSET_MS);
 
   const occurrences: VirtualOccurrence[] = [];
 
   for (const date of dates) {
-    const isoDate = toISODateUTC(date);
-
-    if (exdateSet.has(isoDate)) {
-      continue;
-    }
-
-    if (exceptionDates.has(isoDate)) {
+    if (skippedIndiaDates.has(toISODateUTC(date))) {
       continue;
     }
 
@@ -284,8 +314,13 @@ export function expandSeries(
       seriesDate.getUTCSeconds(),
       seriesDate.getUTCMilliseconds()
     );
+    const startTime = occStart.getTime() - INDIA_OFFSET_MS;
+    const isoDate = toISODateUTC(new Date(startTime));
 
-    const startTime = occStart.getTime();
+    if (exdateSet.has(isoDate) || exceptionDates.has(isoDate)) {
+      continue;
+    }
+
     const endTime = duration === null ? null : startTime + duration;
 
     occurrences.push({ date: isoDate, endTime, startTime });
@@ -311,10 +346,10 @@ export function firstOccurrenceDateFrom(
   from: number,
   skipDates: ReadonlySet<string> = new Set()
 ): string | null {
-  const { rrule } = parseValidatedRecurrenceRule(rule, new Date(seriesStart));
-  let next = rrule.after(new Date(from), true);
+  const { rrule } = parseInIndiaTime(rule, new Date(seriesStart));
+  let next = rrule.after(new Date(from + INDIA_OFFSET_MS), true);
   for (let year = 0; next && year < MAX_EXCLUDED_YEARS; year++) {
-    const windowStart = next.getTime();
+    const windowStart = next.getTime() - INDIA_OFFSET_MS;
     const windowEnd = windowStart + YEAR_MS;
     const [found] = expandSeries(
       rule,
@@ -327,7 +362,7 @@ export function firstOccurrenceDateFrom(
     if (found) {
       return found.date;
     }
-    next = rrule.after(new Date(windowEnd));
+    next = rrule.after(new Date(windowEnd + INDIA_OFFSET_MS));
   }
   return null;
 }
