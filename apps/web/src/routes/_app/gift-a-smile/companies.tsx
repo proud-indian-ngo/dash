@@ -30,6 +30,7 @@ import { useApp } from "@/context/app-context";
 import {
   cancelGiftBlock,
   createGiftBlock,
+  createGiftInKindBlock,
   linkGiftBlockFundraiser,
   setGiftBlockLogo,
   listGiftBlocks,
@@ -90,6 +91,33 @@ const blockSchema = z.object({
     .refine((value) => Number(value) >= 1 && Number(value) <= 500, "1 to 500"),
 });
 
+const IN_KIND_FIELDS: GiftField[] = [
+  {
+    description:
+      "As the import's Company column spells it. The import gives the company the children it chose.",
+    label: "Company",
+    name: "companyName",
+    required: true,
+  },
+  {
+    label: "Commitment date",
+    name: "commitmentDate",
+    required: true,
+    type: "date",
+  },
+  {
+    description: "The email or letter in which the company committed.",
+    label: "Commitment reference",
+    name: "commitmentReference",
+    required: true,
+  },
+];
+const inKindSchema = blockSchema.pick({
+  commitmentDate: true,
+  commitmentReference: true,
+  companyName: true,
+});
+
 const TRANSFER_FIELDS: GiftField[] = [
   {
     description: "The UTR or reference on the bank statement.",
@@ -129,6 +157,9 @@ function blockStatus(row: GiftBlockRow) {
   if (row.cancelled) {
     return "Cancelled";
   }
+  if (row.inKind) {
+    return "Buys the gifts";
+  }
   return row.receivedOn ? "Paid" : "Awaiting transfer";
 }
 
@@ -136,7 +167,9 @@ function blockTone(row: GiftBlockRow) {
   if (row.cancelled) {
     return "neutral" as const;
   }
-  return row.receivedOn ? ("success" as const) : ("warning" as const);
+  return row.receivedOn || row.inKind
+    ? ("success" as const)
+    : ("warning" as const);
 }
 
 type Editing = {
@@ -151,6 +184,7 @@ function GiftCompaniesRoute() {
   const isFinance = hasPermission(GIFT_FINANCE_PERMISSION);
   const load = useServerFn(listGiftBlocks);
   const create = useServerFn(createGiftBlock);
+  const createInKind = useServerFn(createGiftInKindBlock);
   const greet = useServerFn(setGiftBlockGreeting);
   const transfer = useServerFn(recordGiftBlockTransfer);
   const link = useServerFn(linkGiftBlockFundraiser);
@@ -161,6 +195,7 @@ function GiftCompaniesRoute() {
   const [revealed, setRevealed] = useState<Record<string, string>>({});
   const list = useGiftList<GiftBlockRow>("giftBlocks.load", state, load);
   const [adding, setAdding] = useState(false);
+  const [addingInKind, setAddingInKind] = useState(false);
   const [editing, setEditing] = useState<Editing | null>(null);
 
   const reload = useEventCallback(() => {
@@ -173,6 +208,7 @@ function GiftCompaniesRoute() {
     }
   });
   const startAdding = useEventCallback(() => setAdding(true));
+  const startAddingInKind = useEventCallback(() => setAddingInKind(true));
   const approveGreeting = useEventCallback(async (block: GiftBlockRow) => {
     const result = await asActionResult("giftBlock.approveGreeting", () =>
       greet({ data: { approve: true, id: block.id } })
@@ -233,6 +269,20 @@ function GiftCompaniesRoute() {
       });
     }
   });
+  const saveInKind = useEventCallback(
+    async (values: Record<string, string>) => {
+      if (campaign) {
+        await createInKind({
+          data: {
+            campaignId: campaign.id,
+            commitmentDate: values.commitmentDate ?? "",
+            commitmentReference: values.commitmentReference ?? "",
+            companyName: values.companyName ?? "",
+          },
+        });
+      }
+    }
+  );
   const saveGreeting = useEventCallback(async (text: string) => {
     if (editing) {
       await greet({ data: { id: editing.block.id, text } });
@@ -277,17 +327,28 @@ function GiftCompaniesRoute() {
       <GiftListPage
         actions={
           canAdd ? (
-            <Button onClick={startAdding} type="button">
-              <HugeiconsIcon
-                className="size-4"
-                icon={PlusSignIcon}
-                strokeWidth={2}
-              />
-              Add company
-            </Button>
+            <>
+              {campaign?.status === "draft" ? (
+                <Button
+                  onClick={startAddingInKind}
+                  type="button"
+                  variant="outline"
+                >
+                  Add company that buys
+                </Button>
+              ) : null}
+              <Button onClick={startAdding} type="button">
+                <HugeiconsIcon
+                  className="size-4"
+                  icon={PlusSignIcon}
+                  strokeWidth={2}
+                />
+                Add company
+              </Button>
+            </>
           ) : null
         }
-        description="Companies that pay for a Block of Wishes by bank transfer. The Wishes are held from the written commitment and Funded once finance records the transfer; an unpaid Block is Covered when the wishlist closes."
+        description="Companies that pay for a Block of Wishes by bank transfer, or buy the gifts and have them delivered to us. A transfer Block's Wishes are held from the written commitment and Funded once finance records the transfer; an unpaid one is Covered when the wishlist closes. A company that buys gets the children it chose through the import's Company column, Funded at once."
         empty="No company has taken a Block yet."
         failed={list.failed}
         isEmpty={list.rows.length === 0}
@@ -362,7 +423,10 @@ function GiftCompaniesRoute() {
                 </p>
               ) : null}
               <div className="mt-3 flex flex-wrap gap-2" hidden={row.cancelled}>
-                {isFinance && !row.receivedOn && row.wishes > 0 ? (
+                {isFinance &&
+                !row.inKind &&
+                !row.receivedOn &&
+                row.wishes > 0 ? (
                   <Button
                     onClick={() => setEditing({ block: row, kind: "transfer" })}
                     size="sm"
@@ -436,7 +500,7 @@ function GiftCompaniesRoute() {
       </GiftListPage>
       <ConfirmDialog
         confirmLabel="Cancel Block"
-        description={`${cancelAction.payload?.companyName ?? "The company"} gives up its Wishes. While the wishlist is open they go back on the list for donors; after it closes they are Covered.`}
+        description={`${cancelAction.payload?.companyName ?? "The company"} gives up its Wishes. While the wishlist is open they go back on the list for donors; after it closes they are Covered.${cancelAction.payload?.inKind ? " Not once any of its gifts has arrived." : ""}`}
         loading={cancelAction.isLoading}
         loadingLabel="Cancelling..."
         onConfirm={cancelAction.confirm}
@@ -463,6 +527,24 @@ function GiftCompaniesRoute() {
         submitLabel="Assign Block"
         successMessage="Block assigned"
         title="Add company"
+      />
+      <GiftFieldsDialog
+        description="Records a company that buys the gifts itself and has them delivered to us. It has no Wishes until the import names it in the Company column."
+        errorTitle="Couldn't add the company"
+        fields={IN_KIND_FIELDS}
+        initial={{
+          commitmentDate: "",
+          commitmentReference: "",
+          companyName: "",
+        }}
+        onOpenChange={setAddingInKind}
+        onSaved={reload}
+        open={addingInKind}
+        save={saveInKind}
+        schema={inKindSchema}
+        submitLabel="Add company"
+        successMessage="Company added"
+        title="Add company that buys"
       />
       <GiftTextDialog
         description="What the company's Cards say, in place of a donor's Message. It prints once approved. Leave it empty for the standard greeting."

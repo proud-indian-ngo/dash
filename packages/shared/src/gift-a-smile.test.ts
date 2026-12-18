@@ -165,6 +165,38 @@ describe("reviewWishImport", () => {
     expect(review.importable).toBe(1);
   });
 
+  it("gives a row with a Company to that company's in-kind Block", () => {
+    const review = reviewWishImport({
+      companies: ["Example Corp"],
+      existingChildren: [],
+      headers: HEADERS,
+      items: ITEMS,
+      rows: [
+        row({ Company: " example CORP " }),
+        row({ "Child name": "Ravi Sample", Company: "" }),
+        row({ "Child name": "Meena Placeholder", Company: "Other Ltd" }),
+      ],
+    });
+    expect(review.rows.map((r) => [r.company, r.issues])).toEqual([
+      ["Example Corp", []],
+      [null, []],
+      ["Other Ltd", [{ kind: "unknown_company" }]],
+    ]);
+    expect(review.importable).toBe(2);
+    expect(review.companies).toEqual([{ count: 1, name: "Example Corp" }]);
+  });
+
+  it("reads a sheet without a Company column as no company", () => {
+    const review = reviewWishImport({
+      existingChildren: [],
+      headers: HEADERS.filter((header) => header !== "Company"),
+      items: ITEMS,
+      rows: [row()],
+    });
+    expect(review.rows[0]?.company).toBeNull();
+    expect(review.companies).toEqual([]);
+  });
+
   it("imports a sheet without a Class column, and a row with Class blank", () => {
     const review = reviewWishImport({
       existingChildren: [],

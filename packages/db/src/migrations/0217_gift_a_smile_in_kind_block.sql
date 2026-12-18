@@ -1,0 +1,2 @@
+CREATE TYPE "private"."gift_block_kind" AS ENUM('transfer', 'in_kind');--> statement-breakpoint
+ALTER TABLE "private"."gift_block" ADD COLUMN "kind" "private"."gift_block_kind" DEFAULT 'transfer' NOT NULL;

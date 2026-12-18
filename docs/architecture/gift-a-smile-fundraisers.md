@@ -17,7 +17,7 @@ A Fundraiser is a donor-made page that counts Wishes. It holds no money and rese
 
 ## Company blocks
 
-A Block is a number of Wishes a company pays for by bank transfer. The public feed shows its Wishes as taken and names no company.
+A Block is a number of Wishes a company pays for by bank transfer, or buys itself (in kind). The public feed shows its Wishes as taken and names no company.
 
 - **The written commitment holds the Wishes.** Assigning a Block takes that many Available Wishes, optionally from one Neighbourhood, and holds them with no expiry (`block_id` on the Wish, no Basket). It is all or nothing, and only while the wishlist is draft or open. The amount is fixed from those Wishes' prices then.
 - **Finance records the transfer** (`finance.manage`): the bank reference, the date and optionally the company's PAN. The Wishes become Funded. The dashboard does not create the donation or the 80G receipt from this step (owner decision): finance records the donation from the bank credit and issues the receipt by hand under Income, through the existing donation flow ([bank statements](finance-bank-statements.md), [receipts](finance-receipts-and-returns.md)), so there is one path for bank money.
@@ -27,4 +27,5 @@ A Block is a number of Wishes a company pays for by bank transfer. The public fe
 - **A company's gift is paid for like a donor's.** Unticking Bought returns a Wish to Funded when it has a Basket or a Block, and to Covered only when neither paid for it.
 - **The company greeting replaces a donor's Message** on its Cards, signed with the company's name, once a coordinator approves it. New words need approving again; without approved words the Cards carry the standard greeting, still signed by the company.
 - **A company Fundraiser** is an ordinary Fundraiser a coordinator links to the Block by slug. Its page then carries the company's name and logo ([uploaded and served by the dashboard](gift-a-smile.md#photos-and-logos)) and counts the Block's Wishes once the transfer is recorded.
+- **An in-kind Block** is a company that buys the gifts and has them delivered to us (`kind = in_kind`). It is added while the Campaign is a draft, with no Wishes; the import's optional Company column then gives it the children the company chose, matched to the Block's name ignoring case and spacing, and a name with no in-kind Block skips the row. Its Wishes are Funded from the import and count as funded on the website. It takes no transfer, PAN or receipt: no money reaches us. Its gifts are their own lines on the buying list, ticked when the delivery arrives, so our lines never buy them. Going back to draft ignores its Wishes. It can be cancelled, freeing its Wishes like an unpaid Block's, until any of its gifts has arrived.
 - **The export** (`/api/gift-block-export`) is a CSV for the company's CSR file: public id, age, Neighbourhood, Item and price per Wish. It carries no child's name.

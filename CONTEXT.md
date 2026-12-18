@@ -219,7 +219,7 @@ _Avoid_: Campaign (that is the season), crowdfund, collection
 The person who started a Fundraiser. They have no account; an emailed link is how they manage the page.
 
 **Block**:
-Wishes a coordinator assigns to a company that pays by bank transfer. Held from the written commitment, Funded when finance records the transfer, Covered if unpaid at close.
+Wishes a coordinator assigns to a company that pays by bank transfer. Held from the written commitment, Funded when finance records the transfer, Covered if unpaid at close. An in-kind Block's company buys the gifts and has them delivered; its Wishes are Funded from the import.
 _Avoid_: Bulk order, sponsorship, reservation
 
 **Coordinator**:

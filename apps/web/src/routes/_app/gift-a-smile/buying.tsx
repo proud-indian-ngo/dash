@@ -75,7 +75,7 @@ function GiftBuyingRoute() {
 
   return (
     <GiftListPage
-      description="Every gift to buy, by Item and Neighbourhood, whether a donor paid for it or it is Covered. Tick a whole line once it is bought."
+      description="Every gift to buy, by Item and Neighbourhood, whether a donor paid for it or it is Covered. Tick a whole line once it is bought. A company that buys its gifts has its own lines: tick them when its delivery arrives."
       empty="Nothing to buy yet. Gifts appear here once they are Funded or Covered."
       failed={list.failed}
       isEmpty={list.rows.length === 0}
@@ -85,7 +85,7 @@ function GiftBuyingRoute() {
     >
       <ul className="grid gap-3">
         {list.rows.map((group) => {
-          const key = `${group.item}|${group.neighbourhood}`;
+          const key = `${group.item}|${group.neighbourhood}|${group.inKind?.blockId ?? ""}`;
           return (
             <li
               className="rounded-lg border"
@@ -96,8 +96,10 @@ function GiftBuyingRoute() {
                 <div className="min-w-0 flex-1">
                   <p className="font-medium">{group.item}</p>
                   <p className="text-muted-foreground text-sm">
-                    {group.neighbourhood} · {group.toBuy} to buy ·{" "}
-                    {group.bought} bought
+                    {group.neighbourhood} ·{" "}
+                    {group.inKind
+                      ? `Bought by ${group.inKind.companyName} · ${group.toBuy} to arrive · ${group.bought} arrived`
+                      : `${group.toBuy} to buy · ${group.bought} bought`}
                   </p>
                 </div>
                 {group.toBuy > 0 && campaignId ? (
@@ -111,6 +113,7 @@ function GiftBuyingRoute() {
                           markBought({
                             data: {
                               campaignId,
+                              inKindBlockId: group.inKind?.blockId ?? null,
                               item: group.item,
                               neighbourhood: group.neighbourhood,
                             },
@@ -121,7 +124,9 @@ function GiftBuyingRoute() {
                     size="sm"
                     type="button"
                   >
-                    Mark {group.toBuy} bought
+                    {group.inKind
+                      ? `Mark ${group.toBuy} arrived`
+                      : `Mark ${group.toBuy} bought`}
                   </Button>
                 ) : null}
               </div>

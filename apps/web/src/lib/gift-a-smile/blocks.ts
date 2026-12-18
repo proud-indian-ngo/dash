@@ -11,7 +11,17 @@ import {
   giftWish,
 } from "@pi-dash/db/schema/private/gift-a-smile";
 import { hasSpreadsheetFormulaPrefix } from "@pi-dash/shared/spreadsheet";
-import { and, asc, count, desc, eq, isNull, ne, sql } from "drizzle-orm";
+import {
+  and,
+  asc,
+  count,
+  desc,
+  eq,
+  inArray,
+  isNull,
+  ne,
+  sql,
+} from "drizzle-orm";
 import { uuidv7 } from "uuidv7";
 import z from "zod";
 
@@ -23,7 +33,8 @@ import { giftLogoUrl } from "./images";
 
 /**
  * Server-only. Company Blocks: Wishes assigned to a company that pays by
- * bank transfer. Rules: docs/architecture/gift-a-smile-fundraisers.md#company-blocks.
+ * bank transfer, or that buys the gifts itself (in kind). Rules:
+ * docs/architecture/gift-a-smile-fundraisers.md#company-blocks.
  */
 
 const noFormula = (value: string) => !hasSpreadsheetFormulaPrefix(value);
@@ -108,6 +119,66 @@ export async function createBlock(
   });
 }
 
+export const inKindBlockInputSchema = blockInputSchema.pick({
+  campaignId: true,
+  commitmentDate: true,
+  commitmentReference: true,
+  companyName: true,
+});
+
+/**
+ * Records a company that buys the gifts and has them delivered. It starts
+ * with no Wishes: the import gives it the children the company chose, by the
+ * Company column, so the name must not repeat among the Campaign's in-kind
+ * Blocks.
+ */
+export async function createInKindBlock(
+  input: z.infer<typeof inKindBlockInputSchema>
+): Promise<{ id: string }> {
+  return await db.transaction(async (tx) => {
+    const [campaign] = await tx
+      .select({ status: giftCampaign.status })
+      .from(giftCampaign)
+      .where(eq(giftCampaign.id, input.campaignId))
+      .for("update");
+    if (campaign?.status !== "draft") {
+      throw new HttpError(
+        409,
+        "An in-kind Block gets its Wishes from the import, before the wishlist opens"
+      );
+    }
+    const [same] = await tx
+      .select({ id: giftBlock.id })
+      .from(giftBlock)
+      .where(
+        and(
+          eq(giftBlock.campaignId, input.campaignId),
+          eq(giftBlock.kind, "in_kind"),
+          isNull(giftBlock.cancelledAt),
+          sql`lower(${giftBlock.companyName}) = lower(${input.companyName})`
+        )
+      );
+    if (same) {
+      throw new HttpError(409, "That company already has an in-kind Block");
+    }
+    const now = new Date();
+    const id = uuidv7();
+    await tx.insert(giftBlock).values({
+      amountPaise: 0,
+      campaignId: input.campaignId,
+      commitmentDate: input.commitmentDate,
+      commitmentReference: input.commitmentReference,
+      companyName: input.companyName,
+      createdAt: now,
+      id,
+      kind: "in_kind",
+      updatedAt: now,
+      wishCount: 0,
+    });
+    return { id };
+  });
+}
+
 /** The AAD of a Block's PAN: the value opens only on its own row. */
 const blockPanContext = (blockId: string) => `gift_block.pan:${blockId}`;
 
@@ -123,6 +194,8 @@ export interface GiftBlockRow {
   greetingApproved: boolean;
   greetingText: string | null;
   id: string;
+  /** The company buys the gifts and has them delivered: no transfer. */
+  inKind: boolean;
   logoUrl: string | null;
   /** The PAN's last four characters, for finance only; the rest takes an audited reveal. */
   panLast4: string | null;
@@ -161,6 +234,7 @@ export async function listBlocks(
     greetingApproved: block.greetingApprovedAt !== null,
     greetingText: block.greetingText,
     id: block.id,
+    inKind: block.kind === "in_kind",
     logoUrl: block.logoKey ? giftLogoUrl(block.id, block.logoKey) : null,
     panLast4: canSeePan ? block.panLast4 : null,
     receivedOn: block.receivedOn,
@@ -228,6 +302,7 @@ export async function recordBlockTransfer(
     const [block] = await tx
       .select({
         cancelledAt: giftBlock.cancelledAt,
+        kind: giftBlock.kind,
         receivedOn: giftBlock.receivedOn,
       })
       .from(giftBlock)
@@ -238,6 +313,12 @@ export async function recordBlockTransfer(
     }
     if (block.cancelledAt) {
       throw new HttpError(409, "This Block was cancelled");
+    }
+    if (block.kind === "in_kind") {
+      throw new HttpError(
+        409,
+        "This company buys the gifts itself: there is no transfer"
+      );
     }
     if (block.receivedOn) {
       throw new HttpError(409, "This Block's transfer is already recorded");
@@ -294,9 +375,10 @@ export async function revealBlockPan(id: string): Promise<string | null> {
 }
 
 /**
- * The company withdrew before paying. Its Wishes go back on the list at
- * their Items' prices while the wishlist is open; after close they are
- * Covered, as an unpaid Block's are. The row stays as the record.
+ * The company withdrew before paying, or before its gifts arrived. Its Wishes
+ * go back on the list at their Items' prices while the wishlist is open;
+ * after close they are Covered, as an unpaid Block's are. The row stays as
+ * the record.
  */
 export async function cancelBlock(id: string): Promise<{ freed: number }> {
   return await db.transaction(async (tx) => {
@@ -304,6 +386,7 @@ export async function cancelBlock(id: string): Promise<{ freed: number }> {
       .select({
         campaignId: giftBlock.campaignId,
         cancelledAt: giftBlock.cancelledAt,
+        kind: giftBlock.kind,
         receivedOn: giftBlock.receivedOn,
       })
       .from(giftBlock)
@@ -318,6 +401,27 @@ export async function cancelBlock(id: string): Promise<{ freed: number }> {
     if (block.receivedOn) {
       throw new HttpError(409, "This Block is paid and cannot be cancelled");
     }
+    // An in-kind Block's Wishes are Funded from the start; once a gift has
+    // arrived the company has given it.
+    const inKind = block.kind === "in_kind";
+    if (inKind) {
+      const [arrived] = await tx
+        .select({ id: giftWish.id })
+        .from(giftWish)
+        .where(
+          and(
+            eq(giftWish.blockId, id),
+            inArray(giftWish.state, ["bought", "handed_over"])
+          )
+        )
+        .limit(1);
+      if (arrived) {
+        throw new HttpError(
+          409,
+          "Some of this company's gifts have arrived: the Block cannot be cancelled"
+        );
+      }
+    }
     const [campaign] = await tx
       .select({ status: giftCampaign.status })
       .from(giftCampaign)
@@ -328,11 +432,17 @@ export async function cancelBlock(id: string): Promise<{ freed: number }> {
       .update(giftWish)
       .set({
         blockId: null,
+        paidPricePaise: null,
         ...(open ? { pricePaise: currentItemPrice } : {}),
         state: open ? "available" : "covered",
         updatedAt: now,
       })
-      .where(and(eq(giftWish.blockId, id), eq(giftWish.state, "held")))
+      .where(
+        and(
+          eq(giftWish.blockId, id),
+          eq(giftWish.state, inKind ? "funded" : "held")
+        )
+      )
       .returning({ id: giftWish.id });
     await tx
       .update(giftBlock)
