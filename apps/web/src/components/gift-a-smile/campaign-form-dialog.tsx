@@ -34,6 +34,8 @@ import {
 import { localDateToIso } from "@/lib/local-date";
 
 const MAX_HANDOVER_DAYS = 10;
+/** DateField stops at this month by default; handover days are usually in the next year. */
+const FUTURE_MONTH = new Date(2100, 11, 1);
 /** The select's value for "not earmarked"; a select cannot hold an empty one. */
 const NO_PROGRAMME = "none";
 const DATE_TIME_INPUT = "yyyy-MM-dd'T'HH:mm";
@@ -123,6 +125,7 @@ function HandoverDayRow({
   return (
     <div className="grid grid-cols-[minmax(0,1fr)_32px] items-start gap-2">
       <DateField
+        endMonth={FUTURE_MONTH}
         hideLabel
         label={`Handover day ${index + 1}`}
         name={`handoverDays[${index}].date`}
