@@ -141,14 +141,12 @@ test.describe("Recurring events", () => {
 
     // The test skips 3rd Saturdays. Starting on one would skip the first
     // session, and the next falls past the table's 4-week range, so the
-    // series would have no row to find. The start is local midnight and skips
-    // match UTC dates, so east of UTC the day after one is skipped too.
-    const isThirdSaturday = (day: Date) =>
-      day.getDay() === 6 && day.getDate() >= 15 && day.getDate() <= 21;
+    // series would have no row to find.
     const start = new Date(Date.now() + 86_400_000);
-    while (
-      isThirdSaturday(start) ||
-      isThirdSaturday(new Date(start.getTime() - 86_400_000))
+    if (
+      start.getDay() === 6 &&
+      start.getDate() >= 15 &&
+      start.getDate() <= 21
     ) {
       start.setDate(start.getDate() + 1);
     }
