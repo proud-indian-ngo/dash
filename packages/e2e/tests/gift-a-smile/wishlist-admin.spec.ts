@@ -34,6 +34,8 @@ const SHEET = [
   'Bina Mock,,8,"Bellandur, Bengaluru",Test Centre A,Girl,3,Drone',
   'asha  EXAMPLE,,7,"Bellandur, Bengaluru",test centre a,Girl,2,Badminton set',
   'Chitra Dummy,,10,"Bellandur, Bengaluru",,Girl,5,School bag',
+  // Another Ravi at the same centre: a namesake, not the same child.
+  'Ravi Sample,,6,"HSR Layout, Bengaluru",Test Centre B,Boy,1,Badminton set',
 ].join("\n");
 
 test.describe("Gift a Smile wishlist (coordinator)", () => {
@@ -111,9 +113,9 @@ test.describe("Gift a Smile wishlist (coordinator)", () => {
       });
       const chip = (label: string) =>
         page.locator('[data-slot="stat-chip"]').filter({ hasText: label });
-      await expect(chip("Will import")).toContainText("4");
+      await expect(chip("Will import")).toContainText("5");
       await expect(chip("Will be skipped")).toContainText("3");
-      await expect(chip("Flagged")).toContainText("4");
+      await expect(chip("Flagged")).toContainText("5");
       const flagged = page.getByRole("region", { name: "Flagged rows" });
       await expect(
         flagged.getByRole("listitem").filter({ hasText: "Bina Mock" })
@@ -123,7 +125,12 @@ test.describe("Gift a Smile wishlist (coordinator)", () => {
       ).toContainText("still imports");
       await expect(
         flagged.getByRole("listitem").filter({ hasText: "Row 7" })
-      ).toContainText("Same child as another row");
+      ).toContainText("Same child and Item as another row");
+      const namesake = flagged
+        .getByRole("listitem")
+        .filter({ hasText: "Row 9" });
+      await expect(namesake).toContainText("Same name and centre");
+      await expect(namesake).toContainText("still imports");
       await expect(
         flagged.getByRole("listitem").filter({ hasText: "Chitra Dummy" })
       ).toContainText("Centre is missing");
@@ -157,14 +164,17 @@ test.describe("Gift a Smile wishlist (coordinator)", () => {
           };
         }
       });
-      await page.getByRole("button", { name: "Import 4 Wishes" }).click();
+      await page.getByRole("button", { name: "Import 5 Wishes" }).click();
       const confirm = page.getByRole("alertdialog");
       await expect(confirm).toContainText("3 flagged rows are skipped");
-      await confirm.getByRole("button", { name: "Import 4 Wishes" }).click();
+      await confirm.getByRole("button", { name: "Import 5 Wishes" }).click();
       await page.waitForURL("**/gift-a-smile/wishes");
       await expect(
         page.getByRole("row").filter({ hasText: "Asha" })
       ).toHaveCount(1);
+      await expect(
+        page.getByRole("row").filter({ hasText: "Ravi Sample" })
+      ).toHaveCount(2);
       await expect(
         page.getByRole("row").filter({ hasText: "Dev Fixture" })
       ).toBeVisible();
@@ -213,7 +223,7 @@ test.describe("Gift a Smile wishlist (coordinator)", () => {
       await expect(row).toContainText("₹850.00");
     });
 
-    await test.step("add a Wish by hand, refusing the same child twice", async () => {
+    await test.step("add a twin by hand once the form is told it is another child", async () => {
       await page.getByRole("button", { name: "Add Wish" }).click();
       const dialog = page.getByRole("dialog", { name: "Add Wish" });
       await dialog.getByLabel("Child name").fill("ravi sample");
@@ -224,17 +234,21 @@ test.describe("Gift a Smile wishlist (coordinator)", () => {
       await dialog.getByLabel("Centre").fill("Test Centre B");
       await dialog.getByLabel("Neighbourhood").fill("HSR Layout, Bengaluru");
       await dialog.getByLabel("Item").click();
-      await page.getByRole("option", { name: /Badminton set/ }).click();
+      await page.getByRole("option", { name: /School bag/ }).click();
+      // Identical to the imported Ravi, so the form asks first.
       await dialog.getByRole("button", { name: "Add Wish" }).click();
       await expect(
-        page.getByText("This child already has a Wish on the list")
+        page.getByText("A Wish with this name, centre, class").first()
       ).toBeVisible();
-      await dialog.getByLabel("Child name").fill("Tara Standin");
-      await dialog.getByLabel("First name").fill("Tara");
+      await dialog
+        .getByRole("switch", {
+          name: "This is a different child, for example a twin",
+        })
+        .click();
       await clickUntilDialogCloses(dialog, "Add Wish");
       await expect(
-        page.getByRole("row").filter({ hasText: "Tara Standin" })
-      ).toContainText("Available");
+        page.getByRole("row").filter({ hasText: /ravi sample/i })
+      ).toHaveCount(3);
     });
 
     await test.step("withdraw a Wish", async () => {
@@ -251,8 +265,8 @@ test.describe("Gift a Smile wishlist (coordinator)", () => {
       await page.goto("/gift-a-smile");
       const chip = (label: string) =>
         page.locator('[data-slot="stat-chip"]').filter({ hasText: label });
-      // Five Wishes were made and one withdrawn.
-      await expect(chip("Wishes")).toContainText("4");
+      // Six Wishes were made and one withdrawn.
+      await expect(chip("Wishes")).toContainText("5");
       await page.getByRole("button", { name: "Open wishlist" }).click();
       await page
         .getByRole("alertdialog")

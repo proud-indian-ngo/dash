@@ -9,7 +9,7 @@ import {
   generateWishPublicId,
   isImportableWishRow,
   reviewWishImport,
-  wishChildKey,
+  wishRepeatKey,
   type WishImportReview,
   type WishState,
   wishStateValues,
@@ -28,6 +28,7 @@ import type {
   ItemInput,
   WishInput,
 } from "./schema";
+import { SAME_AS_LISTED } from "./schema";
 
 /**
  * Gift a Smile reads and writes for the dashboard. Callers check
@@ -344,8 +345,12 @@ async function childrenOnList(
 ) {
   return await tx
     .select({
+      age: giftWish.age,
       centre: giftWishChild.centre,
+      className: giftWishChild.className,
       fullName: giftWishChild.fullName,
+      gender: giftWishChild.gender,
+      item: giftWish.item,
     })
     .from(giftWishChild)
     .innerJoin(giftWish, eq(giftWish.id, giftWishChild.wishId))
@@ -404,9 +409,9 @@ export async function saveWish(input: WishInput): Promise<void> {
       campaign.id,
       input.mode === "update" ? input.id : undefined
     );
-    const key = wishChildKey(input.fullName, input.centre);
-    if (others.some((c) => wishChildKey(c.fullName, c.centre) === key)) {
-      throw new HttpError(409, "This child already has a Wish on the list");
+    const key = wishRepeatKey({ ...input, item: item.name });
+    if (!input.sameAsListed && others.some((c) => wishRepeatKey(c) === key)) {
+      throw new HttpError(409, SAME_AS_LISTED);
     }
     const now = new Date();
     const child = {

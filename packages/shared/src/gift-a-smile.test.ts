@@ -223,14 +223,23 @@ describe("reviewWishImport", () => {
     expect(review.flagged).toBe(2);
   });
 
-  it("flags a child repeated in the file or already on the list", () => {
+  it("refuses a Wish repeated in the file or already on the list", () => {
     const review = reviewWishImport({
-      existingChildren: [{ centre: "test centre b", fullName: "RAVI  sample" }],
+      existingChildren: [
+        {
+          age: 7,
+          centre: "test centre b",
+          className: "2",
+          fullName: "RAVI  sample",
+          gender: "girl",
+          item: "badminton set",
+        },
+      ],
       headers: HEADERS,
       items: ITEMS,
       rows: [
         row(),
-        row({ "Child name": "asha  EXAMPLE" }),
+        row({ "Child name": "asha  EXAMPLE", Item: "BADMINTON SET" }),
         // Same name at another centre is a different child.
         row({ Centre: "Test Centre C" }),
         row({ Centre: "Test Centre B", "Child name": "Ravi Sample" }),
@@ -243,6 +252,35 @@ describe("reviewWishImport", () => {
       [{ kind: "duplicate_child" }],
     ]);
     expect(review.importable).toBe(2);
+  });
+
+  it("imports a namesake at the same centre with a flag to check", () => {
+    const review = reviewWishImport({
+      existingChildren: [
+        {
+          age: 9,
+          centre: "Test Centre A",
+          className: "4",
+          fullName: "Asha Example",
+          gender: "Girl",
+          item: "Badminton set",
+        },
+      ],
+      headers: HEADERS,
+      items: ITEMS,
+      rows: [
+        // Another Asha at the centre, younger and in another class.
+        row(),
+        // Twins: same everything but the gift.
+        row({ Item: "School bag" }),
+      ],
+    });
+    expect(review.rows.map((r) => r.issues)).toEqual([
+      [{ kind: "namesake" }],
+      [{ kind: "namesake" }],
+    ]);
+    expect(review.importable).toBe(2);
+    expect(review.flagged).toBe(2);
   });
 
   it("flags a row the CSV reader could not read cleanly", () => {

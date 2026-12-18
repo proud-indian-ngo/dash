@@ -84,11 +84,34 @@ export function generateWishPublicId(): string {
   return id;
 }
 
-/** The same child twice: full name and centre, ignoring case and spacing. */
+const fold = (value: string) => value.trim().replace(/\s+/g, " ").toLowerCase();
+
+/** Children who share a name at one centre, ignoring case and spacing: namesakes, or the same child. */
 export function wishChildKey(fullName: string, centre: string): string {
-  const fold = (value: string) =>
-    value.trim().replace(/\s+/g, " ").toLowerCase();
   return `${fold(fullName)}|${fold(centre)}`;
+}
+
+export interface WishChildFacts {
+  age: number;
+  centre: string;
+  className: string;
+  fullName: string;
+  gender: string;
+  item: string;
+}
+
+/**
+ * A repeated Wish: the same name and centre with the same class, gender, age
+ * and Item. A namesake who differs in any of these is another child.
+ */
+export function wishRepeatKey(child: WishChildFacts): string {
+  return [
+    wishChildKey(child.fullName, child.centre),
+    fold(child.className),
+    fold(child.gender),
+    child.age,
+    fold(child.item),
+  ].join("|");
 }
 
 const IMPORT_COLUMNS = [
@@ -123,6 +146,7 @@ export const WISH_IMPORT_HEADERS: readonly string[] = IMPORT_COLUMNS.map(
 export type WishImportIssue =
   | { field: string; kind: "missing_field" }
   | { kind: "duplicate_child" }
+  | { kind: "namesake" }
   | { kind: "invalid_age" }
   | { kind: "odd_age" }
   | { kind: "unknown_item" }
@@ -134,7 +158,10 @@ export function wishImportIssueLabel(issue: WishImportIssue): string {
       return `${issue.field} is missing`;
     }
     case "duplicate_child": {
-      return "Same child as another row or a Wish already on the list";
+      return "Same child and Item as another row or a Wish already on the list";
+    }
+    case "namesake": {
+      return "Same name and centre as another child: check it is a different child";
     }
     case "invalid_age": {
       return "Age is not a whole number";
@@ -151,9 +178,9 @@ export function wishImportIssueLabel(issue: WishImportIssue): string {
   }
 }
 
-/** An odd age is worth a look but the row still imports. */
+/** An odd age or a namesake is worth a look but the row still imports. */
 export const isBlockingWishImportIssue = (issue: WishImportIssue): boolean =>
-  issue.kind !== "odd_age";
+  issue.kind !== "odd_age" && issue.kind !== "namesake";
 
 export interface WishImportRow {
   age: number | null;
@@ -203,7 +230,7 @@ function countBy<T>(values: readonly T[], key: (value: T) => string) {
  * already on it. Pure, so the preview and the confirmed import agree.
  */
 export function reviewWishImport(input: {
-  existingChildren: readonly { centre: string; fullName: string }[];
+  existingChildren: readonly WishChildFacts[];
   headers: readonly string[];
   items: readonly { name: string; pricePaise: number }[];
   /** Per row, set when the CSV reader could not read it cleanly. */
@@ -238,11 +265,12 @@ export function reviewWishImport(input: {
   const itemByName = new Map(
     input.items.map((item) => [item.name.trim().toLowerCase(), item])
   );
-  const seenChildren = new Set(
+  const seenNames = new Set(
     input.existingChildren.map((child) =>
       wishChildKey(child.fullName, child.centre)
     )
   );
+  const seenWishes = new Set(input.existingChildren.map(wishRepeatKey));
 
   const rows = input.rows.map((record, index): WishImportRow => {
     const cell = (key: ImportColumnKey) => {
@@ -277,12 +305,22 @@ export function reviewWishImport(input: {
         issues.push({ kind: "odd_age" });
       }
       if (fullName !== "" && centre !== "") {
-        const key = wishChildKey(fullName, centre);
-        if (seenChildren.has(key)) {
+        const name = wishChildKey(fullName, centre);
+        const wish = wishRepeatKey({
+          age: age ?? -1,
+          centre,
+          className: cell("className"),
+          fullName,
+          gender: cell("gender"),
+          item: item?.name ?? itemCell,
+        });
+        if (seenWishes.has(wish)) {
           issues.push({ kind: "duplicate_child" });
-        } else {
-          seenChildren.add(key);
+        } else if (seenNames.has(name)) {
+          issues.push({ kind: "namesake" });
         }
+        seenNames.add(name);
+        seenWishes.add(wish);
       }
     }
 

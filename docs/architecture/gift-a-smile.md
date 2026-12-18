@@ -64,20 +64,20 @@ A wishlist can go back to draft only while every Wish is still Available.
 
 ## Items and prices
 
-Children chose from a small set, so the Campaign lists its Items with an all-in price in whole rupees (the public feed gives rupees). A Wish copies the Item's name and price.
+The Campaign lists its Items with an all-in price in whole rupees. A Wish copies the Item's name and price.
 
 - Renaming an Item renames it on every Wish.
-- A new price reaches only Wishes that are still Available. A Wish a donor is paying for or has paid keeps the price the donor saw.
+- A new price reaches only Available Wishes; a Held or Funded Wish keeps the price its donor saw.
 - An Item in use can't be deleted.
 
 ## Import
 
-The sheet is imported as CSV while the Campaign is a draft. After the wishlist opens there is no import; Wishes are added, corrected or withdrawn one at a time.
+The sheet is imported as CSV while the Campaign is a draft; once it opens, Wishes change one at a time.
 
 - The preview and the import run the same check (`reviewWishImport`), and the preview saves nothing.
-- Blocking flags (the row is skipped): a missing field, an Item not on the Campaign's list, an age that is no number, a child already on the list or earlier in the file, a row the CSV reader could not read. An age outside 3 to 18 is flagged and still imports.
-- The same child means the same full name at the same centre, ignoring case and spacing. Uploading a sheet twice therefore imports nothing the second time.
-- The confirmed import re-checks the sheet inside its transaction and refuses when the count no longer matches the preview, so a coordinator never imports something other than what they saw.
+- Blocking flags (the row is skipped): a missing field, an Item not on the Campaign's list, an age that is no number, a repeat of a Wish on the list or earlier in the file, an unreadable row. An age outside 3 to 18, or a namesake, is flagged and still imports.
+- A repeat matches name and centre (ignoring case and spacing), class, gender, age and Item, so a sheet uploaded twice imports nothing new. Matching only name and centre is a namesake. The Add Wish form refuses a repeat unless ticked as a different child, such as a twin.
+- The confirmed import re-checks the sheet in its transaction and refuses if the count differs from the preview.
 
 ## Wishes
 
