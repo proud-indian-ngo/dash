@@ -75,6 +75,7 @@ The Campaign lists its Items with an all-in price in whole rupees. A Wish copies
 The sheet is imported as CSV while the Campaign is a draft; once it opens, Wishes change one at a time.
 
 - The preview and the import run the same check (`reviewWishImport`), and the preview saves nothing.
+- Class and First name may be blank.
 - Blocking flags (the row is skipped): a missing field, an Item not on the Campaign's list, an age that is no number, a repeat of a Wish on the list or earlier in the file, an unreadable row. An age outside 3 to 18, or a namesake, is flagged and still imports.
 - A repeat matches name and centre (ignoring case and spacing), class, gender, age and Item, so a sheet uploaded twice imports nothing new. Matching only name and centre is a namesake. The Add Wish form refuses a repeat unless ticked as a different child, such as a twin.
 - The confirmed import re-checks the sheet in its transaction and refuses if the count differs from the preview.

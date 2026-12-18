@@ -270,8 +270,9 @@ function GiftImportRoute() {
           <p className="text-muted-foreground mt-1">
             The Google Sheet saved as CSV, one row per child, with a header row
             holding these columns: {WISH_IMPORT_HEADERS.join(", ")}. First name
-            may be left blank; it is then taken from the child's name. Nothing
-            is saved until you confirm the preview below.
+            may be left blank; it is then taken from the child's name. Class may
+            be left blank or left out. Nothing is saved until you confirm the
+            preview below.
           </p>
         </div>
         <FileDrop error={fileError} file={file} onFile={handleFile} />

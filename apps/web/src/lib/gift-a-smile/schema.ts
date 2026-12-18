@@ -59,7 +59,7 @@ export const wishInputSchema = z.object({
   age: z.number().int().min(0).max(120),
   campaignId: z.uuid(),
   centre: text("Centre", 120),
-  className: text("Class", 40),
+  className: z.string().trim().max(40),
   firstName: text("First name", 80),
   fullName: text("Child name", 160),
   gender: text("Gender", 40),

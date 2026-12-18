@@ -23,13 +23,13 @@ async function resetGiftASmile() {
   );
 }
 
-// Synthetic children. Three clean rows, an age worth a look that still
+// Synthetic children. Three clean rows (one with Class blank), an age worth a look that still
 // imports, and three rows the import must skip.
 const SHEET = [
   "Child name,First name,Age,Neighbourhood,Centre,Gender,Class,Item",
   'Asha Example,,7,"Bellandur, Bengaluru",Test Centre A,Girl,2,Badminton set',
   'Ravi Sample,,9,"HSR Layout, Bengaluru",Test Centre B,Boy,4,School bag',
-  'Meena Placeholder,,11,"Bellandur, Bengaluru",Test Centre A,Girl,6,School bag',
+  'Meena Placeholder,,11,"Bellandur, Bengaluru",Test Centre A,Girl,,School bag',
   'Dev Fixture,,19,"HSR Layout, Bengaluru",Test Centre B,Boy,12,Badminton set',
   'Bina Mock,,8,"Bellandur, Bengaluru",Test Centre A,Girl,3,Drone',
   'asha  EXAMPLE,,7,"Bellandur, Bengaluru",test centre a,Girl,2,Badminton set',
