@@ -3,7 +3,7 @@
 > **Load when**: Gift a Smile, Campaign, Wish, Item, Neighbourhood, wishlist import, `gift_a_smile.manage`, `/gift-a-smile`, `/api/gift-a-smile`.
 > **Related**: `gift-a-smile-fundraisers.md` (Fundraisers, company Blocks), `authorization.md`, `audit-log.md`, `data-layer.md`, `finance-income.md`; terms in [CONTEXT.md](../../CONTEXT.md#gift-a-smile)
 
-Donors on proudindian.ngo pay for a child's wished-for gift. The dashboard holds every record and runs the season; the website shows the public side. The product decisions are in the website repository's issue 51 (the map) and issue 65 (the build spec).
+Donors on proudindian.ngo pay for a child's wished-for gift. The dashboard holds every record and runs the season. The product decisions are in the website repository's issue 51 (the map) and issue 65 (the build spec).
 
 ## What may leave the dashboard
 
@@ -22,7 +22,7 @@ The public sees a child's age, Neighbourhood, Item and price, and a Wish's publi
 - **Public fields are copied by name.** `buildGiftFeed` and `buildGiftStatus` build each response field by field from a query that selects only public columns of `gift_wish`. A new column stays private until someone adds it there.
 - **The public status hides a draft.** While the public status is draft (the stored status, or an open Campaign before its opening time), the feed carries the Campaign and no Wishes, and the status carries no ids and zero counts. With no Campaign at all the status still answers, as a draft.
 - **Withdrawn Wishes leave both reads.** A funded Wish stays in the feed, so its page on the website keeps working; the status says it is taken.
-- **One cached copy.** Feed and status share one copy of the Wishes, held for ten seconds in the server and for ten in browsers and CDNs. A coordinator's edit or a Hold shows on the website within that time.
+- **One cached copy.** Feed and status share one copy of the Wishes, held ten seconds in the server and ten in browsers and CDNs, so an edit or a Hold shows on the website within that time.
 - **Rebuilds.** `sync-gift-a-smile-deploy` sends the website a `gift-a-smile-changed` dispatch when the feed changes ([jobs](jobs.md#schedules)). Hold and funded states are not in the feed, so payments never rebuild the site.
 
 ## Checkout
@@ -31,7 +31,7 @@ A donor's payment runs through `apps/web/src/lib/gift-a-smile/checkout.ts` and t
 
 - **A Hold is one conditional update.** `POST baskets` moves every chosen Wish from Available to Held in one statement, inside the transaction that inserts the Basket. If fewer rows move than were asked for, the transaction rolls back, nothing is held, and the answer names the Wishes lost.
 - **A lapsed Hold is takeable.** A Wish whose Basket's Hold has passed without a payment counts as Available to the next Basket, so no donor waits on the expiry job. `gift-a-smile-expire-holds` runs every minute for the status the website shows.
-- **The order carries our reference only.** `receipt` and the single note `gift_basket` hold the Basket's order reference. Wishes, the donor and PAN never go to Razorpay.
+- **The order carries our reference only.** `receipt` and the single note `gift_basket` hold the Basket's order reference. No Wish, donor or PAN goes to Razorpay.
 - **A payment is applied once.** The webhook and `confirm` both call `settleGiftPayment`; the Basket's row lock and its payment id make the second a no-op. Razorpay does not promise an order between `payment.authorized`, `payment.captured` and `order.paid`, so all three are accepted.
 - **Every paid order is checked Wish by Wish** (`settleBasketWishes`), because an order cannot be cancelled: a Wish still held for this Basket, or free again after its Hold lapsed, becomes Funded; a Wish someone else took is refunded. `gift-a-smile-refund` sends one refund for the taken Wishes under an idempotency key, so a retry cannot refund twice.
 - **Each order asks for automatic capture** (`payment.capture` with its options), so capture does not depend on the account's setting. A payment that still arrives authorised only is captured first, for its full amount: Razorpay refunds nothing before capture and refuses a partial capture.
@@ -44,7 +44,7 @@ A donor's payment runs through `apps/web/src/lib/gift-a-smile/checkout.ts` and t
 - **The donation is the existing Razorpay path.** A Basket's payment is staged like any other; `giftBasketRaw` adds the donor's name, email and phone, and PAN and address when an 80G receipt was asked for, in the shape a Payment Page's notes have. The import then matches or creates the donor, records the contribution under the Campaign's earmark programme, and writes the collection event with the wishlist notice version the donor accepted. Refunds reach the contribution through `refund.processed`, as for any payment ([finance income](finance-income.md#refunds)).
 - **The dashboard issues the receipt.** Razorpay sends none for a dashboard order, so the contribution is marked `dashboard_order` and receipted like a direct gift: issued on import, emailed after the cooling-off hour ([receipts](finance-receipts-and-returns.md#delivery)). A receipt needs name and address with PIN, and the 80G line a valid PAN. The API takes those only when the donor asks for 80G; otherwise the gift waits under Income as needing details unless the donor's record holds them. A refund recorded before the receipt is issued blocks it; one after stays a flag for finance.
 - **Tax details stay only until the donation is recorded.** The Basket's PAN is encrypted like any donor identifier (`encryptSecret`, bound to the Basket's row), so `POST baskets` with a receipt answers 503 without `DATA_ENCRYPTION_KEY`. The import clears the Basket's PAN and address in the transaction that records the contribution, because the donor's record holds them from then. An unpaid Basket keeps them 24 hours after its Hold, since a donor can pay late and is owed the receipt, then they are cleared.
-- **Words and contact details go 90 days after handover** ([retention](auth.md#retention)); jobs then answer `contact_deleted`.
+- **Personal details go 90 days after the last handover day** ([retention](auth.md#retention)), whatever the Wishes' state: enter a postponed handover's date. Jobs then answer `contact_deleted`; Wishes show "Name deleted".
 - **Turnstile** guards `POST baskets` with the action `gift-a-smile`. The website's hostname must be on the widget whose secret is `TURNSTILE_SECRET_KEY`.
 - **Orders need the key secret.** Without `RAZORPAY_KEY_SECRET`, or with a test key in production, `POST baskets` answers 503 and holds nothing.
 - **The confirmation is an email**, sent by `gift-a-smile-donor-message` once the payment is applied: the Wishes funded, or which were taken and refunded. It tells the donor about their own payment, under the notice accepted at checkout ([collection records](finance-income.md#collection-records-dpdp)).
@@ -68,7 +68,7 @@ Children chose from a small set, so the Campaign lists its Items with an all-in 
 
 - Renaming an Item renames it on every Wish.
 - A new price reaches only Wishes that are still Available. A Wish a donor is paying for or has paid keeps the price the donor saw.
-- An Item with Wishes on the list can't be deleted.
+- An Item in use can't be deleted.
 
 ## Import
 
