@@ -129,7 +129,7 @@ function WishForm({
         />
         <InputField inputMode="numeric" isRequired label="Age" name="age" />
         <InputField isRequired label="Gender" name="gender" />
-        <InputField isRequired label="Class" name="className" />
+        <InputField label="Class" name="className" />
         <InputField isRequired label="Centre" name="centre" />
       </div>
       <InputField

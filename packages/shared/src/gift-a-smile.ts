@@ -121,7 +121,7 @@ const IMPORT_COLUMNS = [
   { aliases: ["neighbourhood", "neighborhood", "area"], key: "neighbourhood" },
   { aliases: ["centre", "center"], key: "centre" },
   { aliases: ["gender"], key: "gender" },
-  { aliases: ["class", "grade"], key: "className" },
+  { aliases: ["class", "grade"], key: "className", optional: true },
   { aliases: ["item", "wish", "gift"], key: "item" },
 ] as const;
 

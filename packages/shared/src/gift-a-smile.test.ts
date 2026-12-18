@@ -165,6 +165,18 @@ describe("reviewWishImport", () => {
     expect(review.importable).toBe(1);
   });
 
+  it("imports a sheet without a Class column, and a row with Class blank", () => {
+    const review = reviewWishImport({
+      existingChildren: [],
+      headers: HEADERS.filter((header) => header !== "Class"),
+      items: ITEMS,
+      rows: [row({ Class: "" })],
+    });
+    expect(review.missingColumns).toEqual([]);
+    expect(review.importable).toBe(1);
+    expect(review.rows[0]).toMatchObject({ className: "", issues: [] });
+  });
+
   it("names the columns a file lacks and reads no rows", () => {
     const review = reviewWishImport({
       existingChildren: [],
@@ -176,7 +188,6 @@ describe("reviewWishImport", () => {
       "Neighbourhood",
       "Centre",
       "Gender",
-      "Class",
       "Item",
     ]);
     expect(review.rows).toEqual([]);
