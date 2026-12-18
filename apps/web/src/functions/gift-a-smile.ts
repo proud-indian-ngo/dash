@@ -27,7 +27,9 @@ import {
   blockInputSchema,
   blockTransferSchema,
   createBlock,
+  createInKindBlock,
   type GiftBlockRow,
+  inKindBlockInputSchema,
   linkBlockFundraiser,
   listBlocks,
   recordBlockTransfer,
@@ -343,6 +345,7 @@ export const markGiftGroupBought = createServerFn({ method: "POST" })
   .middleware([authMiddleware])
   .validator(
     campaignRef.extend({
+      inKindBlockId: z.uuid().nullish(),
       item: z.string().min(1).max(80),
       neighbourhood: z.string().min(1).max(120),
     })
@@ -357,7 +360,11 @@ export const markGiftGroupBought = createServerFn({ method: "POST" })
       context.headers,
       {
         action: "gift_a_smile.buying.mark_bought",
-        metadata: { item: data.item, neighbourhood: data.neighbourhood },
+        metadata: {
+          ...(data.inKindBlockId ? { inKindBlockId: data.inKindBlockId } : {}),
+          item: data.item,
+          neighbourhood: data.neighbourhood,
+        },
         target: { id: data.campaignId, type: "gift_campaign" },
       },
       async () => await markGroupBought(data)
@@ -663,6 +670,27 @@ export const createGiftBlock = createServerFn({ method: "POST" })
         target: { id: data.campaignId, type: "gift_campaign" },
       },
       async () => await createBlock(data)
+    );
+  });
+
+/** A company that buys the gifts itself; the import gives it its Wishes. */
+export const createGiftInKindBlock = createServerFn({ method: "POST" })
+  .middleware([authMiddleware])
+  .validator(inKindBlockInputSchema)
+  .handler(async ({ context, data }) => {
+    await assertServerPermission(context.session, PERMISSION);
+    if (!context.session) {
+      throw new HttpError(401, "Unauthorized");
+    }
+    return await runSessionAuditedAction(
+      context.session,
+      context.headers,
+      {
+        action: "gift_a_smile.block.create",
+        metadata: { kind: "in_kind" },
+        target: { id: data.campaignId, type: "gift_campaign" },
+      },
+      async () => await createInKindBlock(data)
     );
   });
 

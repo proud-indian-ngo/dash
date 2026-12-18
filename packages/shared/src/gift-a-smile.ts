@@ -123,6 +123,7 @@ const IMPORT_COLUMNS = [
   { aliases: ["gender"], key: "gender" },
   { aliases: ["class", "grade"], key: "className", optional: true },
   { aliases: ["item", "wish", "gift"], key: "item" },
+  { aliases: ["company"], key: "company", optional: true },
 ] as const;
 
 type ImportColumnKey = (typeof IMPORT_COLUMNS)[number]["key"];
@@ -131,6 +132,7 @@ const IMPORT_COLUMN_LABELS: Record<ImportColumnKey, string> = {
   age: "Age",
   centre: "Centre",
   className: "Class",
+  company: "Company",
   firstName: "First name",
   fullName: "Child name",
   gender: "Gender",
@@ -150,6 +152,7 @@ export type WishImportIssue =
   | { kind: "invalid_age" }
   | { kind: "odd_age" }
   | { kind: "unknown_item" }
+  | { kind: "unknown_company" }
   | { kind: "unreadable" };
 
 export function wishImportIssueLabel(issue: WishImportIssue): string {
@@ -172,6 +175,9 @@ export function wishImportIssueLabel(issue: WishImportIssue): string {
     case "unknown_item": {
       return "Item is not on the Campaign's Item list";
     }
+    case "unknown_company": {
+      return "Company has no in-kind Block: add it under Companies first";
+    }
     default: {
       return "The row could not be read as CSV";
     }
@@ -186,6 +192,8 @@ export interface WishImportRow {
   age: number | null;
   centre: string;
   className: string;
+  /** The in-kind Block's company as the dashboard spells it, the cell when unknown, or null. */
+  company: string | null;
   firstName: string;
   fullName: string;
   gender: string;
@@ -199,6 +207,8 @@ export interface WishImportRow {
 }
 
 export interface WishImportReview {
+  /** Rows going to a company that buys the gifts itself, by company. */
+  companies: { count: number; name: string }[];
   flagged: number;
   importable: number;
   items: { count: number; name: string; pricePaise: number }[];
@@ -230,6 +240,8 @@ function countBy<T>(values: readonly T[], key: (value: T) => string) {
  * already on it. Pure, so the preview and the confirmed import agree.
  */
 export function reviewWishImport(input: {
+  /** The companies with an in-kind Block on the Campaign. */
+  companies?: readonly string[];
   existingChildren: readonly WishChildFacts[];
   headers: readonly string[];
   items: readonly { name: string; pricePaise: number }[];
@@ -253,6 +265,7 @@ export function reviewWishImport(input: {
   ).map((column) => IMPORT_COLUMN_LABELS[column.key]);
   if (missingColumns.length > 0) {
     return {
+      companies: [],
       flagged: 0,
       importable: 0,
       items: [],
@@ -271,6 +284,9 @@ export function reviewWishImport(input: {
     )
   );
   const seenWishes = new Set(input.existingChildren.map(wishRepeatKey));
+  const companyByName = new Map(
+    (input.companies ?? []).map((name) => [fold(name), name])
+  );
 
   const rows = input.rows.map((record, index): WishImportRow => {
     const cell = (key: ImportColumnKey) => {
@@ -284,6 +300,8 @@ export function reviewWishImport(input: {
     const item = itemByName.get(itemCell.toLowerCase());
     const ageCell = cell("age");
     const age = /^\d{1,3}$/.test(ageCell) ? Number(ageCell) : null;
+    const companyCell = cell("company").replace(/\s+/g, " ");
+    const company = companyByName.get(fold(companyCell));
 
     if (input.rowIssues?.[index]) {
       issues.push({ kind: "unreadable" });
@@ -298,6 +316,9 @@ export function reviewWishImport(input: {
       }
       if (itemCell !== "" && !item) {
         issues.push({ kind: "unknown_item" });
+      }
+      if (companyCell !== "" && !company) {
+        issues.push({ kind: "unknown_company" });
       }
       if (ageCell !== "" && age === null) {
         issues.push({ kind: "invalid_age" });
@@ -328,6 +349,7 @@ export function reviewWishImport(input: {
       age,
       centre,
       className: cell("className"),
+      company: company ?? (companyCell || null),
       firstName: cell("firstName") || (fullName.split(" ")[0] ?? ""),
       fullName,
       gender: cell("gender"),
@@ -341,6 +363,12 @@ export function reviewWishImport(input: {
 
   const importableRows = rows.filter(isImportableWishRow);
   return {
+    companies: countBy(
+      importableRows.filter((row) => row.company !== null),
+      (row) => row.company ?? ""
+    )
+      .map(({ count, first }) => ({ count, name: first.company ?? "" }))
+      .sort((a, b) => a.name.localeCompare(b.name)),
     flagged: rows.filter((row) => row.issues.length > 0).length,
     importable: importableRows.length,
     items: countBy(importableRows, (row) => row.item)
@@ -534,6 +562,9 @@ export const GIFT_HOLD_MINUTES = 20;
 export const GIFT_CHECKOUT_TIMEOUT_SECONDS = 480;
 export const GIFT_BASKET_MAX_WISHES = 10;
 export const GIFT_MESSAGE_MAX_LENGTH = 200;
+
+/** How a company gives: it pays us by bank transfer, or buys the gifts and has them delivered. */
+export const giftBlockKindValues = ["transfer", "in_kind"] as const;
 
 export const giftBasketStatusValues = [
   "open",

@@ -3,6 +3,7 @@ import {
   giftAttentionResolutionValues,
   giftBasketStatusValues,
   giftBasketWishResultValues,
+  giftBlockKindValues,
   giftCampaignStatusValues,
   giftFundraiserStatusValues,
   giftMessageStatusValues,
@@ -372,10 +373,16 @@ export const giftFundraiser = privateSchema.table(
   ]
 );
 
+export const giftBlockKindEnum = privateSchema.enum(
+  "gift_block_kind",
+  giftBlockKindValues
+);
+
 /**
- * Wishes a coordinator assigned to a company that pays by bank transfer.
- * The Wishes are Held from the commitment and Funded once finance records
- * the transfer; an unpaid Block's Wishes are Covered at close.
+ * Wishes a coordinator assigned to a company. A transfer Block's Wishes are
+ * Held from the commitment and Funded once finance records the transfer; an
+ * unpaid one's are Covered at close. An in-kind Block's company buys the
+ * gifts and has them delivered, so its Wishes are Funded from the import.
  */
 export const giftBlock = privateSchema.table(
   "gift_block",
@@ -398,6 +405,7 @@ export const giftBlock = privateSchema.table(
     greetingApprovedAt: timestamp("greeting_approved_at"),
     greetingText: text("greeting_text"),
     id: uuid("id").primaryKey(),
+    kind: giftBlockKindEnum("kind").notNull().default("transfer"),
     /** The uploaded logo in R2; the dashboard serves it to the website. */
     logoKey: text("logo_key"),
     /** Finance only, for the 80G receipt. Encrypted; see packages/db/src/encryption.ts. */

@@ -142,6 +142,7 @@ const AUDITED_SERVER_FUNCTIONS = [
   "decideGiftFundraiser",
   "cancelGiftBlock",
   "createGiftBlock",
+  "createGiftInKindBlock",
   "setGiftBlockGreeting",
   "linkGiftBlockFundraiser",
   "recordGiftBlockTransfer",

@@ -1,5 +1,6 @@
 import { db } from "@pi-dash/db";
 import {
+  giftBlock,
   giftCampaign,
   giftItem,
   giftWish,
@@ -14,7 +15,17 @@ import {
   type WishState,
   wishStateValues,
 } from "@pi-dash/shared/gift-a-smile";
-import { and, count, desc, eq, inArray, isNull, ne, sql } from "drizzle-orm";
+import {
+  and,
+  count,
+  desc,
+  eq,
+  inArray,
+  isNull,
+  ne,
+  or,
+  sql,
+} from "drizzle-orm";
 import { uuidv7 } from "uuidv7";
 
 import { HttpError } from "@/lib/http-error";
@@ -166,7 +177,8 @@ export async function saveCampaign(
 /**
  * Opens the wishlist, or takes it back to draft. Opened ahead of its opening
  * time it goes live then (`publicCampaignStatus`). Going back to draft is
- * allowed only while every Wish is still Available.
+ * allowed only while every Wish is still Available, leaving out those a
+ * company buys itself, which are Funded from the import.
  */
 export async function setWishlistOpen(input: {
   campaignId: string;
@@ -186,7 +198,16 @@ export async function setWishlistOpen(input: {
     const states = await tx
       .select({ state: giftWish.state, total: count() })
       .from(giftWish)
-      .where(and(eq(giftWish.campaignId, campaign.id), onList))
+      .leftJoin(giftBlock, eq(giftBlock.id, giftWish.blockId))
+      .where(
+        and(
+          eq(giftWish.campaignId, campaign.id),
+          onList,
+          input.open
+            ? undefined
+            : or(isNull(giftBlock.kind), ne(giftBlock.kind, "in_kind"))
+        )
+      )
       .groupBy(giftWish.state);
     if (input.open && states.length === 0) {
       throw new HttpError(409, "Add Wishes before opening the wishlist");
@@ -508,6 +529,20 @@ export async function withdrawWish(wishId: string): Promise<void> {
   });
 }
 
+/** The companies that buy their gifts themselves; the import's Company column names one. */
+async function inKindBlocks(tx: Tx, campaignId: string) {
+  return await tx
+    .select({ companyName: giftBlock.companyName, id: giftBlock.id })
+    .from(giftBlock)
+    .where(
+      and(
+        eq(giftBlock.campaignId, campaignId),
+        eq(giftBlock.kind, "in_kind"),
+        isNull(giftBlock.cancelledAt)
+      )
+    );
+}
+
 async function reviewCsv(
   tx: Tx,
   campaignId: string,
@@ -522,11 +557,13 @@ async function reviewCsv(
     }
     throw error;
   }
-  const [items, existingChildren] = await Promise.all([
+  const [items, existingChildren, companies] = await Promise.all([
     tx.select().from(giftItem).where(eq(giftItem.campaignId, campaignId)),
     childrenOnList(tx, campaignId),
+    inKindBlocks(tx, campaignId),
   ]);
   return reviewWishImport({
+    companies: companies.map((block) => block.companyName),
     existingChildren,
     headers: parsed.headers,
     items,
@@ -587,18 +624,36 @@ export async function confirmWishImport(input: {
       );
     }
     const publicIds = await freshPublicIds(tx, rows.length);
+    const blockOf = new Map(
+      (await inKindBlocks(tx, campaign.id)).map((block) => [
+        block.companyName,
+        block.id,
+      ])
+    );
     const now = new Date();
-    const wishes = rows.map((row, index) => ({
-      age: row.age ?? 0,
-      campaignId: campaign.id,
-      createdAt: now,
-      id: uuidv7(),
-      item: row.item,
-      neighbourhood: row.neighbourhood,
-      pricePaise: row.pricePaise ?? 0,
-      publicId: publicIds[index] ?? "",
-      updatedAt: now,
-    }));
+    const wishes = rows.map((row, index) => {
+      const blockId = row.company ? blockOf.get(row.company) : undefined;
+      const pricePaise = row.pricePaise ?? 0;
+      return {
+        age: row.age ?? 0,
+        campaignId: campaign.id,
+        createdAt: now,
+        id: uuidv7(),
+        item: row.item,
+        neighbourhood: row.neighbourhood,
+        pricePaise,
+        publicId: publicIds[index] ?? "",
+        updatedAt: now,
+        // The company buys this gift itself: Funded from the start.
+        ...(blockId
+          ? {
+              blockId,
+              paidPricePaise: pricePaise,
+              state: "funded" as const,
+            }
+          : {}),
+      };
+    });
     const BATCH = 500;
     for (let start = 0; start < wishes.length; start += BATCH) {
       const slice = wishes.slice(start, start + BATCH);
@@ -619,6 +674,16 @@ export async function confirmWishImport(input: {
           };
         })
       );
+    }
+    for (const blockId of new Set(blockOf.values())) {
+      await tx
+        .update(giftBlock)
+        .set({
+          amountPaise: sql`(select coalesce(sum(${giftWish.pricePaise}), 0) from ${giftWish} where ${giftWish.blockId} = ${blockId})`,
+          updatedAt: now,
+          wishCount: sql`(select count(*) from ${giftWish} where ${giftWish.blockId} = ${blockId})`,
+        })
+        .where(eq(giftBlock.id, blockId));
     }
     return {
       imported: rows.length,

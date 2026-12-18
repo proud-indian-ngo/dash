@@ -19,7 +19,18 @@ import {
   giftSignOff,
   type WishState,
 } from "@pi-dash/shared/gift-a-smile";
-import { and, asc, eq, gt, inArray, isNull, ne, sql } from "drizzle-orm";
+import {
+  and,
+  asc,
+  eq,
+  gt,
+  inArray,
+  isNull,
+  ne,
+  notInArray,
+  or,
+  sql,
+} from "drizzle-orm";
 import z from "zod";
 
 import { HttpError } from "@/lib/http-error";
@@ -191,6 +202,8 @@ export async function closeCampaign(
 
 export interface GiftBuyingGroup {
   bought: number;
+  /** Set when a company buys these gifts and delivers them: the line is ticked on arrival. */
+  inKind: { blockId: string; companyName: string } | null;
   item: string;
   neighbourhood: string;
   toBuy: number;
@@ -205,6 +218,12 @@ export interface GiftBuyingGroup {
 
 const BUYING_STATES: WishState[] = ["funded", "covered", "bought"];
 
+/** Wishes a company buys itself, so they stay off our own buying lines. */
+const inKindBlockIds = db
+  .select({ id: giftBlock.id })
+  .from(giftBlock)
+  .where(eq(giftBlock.kind, "in_kind"));
+
 /** Gifts to buy and bought, by Item and Neighbourhood, with each child for the untick. */
 export async function buyingList(
   campaignId: string
@@ -212,6 +231,9 @@ export async function buyingList(
   const rows = await db
     .select({
       basketId: giftWish.basketId,
+      blockId: giftWish.blockId,
+      blockKind: giftBlock.kind,
+      companyName: giftBlock.companyName,
       firstName: giftWishChild.firstName,
       id: giftWish.id,
       item: giftWish.item,
@@ -221,6 +243,7 @@ export async function buyingList(
     })
     .from(giftWish)
     .innerJoin(giftWishChild, eq(giftWishChild.wishId, giftWish.id))
+    .leftJoin(giftBlock, eq(giftBlock.id, giftWish.blockId))
     .where(
       and(
         eq(giftWish.campaignId, campaignId),
@@ -235,9 +258,14 @@ export async function buyingList(
     );
   const groups = new Map<string, GiftBuyingGroup>();
   for (const row of rows) {
-    const key = `${row.neighbourhood}\u0000${row.item}`;
+    const inKind =
+      row.blockKind === "in_kind" && row.blockId && row.companyName
+        ? { blockId: row.blockId, companyName: row.companyName }
+        : null;
+    const key = `${row.neighbourhood}\u0000${row.item}\u0000${inKind?.blockId ?? ""}`;
     const group = groups.get(key) ?? {
       bought: 0,
+      inKind,
       item: row.item,
       neighbourhood: row.neighbourhood,
       toBuy: 0,
@@ -256,8 +284,13 @@ export async function buyingList(
   return [...groups.values()];
 }
 
+/**
+ * Ticks a line Bought. An in-kind company's line is its own, ticked when its
+ * delivery arrives; our lines leave its Wishes out.
+ */
 export async function markGroupBought(input: {
   campaignId: string;
+  inKindBlockId?: string | null;
   item: string;
   neighbourhood: string;
 }): Promise<{ bought: number }> {
@@ -271,6 +304,12 @@ export async function markGroupBought(input: {
         eq(giftWish.item, input.item),
         eq(giftWish.neighbourhood, input.neighbourhood),
         inArray(giftWish.state, ["funded", "covered"]),
+        input.inKindBlockId
+          ? eq(giftWish.blockId, input.inKindBlockId)
+          : or(
+              isNull(giftWish.blockId),
+              notInArray(giftWish.blockId, inKindBlockIds)
+            ),
         onList
       )
     )

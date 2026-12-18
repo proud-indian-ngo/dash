@@ -162,6 +162,11 @@ function PreviewBody({ review }: { review: WishImportReview }) {
             <CountList rows={review.neighbourhoods} />
           )}
         </RecordSection>
+        {review.companies.length > 0 ? (
+          <RecordSection title="Bought by companies">
+            <CountList rows={review.companies} />
+          </RecordSection>
+        ) : null}
       </div>
     </div>
   );
@@ -271,8 +276,9 @@ function GiftImportRoute() {
             The Google Sheet saved as CSV, one row per child, with a header row
             holding these columns: {WISH_IMPORT_HEADERS.join(", ")}. First name
             may be left blank; it is then taken from the child's name. Class may
-            be left blank or left out. Nothing is saved until you confirm the
-            preview below.
+            be left blank or left out. Company names a company that buys the
+            gift itself; add the company under Companies first. Nothing is saved
+            until you confirm the preview below.
           </p>
         </div>
         <FileDrop error={fileError} file={file} onFile={handleFile} />

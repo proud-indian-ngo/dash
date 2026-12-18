@@ -38,6 +38,14 @@ const SHEET = [
   'Ravi Sample,,6,"HSR Layout, Bengaluru",Test Centre B,Boy,1,Badminton set',
 ].join("\n");
 
+// Two children a company buys for, and one naming a company with no Block.
+const COMPANY_SHEET = [
+  "Child name,Age,Neighbourhood,Centre,Gender,Item,Company",
+  'Kiran Example,8,"HSR Layout, Bengaluru",Test Centre C,Boy,Badminton set,Example Corp',
+  'Tara Sample,10,"HSR Layout, Bengaluru",Test Centre C,Girl,School bag,example corp',
+  'Uma Fixture,9,"HSR Layout, Bengaluru",Test Centre C,Girl,School bag,Other Ltd',
+].join("\n");
+
 test.describe("Gift a Smile wishlist (coordinator)", () => {
   let release: (() => Promise<void>) | undefined;
 
@@ -261,12 +269,78 @@ test.describe("Gift a Smile wishlist (coordinator)", () => {
       await expect(row).toContainText("Withdrawn");
     });
 
+    await test.step("a company that buys the gifts gets the children it chose", async () => {
+      await page.goto("/gift-a-smile/companies");
+      await page.getByRole("button", { name: "Add company that buys" }).click();
+      const dialog = page.getByRole("dialog", {
+        name: "Add company that buys",
+      });
+      await dialog.getByLabel("Company").fill("Example Corp");
+      await dialog.getByLabel("Commitment date").fill("2026-12-01");
+      await dialog.getByLabel("Commitment reference").fill("CSR email");
+      await clickUntilDialogCloses(dialog, "Add company");
+      const company = page
+        .getByTestId("gift-block")
+        .filter({ hasText: "Example Corp" });
+      await expect(company).toContainText("Buys the gifts");
+      await expect(company).toContainText("0 Wishes");
+      await expect(
+        company.getByRole("button", { name: "Record transfer" })
+      ).toHaveCount(0);
+
+      await page.goto("/gift-a-smile/import");
+      await page.getByTestId("import-file-input").setInputFiles({
+        buffer: Buffer.from(COMPANY_SHEET),
+        mimeType: "text/csv",
+        name: "company.csv",
+      });
+      const chip = (label: string) =>
+        page.locator('[data-slot="stat-chip"]').filter({ hasText: label });
+      await expect(chip("Will import")).toContainText("2");
+      await expect(chip("Will be skipped")).toContainText("1");
+      await expect(
+        page
+          .getByRole("region", { name: "Flagged rows" })
+          .getByRole("listitem")
+          .filter({ hasText: "Uma Fixture" })
+      ).toContainText("Company has no in-kind Block");
+      await expect(
+        page.getByRole("region", { name: "Bought by companies" })
+      ).toContainText("Example Corp");
+      await page.getByRole("button", { name: "Import 2 Wishes" }).click();
+      await page
+        .getByRole("alertdialog")
+        .getByRole("button", { name: "Import 2 Wishes" })
+        .click();
+      await page.waitForURL("**/gift-a-smile/wishes");
+      for (const name of ["Kiran Example", "Tara Sample"]) {
+        await expect(
+          page.getByRole("row").filter({ hasText: name })
+        ).toContainText("Funded");
+      }
+
+      await page.goto("/gift-a-smile/companies");
+      await expect(company).toContainText("2 Wishes");
+      await expect(company).toContainText("₹1,450.00");
+
+      // Its gifts are its own line, ticked when the delivery arrives.
+      await page.goto("/gift-a-smile/buying");
+      const line = page
+        .getByTestId("gift-buying-group")
+        .filter({ hasText: "Bought by Example Corp" });
+      await expect(line).toHaveCount(2);
+      const bags = line.filter({ hasText: "School bag" });
+      await expect(bags).toContainText("1 to arrive");
+      await bags.getByRole("button", { name: "Mark 1 arrived" }).click();
+      await expect(bags).toContainText("1 arrived");
+    });
+
     await test.step("open the wishlist, which ends the import", async () => {
       await page.goto("/gift-a-smile");
       const chip = (label: string) =>
         page.locator('[data-slot="stat-chip"]').filter({ hasText: label });
-      // Six Wishes were made and one withdrawn.
-      await expect(chip("Wishes")).toContainText("5");
+      // Eight Wishes were made and one withdrawn.
+      await expect(chip("Wishes")).toContainText("7");
       await page.getByRole("button", { name: "Open wishlist" }).click();
       await page
         .getByRole("alertdialog")
