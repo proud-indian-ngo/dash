@@ -52,6 +52,8 @@ The inbox, held messages and the WhatsApp send log each dedupe by key for up to 
 
 `packages/email/src/templates/` uses inline hex tokens (`theme.ts`); keep them in step with `packages/design-system/styles.css`. Preview with `bun run dev:email` in `packages/email`.
 
+`NotificationEmail` ends with a footer slot that only `buildNotificationEmail` fills in, plus a link to the dashboard's notification settings. Code that renders it and calls `sendEmail` directly for someone without a dashboard account (Gift a Smile donors and Fundraiser organisers) passes `public: true`, which leaves that footer out; otherwise the raw `%%PI_EMAIL_FOOTER_NOTE%%` placeholder reaches the reader.
+
 ### Unsubscribe
 
 Links are HMAC-signed under a key derived from `BETTER_AUTH_SECRET` and don't expire. `POST /api/email/unsubscribe` is the RFC 8058 one-click target; opening the `/unsubscribe` footer page changes nothing, so link scanners can't unsubscribe anyone. Both are authorised by the signature alone, so they sit outside the audit ledger.
