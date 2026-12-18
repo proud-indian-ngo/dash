@@ -52,7 +52,7 @@ The inbox, held messages and the WhatsApp send log each dedupe by key for up to 
 
 `packages/email/src/templates/` uses inline hex tokens (`theme.ts`); keep them in step with `packages/design-system/styles.css`. Preview with `bun run dev:email` in `packages/email`.
 
-`NotificationEmail` ends with a footer slot that only `buildNotificationEmail` fills in, plus a link to the dashboard's notification settings. Code that renders it and calls `sendEmail` directly for someone without a dashboard account (Gift a Smile donors and Fundraiser organisers) passes `public: true`, which leaves that footer out; otherwise the raw `%%PI_EMAIL_FOOTER_NOTE%%` placeholder reaches the reader.
+`NotificationEmail` ends with a footer slot that only `buildNotificationEmail` fills in, plus a link to the dashboard's notification settings, so it is for dashboard users only: rendered and sent directly, the raw `%%PI_EMAIL_FOOTER_NOTE%%` placeholder reaches the reader. Gift a Smile's emails to donors and Fundraiser organisers use `GiftASmileEmail` (`renderGiftASmileEmail`) instead, in the wishlist's look; its header drawing is `apps/web/public/email/gift-a-smile.png`, served from the dashboard's own address because inboxes need an absolute URL and Gmail shows no SVG.
 
 ### Unsubscribe
 

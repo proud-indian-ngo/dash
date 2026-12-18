@@ -25,11 +25,6 @@ export interface NotificationEmailProps {
   lists?: EmailList[];
   note?: string;
   paragraphs: string[];
-  /**
-   * For someone without a dashboard account, such as a donor: no notification
-   * footer, which only a dashboard user's sender fills in and can act on.
-   */
-  public?: boolean;
   /** Badge above the heading for emails about a state change. */
   status?: EmailStatus;
 }
@@ -188,14 +183,13 @@ export default function NotificationEmail({
   lists,
   note,
   paragraphs,
-  public: forPublic,
   status,
 }: NotificationEmailProps) {
   return (
     <EmailLayout
       appName={appName}
       appUrl={appUrl}
-      footer={forPublic ? null : <NotificationFooter appUrl={appUrl} />}
+      footer={<NotificationFooter appUrl={appUrl} />}
       preview={paragraphs[0] ?? heading}
     >
       {status ? <EmailStatusBadge {...status} /> : null}

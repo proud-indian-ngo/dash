@@ -6,7 +6,7 @@ import {
   giftCampaign,
   giftWish,
 } from "@pi-dash/db/schema/private/gift-a-smile";
-import { renderNotificationEmail } from "@pi-dash/email";
+import { renderGiftASmileEmail } from "@pi-dash/email";
 import { sendEmail } from "@pi-dash/email/mailer";
 import type { getBossInstance } from "@pi-dash/jobs/boss-instance";
 import { withDefaultOutput } from "@pi-dash/jobs/handlers/create-handler";
@@ -133,10 +133,10 @@ async function sendDonorMessage(basketId: string): Promise<string> {
     wants80g: basket.wants80g,
   });
   const result = await sendEmail({
-    html: await renderNotificationEmail({
-      public: true,
+    html: await renderGiftASmileEmail({
       heading: message.heading,
       lists: message.lists,
+      note: message.note ?? undefined,
       paragraphs: message.paragraphs,
     }),
     idempotencyKey: `gift-a-smile-paid-${basket.orderRef}`,
@@ -190,10 +190,8 @@ async function sendDeliveryNote(basketId: string): Promise<string> {
     return "no_photos";
   }
   const result = await sendEmail({
-    html: await renderNotificationEmail({
-      public: true,
-      ctaLabel: "See the photos",
-      ctaUrl: basket.photosUrl,
+    html: await renderGiftASmileEmail({
+      cta: { label: "See the photos", url: basket.photosUrl },
       heading: "Your gift has been handed over",
       paragraphs: [
         `The gifts of ${basket.title} have reached the children. Thank you for making one of them yours.`,
@@ -259,8 +257,7 @@ async function sendRefundEmail(input: {
     return "contact_deleted";
   }
   const result = await sendEmail({
-    html: await renderNotificationEmail({
-      public: true,
+    html: await renderGiftASmileEmail({
       heading: "Your Gift a Smile refund",
       paragraphs: [input.what, REFUND_ARRIVES],
     }),
@@ -345,8 +342,10 @@ async function sendFundraiserEmail({
   const wishes = `${fundraiser.funded} ${fundraiser.funded === 1 ? "Wish" : "Wishes"}`;
   const content = {
     approved: {
-      ctaLabel: "Open your Fundraiser",
-      ctaUrl: fundraiserPublicUrl(fundraiser.slug),
+      cta: {
+        label: "Open your Fundraiser",
+        url: fundraiserPublicUrl(fundraiser.slug),
+      },
       heading: "Your Fundraiser is live",
       paragraphs: [
         `"${fundraiser.title}" is approved. Share its link with friends and family: every Wish they pay for through it counts on your page.`,
@@ -354,8 +353,10 @@ async function sendFundraiserEmail({
       subject: "Your Gift a Smile Fundraiser is live",
     },
     closed: {
-      ctaLabel: "See your Fundraiser",
-      ctaUrl: fundraiserPublicUrl(fundraiser.slug),
+      cta: {
+        label: "See your Fundraiser",
+        url: fundraiserPublicUrl(fundraiser.slug),
+      },
       heading: "Your Fundraiser has ended",
       paragraphs: [
         `The wishlist is closed. "${fundraiser.title}" funded ${wishes}. Thank you for bringing people together for the children.`,
@@ -363,8 +364,10 @@ async function sendFundraiserEmail({
       subject: "Your Gift a Smile Fundraiser has ended",
     },
     link: {
-      ctaLabel: "Confirm and manage",
-      ctaUrl: fundraiserManageUrl(fundraiser.id),
+      cta: {
+        label: "Confirm and manage",
+        url: fundraiserManageUrl(fundraiser.id),
+      },
       heading: "Confirm your Fundraiser",
       paragraphs: [
         `You started "${fundraiser.title}". Open the link to confirm your email address; a coordinator then reads the title and story before the page goes public.`,
@@ -375,7 +378,7 @@ async function sendFundraiserEmail({
   }[kind];
   const { subject, ...body } = content;
   const result = await sendEmail({
-    html: await renderNotificationEmail({ ...body, public: true }),
+    html: await renderGiftASmileEmail(body),
     idempotencyKey: `gift-a-smile-fundraiser-${kind}-${fundraiser.id}`,
     subject,
     to: fundraiser.email,

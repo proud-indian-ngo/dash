@@ -690,6 +690,17 @@ export function giftNoticeCoversWhatsApp(noticeVersion: string): boolean {
   );
 }
 
+/** Ages read with "an": an 8-year-old, an 11-year-old, an 18-year-old. */
+const AN_AGES = new Set([8, 11, 18]);
+
+/** One titled list of Wishes in a donor email, each as its own note. */
+export interface GiftDonorWishList {
+  title: string;
+  /** Only for two or more Wishes. */
+  total?: string;
+  wishes: { child: string; item: string; price: string }[];
+}
+
 /**
  * The email after a payment: the confirmation, or the "wish taken" note when
  * part or all was refunded. Children appear by age and Neighbourhood only.
@@ -702,23 +713,29 @@ export function buildGiftDonorMessage(input: {
   wants80g: boolean;
 }): {
   heading: string;
-  lists: { items: string[]; title: string }[];
+  lists: GiftDonorWishList[];
+  /** The way out of the note after the handover, as a link; null when none will be sent. */
+  note: { label: string; text: string; url: string } | null;
   paragraphs: string[];
   subject: string;
 } {
-  const line = (wish: GiftMessageWish) =>
-    `${wish.item} for a ${wish.age}-year-old in ${wish.neighbourhood} (${formatPaise(wish.pricePaise)})`;
   const total = (wishes: readonly GiftMessageWish[]) =>
     formatPaise(wishes.reduce((sum, wish) => sum + wish.pricePaise, 0));
-  const lists: { items: string[]; title: string }[] = [];
+  const list = (title: string, wishes: readonly GiftMessageWish[]) => ({
+    title,
+    total: wishes.length > 1 ? total(wishes) : undefined,
+    wishes: wishes.map((wish) => ({
+      child: `${AN_AGES.has(wish.age) ? "An" : "A"} ${wish.age}-year-old in ${wish.neighbourhood}`,
+      item: wish.item,
+      price: formatPaise(wish.pricePaise),
+    })),
+  });
+  const lists: GiftDonorWishList[] = [];
   if (input.funded.length > 0) {
-    lists.push({ items: input.funded.map(line), title: "Wishes you funded" });
+    lists.push(list("Wishes you funded", input.funded));
   }
   if (input.refunded.length > 0) {
-    lists.push({
-      items: input.refunded.map(line),
-      title: "Already taken, refunded",
-    });
+    lists.push(list("Already taken, refunded", input.refunded));
   }
   const paragraphs: string[] = [];
   let subject: string;
@@ -740,7 +757,10 @@ export function buildGiftDonorMessage(input: {
       );
     } else {
       subject = `Thank you for ${gifts} with Gift a Smile`;
-      heading = "Thank you";
+      heading =
+        input.funded.length === 1
+          ? "Thank you. 1 wish is on the way."
+          : `Thank you. ${input.funded.length} wishes are on the way.`;
       paragraphs.push(
         `We have received ${total(input.funded)} for ${gifts}. Our volunteers will buy and hand over each one, with your message on its card.`
       );
@@ -753,13 +773,16 @@ export function buildGiftDonorMessage(input: {
         "Your 80G receipt will follow in a separate email once the donation is recorded."
       );
     }
-    if (input.handoverNoteOptOutUrl) {
-      paragraphs.push(
-        `After the handover we will send you one more note, with group photos of the day, by email and on WhatsApp if you asked for that. If you would rather not get it, say so here: ${input.handoverNoteOptOutUrl}`
-      );
-    }
   }
-  return { heading, lists, paragraphs, subject };
+  const note =
+    input.funded.length > 0 && input.handoverNoteOptOutUrl
+      ? {
+          label: "Tell us here.",
+          text: "After the handover we will send you one more note, with group photos of the day, by email and on WhatsApp if you asked for that. Would you rather not get it?",
+          url: input.handoverNoteOptOutUrl,
+        }
+      : null;
+  return { heading, lists, note, paragraphs, subject };
 }
 
 /**

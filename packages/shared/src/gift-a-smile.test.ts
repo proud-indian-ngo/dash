@@ -552,20 +552,30 @@ describe("buildGiftDonorMessage", () => {
     pricePaise: 60_000,
   };
 
-  it("confirms the wishes funded and mentions the receipt when asked for", () => {
+  it("confirms the wishes funded, as notes with a total, and mentions the receipt when asked for", () => {
     const message = buildGiftDonorMessage({
-      funded: [child, { ...child, age: 9 }],
+      funded: [child, { ...child, age: 11 }],
       refunded: [],
       wants80g: true,
     });
     expect(message.subject).toBe("Thank you for 2 gifts with Gift a Smile");
+    expect(message.heading).toBe("Thank you. 2 wishes are on the way.");
     expect(message.lists).toEqual([
       {
-        items: [
-          "Badminton set for a 7-year-old in Bellandur, Bengaluru (₹600.00)",
-          "Badminton set for a 9-year-old in Bellandur, Bengaluru (₹600.00)",
-        ],
         title: "Wishes you funded",
+        total: "₹1,200.00",
+        wishes: [
+          {
+            child: "A 7-year-old in Bellandur, Bengaluru",
+            item: "Badminton set",
+            price: "₹600.00",
+          },
+          {
+            child: "An 11-year-old in Bellandur, Bengaluru",
+            item: "Badminton set",
+            price: "₹600.00",
+          },
+        ],
       },
     ]);
     expect(message.paragraphs.join(" ")).toContain("₹1,200.00");
@@ -575,7 +585,7 @@ describe("buildGiftDonorMessage", () => {
   it("says which wish was taken, the refund and how long it takes", () => {
     const message = buildGiftDonorMessage({
       funded: [child],
-      refunded: [{ ...child, age: 11 }],
+      refunded: [{ ...child, age: 8 }],
       wants80g: false,
     });
     expect(message.subject).toBe(
@@ -585,23 +595,27 @@ describe("buildGiftDonorMessage", () => {
       "Wishes you funded",
       "Already taken, refunded",
     ]);
+    expect(message.lists[1]?.wishes[0]?.child).toBe(
+      "An 8-year-old in Bellandur, Bengaluru"
+    );
+    // One wish needs no total repeating its price.
+    expect(message.lists[1]?.total).toBeUndefined();
     const body = message.paragraphs.join(" ");
     expect(body).toContain("₹600.00 is being refunded");
     expect(body).toContain("5 to 7 working days");
     expect(body).not.toContain("80G");
   });
 
-  it("offers the way out of the handover note only when given one", () => {
+  it("offers the way out of the handover note as a link, only when given one", () => {
     const base = { funded: [child], refunded: [], wants80g: false };
-    expect(buildGiftDonorMessage(base).paragraphs.join(" ")).not.toContain(
-      "After the handover"
-    );
-    expect(
-      buildGiftDonorMessage({
-        ...base,
-        handoverNoteOptOutUrl: "https://dash.example/opt-out",
-      }).paragraphs.at(-1)
-    ).toContain("say so here: https://dash.example/opt-out");
+    expect(buildGiftDonorMessage(base).note).toBeNull();
+    const message = buildGiftDonorMessage({
+      ...base,
+      handoverNoteOptOutUrl: "https://dash.example/opt-out",
+    });
+    expect(message.note?.url).toBe("https://dash.example/opt-out");
+    expect(message.note?.text).toContain("After the handover");
+    expect(message.paragraphs.join(" ")).not.toContain("https://");
   });
 
   it("covers a full refund without thanking for a gift", () => {
