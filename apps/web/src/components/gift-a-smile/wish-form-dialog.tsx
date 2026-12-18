@@ -8,6 +8,7 @@ import { toast } from "sonner";
 import { uuidv7 } from "uuidv7";
 import z from "zod";
 
+import { CheckboxField } from "@/components/form/checkbox-field";
 import { FormActions } from "@/components/form/form-actions";
 import { FormLayout } from "@/components/form/form-layout";
 import { InputField } from "@/components/form/input-field";
@@ -23,6 +24,7 @@ import { saveGiftWish } from "@/functions/gift-a-smile";
 import {
   type GiftCampaignView,
   type GiftWishRow,
+  SAME_AS_LISTED,
   wishInputSchema,
 } from "@/lib/gift-a-smile/schema";
 
@@ -39,6 +41,7 @@ const formSchema = z.object({
   gender: shape.gender,
   itemId: z.string().min(1, "Pick an Item"),
   neighbourhood: shape.neighbourhood,
+  sameAsListed: z.boolean(),
 });
 
 function WishForm({
@@ -56,6 +59,8 @@ function WishForm({
   const [wishId] = useState(() => wish?.id ?? uuidv7());
   // A Wish a donor is paying for or has paid keeps its Item and price.
   const itemLocked = wish !== null && wish.state !== "available";
+  // Shown once the dashboard finds an identical Wish, so a twin can still be added.
+  const [repeated, setRepeated] = useState(false);
 
   const form = useForm({
     defaultValues: {
@@ -67,6 +72,7 @@ function WishForm({
       gender: wish?.gender ?? "",
       itemId: campaign.items.find((item) => item.name === wish?.item)?.id ?? "",
       neighbourhood: wish?.neighbourhood ?? "",
+      sameAsListed: false,
     },
     onSubmit: async ({ value }) => {
       const input = wishInputSchema.safeParse({
@@ -90,6 +96,9 @@ function WishForm({
           caughtError: message,
           component: "WishFormDialog",
         });
+        if (message === SAME_AS_LISTED) {
+          setRepeated(true);
+        }
         toast.error(wish ? "Couldn't save the Wish" : "Couldn't add the Wish", {
           description: message,
         });
@@ -145,6 +154,13 @@ function WishForm({
         }))}
         placeholder="Pick an Item"
       />
+      {repeated ? (
+        <CheckboxField
+          description="Tick only when another child has the same name, centre, class, gender, age and Item."
+          label="This is a different child, for example a twin"
+          name="sameAsListed"
+        />
+      ) : null}
       <FormActions
         disableWhenInvalid={false}
         onCancel={cancel}

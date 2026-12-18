@@ -67,8 +67,14 @@ export const wishInputSchema = z.object({
   itemId: z.uuid(),
   mode: z.enum(["create", "update"]),
   neighbourhood: text("Neighbourhood", 120),
+  /** Set when a Wish identical to one on the list is another child, such as a twin. */
+  sameAsListed: z.boolean().optional(),
 });
 export type WishInput = z.infer<typeof wishInputSchema>;
+
+/** Refuses a Wish identical to one on the list until the form says it is another child. */
+export const SAME_AS_LISTED =
+  "A Wish with this name, centre, class, gender, age and Item is already on the list";
 
 export const wishImportInputSchema = z.object({
   campaignId: z.uuid(),
