@@ -86,10 +86,26 @@ test.describe("Gift a Smile wishlist (coordinator)", () => {
         dialog.getByText("The wishlist must close after it opens")
       ).toBeVisible();
       await dialog.getByLabel("Wishlist closes").fill("2099-02-22T21:00");
+      // Handover usually falls in the next year, past this month's calendar.
+      const year = String(new Date().getFullYear() + 1);
+      await dialog.getByRole("button", { name: "Add handover day" }).click();
+      await dialog.getByLabel("Handover day 1", { exact: true }).click();
+      await page.getByLabel("Choose the Year").last().selectOption(year);
+      await page
+        .getByLabel("Choose the Month")
+        .last()
+        .selectOption({ index: 0 });
+      await page
+        .getByRole("button", { name: new RegExp(`January 15.*, ${year}`) })
+        .click();
+      await expect(
+        dialog.getByLabel("Handover day 1", { exact: true })
+      ).toHaveText(`15 Jan ${year}`);
       await clickUntilDialogCloses(dialog, "Create Campaign");
       await expect(
         page.getByRole("heading", { name: "Gift a Smile E2E" })
       ).toBeVisible();
+      await expect(page.getByText(`15 Jan ${year}`)).toBeVisible();
       await expect(page.getByText("Draft", { exact: true })).toBeVisible();
     });
 
