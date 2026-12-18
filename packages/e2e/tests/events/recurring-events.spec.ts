@@ -139,8 +139,20 @@ test.describe("Recurring events", () => {
       .getByRole("textbox", { exact: true, name: "Name" })
       .fill(eventName);
 
-    const tomorrow = new Date(Date.now() + 86_400_000);
-    await pickDate(dialog, "Start time", tomorrow);
+    // The test skips 3rd Saturdays. Starting on one would skip the first
+    // session, and the next falls past the table's 4-week range, so the
+    // series would have no row to find. The start is local midnight and skips
+    // match UTC dates, so east of UTC the day after one is skipped too.
+    const isThirdSaturday = (day: Date) =>
+      day.getDay() === 6 && day.getDate() >= 15 && day.getDate() <= 21;
+    const start = new Date(Date.now() + 86_400_000);
+    while (
+      isThirdSaturday(start) ||
+      isThirdSaturday(new Date(start.getTime() - 86_400_000))
+    ) {
+      start.setDate(start.getDate() + 1);
+    }
+    await pickDate(dialog, "Start time", start);
 
     // Select monthly recurrence
     await openAdvancedSettings(dialog);
