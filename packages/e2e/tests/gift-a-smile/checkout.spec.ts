@@ -46,6 +46,12 @@ interface Basket {
 
 /** A synthetic donor; `receipt` asks for the 80G receipt. */
 const basketBody = (wishes: string[], receipt = false) => ({
+  address: {
+    city: "Bengaluru",
+    line1: "12 Sample Street",
+    pincode: "560103",
+    state: "Karnataka",
+  },
   donor: {
     email: "kavya.example@example.com",
     name: "Kavya Example",
@@ -55,17 +61,7 @@ const basketBody = (wishes: string[], receipt = false) => ({
   message: "Enjoy your new bag!",
   messages: {},
   noticeVersion: "2026-12",
-  receipt: receipt
-    ? {
-        address: {
-          city: "Bengaluru",
-          line1: "12 Sample Street",
-          pincode: "560103",
-          state: "Karnataka",
-        },
-        pan: "ABCPE1234F",
-      }
-    : null,
+  receipt: receipt ? { pan: "ABCPE1234F" } : null,
   signOff: { kind: "first_name" },
   turnstileToken: "e2e",
   wishes,
@@ -179,6 +175,14 @@ test.describe("Gift a Smile checkout", () => {
         "donor.name",
         "donor.phone",
       ]);
+      // Every donation needs an address with PIN, 80G or not: without one
+      // the gift counts as anonymous for tax and can't be receipted.
+      const { address: _address, ...withoutAddress } = basketBody([W1]);
+      const noAddress = await donor.post(`${API}/baskets`, {
+        data: withoutAddress,
+      });
+      expect(noAddress.status()).toBe(422);
+      expect(Object.keys((await noAddress.json()).fields)).toEqual(["address"]);
     });
 
     let first: Basket;
@@ -376,6 +380,7 @@ test.describe("Gift a Smile checkout", () => {
           name: "Kavya Example",
           notice: "2026-12-12",
           pan: "ABCPE1234F",
+          pincode: "560103",
         });
       // The import records the donor and the contribution; the donor's
       // record then holds the PAN, and the Basket's own copy is gone.
@@ -400,13 +405,30 @@ test.describe("Gift a Smile checkout", () => {
     });
 
     let partlyRefunded: FakePayment;
+    let paidPlain: FakePayment;
     await test.step("a Wish taken after the Hold lapsed is refunded", async () => {
       const slow = await created([W2, W3], true);
       await giftFixture("lapse-holds");
-      const quick = await created([W3]);
-      expect(
-        await (await confirm(quick, await pay(quick.orderId))).json()
-      ).toMatchObject({ funded: [W3], status: "paid" });
+      // A new donor, so the import needs no reviewer: one without a PAN who
+      // shares an existing donor's email waits for a decision.
+      const plainBody = {
+        ...basketBody([W3]),
+        donor: {
+          email: "ravi.example@example.com",
+          name: "Ravi Example",
+          phone: "9845012346",
+        },
+      };
+      const placed = await donor.post(`${API}/baskets`, { data: plainBody });
+      expect(placed.status()).toBe(201);
+      const quick = (await placed.json()) as Basket;
+      paidPlain = await pay(quick.orderId);
+      // Every paid Basket is receipted now, 80G or not.
+      expect(await (await confirm(quick, paidPlain)).json()).toMatchObject({
+        funded: [W3],
+        receipt: true,
+        status: "paid",
+      });
       // The first donor pays after all: W2 is still theirs, W3 is gone.
       const late = await pay(slow.orderId);
       const result = {
@@ -426,6 +448,40 @@ test.describe("Gift a Smile checkout", () => {
       expect(await (await confirm(slow, late)).json()).toEqual(result);
       expect(await refundsOf()).toHaveLength(1);
       partlyRefunded = late;
+    });
+
+    await test.step("a donor who didn't ask for 80G is receipted without the line", async () => {
+      const response = await webhook(donor, "order.paid", {
+        ...paidPlain,
+        status: "captured",
+        ...{
+          captured: true,
+          created_at: Math.floor(Date.now() / 1000),
+          currency: "INR",
+        },
+      } as FakePayment);
+      expect(response.status()).toBe(200);
+      // The address reaches the donation path; no PAN was asked for.
+      await expect
+        .poll(() => giftFixture("staged-payment", paidPlain.id), {
+          timeout: 20_000,
+        })
+        .toMatchObject({ pan: null, pincode: "560103" });
+      await expect
+        .poll(() => giftFixture("donation", paidPlain.id), { timeout: 60_000 })
+        .toEqual({
+          basketKeepsTaxDetails: false,
+          contributions: [
+            { amountPaise: PRICE, donor: "Ravi Example", panLast4: null },
+          ],
+        });
+      // The gift is marked as not for 80G, so the missing PAN doesn't block
+      // the receipt: it is issued without the 80G line.
+      expect(await giftFixture("receipt", paidPlain.id)).toMatchObject({
+        dashboardOrder: true,
+        issue: { eightyG: false, skipped: null },
+        queued: [{ actorId: null }],
+      });
     });
 
     await test.step("the confirmation goes on WhatsApp only to a donor who ticked it", async () => {

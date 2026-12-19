@@ -20,9 +20,9 @@ export const basketPanContext = (basketId: string) =>
 /**
  * Server-only. What a Basket adds to its payment's staged import row, so
  * the existing donation path records the donor the checkout collected: the
- * name and, when the donor asked for an 80G receipt, PAN and address, under
- * the notes keys the import reads; the Basket's email and phone; and the
- * Gift a Smile markers (`giftMarkers`). Empty for any other payment.
+ * name, the address and, when the donor asked for an 80G receipt, the PAN,
+ * under the notes keys the import reads; the Basket's email and phone; and
+ * the Gift a Smile markers (`giftMarkers`). Empty for any other payment.
  */
 export async function giftBasketRaw(
   orderId: unknown,
@@ -57,6 +57,7 @@ export async function giftBasketRaw(
   const raw: Record<string, string> = {
     [GIFT_RAW_KEYS.basket]: basket.orderRef,
     [GIFT_RAW_KEYS.noticeVersion]: basket.noticeVersion,
+    [GIFT_RAW_KEYS.wants80g]: basket.wants80g ? "yes" : "no",
   };
   // Deleted 90 days after the handover; a payment is staged long before.
   if (basket.phone) {
@@ -75,18 +76,18 @@ export async function giftBasketRaw(
     }
   };
   note("name", basket.name);
+  note(
+    "address",
+    [basket.addressLine1, basket.addressLine2].filter(Boolean).join(", ")
+  );
+  note("city", basket.city);
+  note("state", basket.state);
+  note("pincode", basket.pincode);
   if (basket.wants80g) {
     note(
       "pan",
       basket.pan ? decryptSecret(basket.pan, basketPanContext(basket.id)) : null
     );
-    note(
-      "address",
-      [basket.addressLine1, basket.addressLine2].filter(Boolean).join(", ")
-    );
-    note("city", basket.city);
-    note("state", basket.state);
-    note("pincode", basket.pincode);
   }
   return raw;
 }

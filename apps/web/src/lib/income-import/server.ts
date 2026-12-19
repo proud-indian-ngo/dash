@@ -61,6 +61,7 @@ import {
 import {
   GIFT_COLLECTION_CHANNEL,
   GIFT_COLLECTION_NOTE,
+  GIFT_NO_80G_REASON,
   giftMarkers,
 } from "@pi-dash/shared/gift-a-smile";
 import { defaultReportingMode, todayInKolkata } from "@pi-dash/shared/income";
@@ -1316,6 +1317,12 @@ async function executePlans(
         createdAt: ctx.now,
         createdBy: ctx.actorId,
         dashboardOrder: gift !== null,
+        // The donor didn't ask for 80G, so no PAN was taken: the receipt
+        // goes out without the 80G line instead of waiting for one.
+        ...(gift?.wants80g === false && {
+          deductionEligible: "no" as const,
+          eligibilityReason: GIFT_NO_80G_REASON,
+        }),
         donationType: normalized.donationType,
         fundId: ctx.batch.fundId,
         gatewayFeePaise: normalized.gatewayFeePaise ?? 0,

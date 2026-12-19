@@ -251,6 +251,7 @@ async function stagedPayment(paymentId: string) {
       name: sql<string | null>`${importRow.raw}->>'notes.name'`,
       notice: sql<string | null>`${importRow.raw}->>'gift.notice_version'`,
       pan: sql<string | null>`${importRow.raw}->>'notes.pan'`,
+      pincode: sql<string | null>`${importRow.raw}->>'notes.pincode'`,
     })
     .from(importRow)
     .where(eq(importRow.externalId, paymentId));
