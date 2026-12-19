@@ -14,6 +14,7 @@ import {
   giftCardFor,
   giftNoticeCoversHandoverNote,
   giftCorsOrigin,
+  giftMarkers,
   giftSignOff,
   publicCampaignStatus,
   reviewWishImport,
@@ -523,6 +524,36 @@ describe("settleBasketWishes", () => {
   });
 });
 
+describe("giftMarkers", () => {
+  const raw = {
+    "gift.basket": "gas_1",
+    "gift.notice_version": "2026-12-19",
+    "gift.programme_id": "",
+  };
+
+  it("reads whether the donor asked for the 80G receipt", () => {
+    expect(giftMarkers({ ...raw, "gift.wants_80g": "yes" })?.wants80g).toBe(
+      true
+    );
+    expect(giftMarkers({ ...raw, "gift.wants_80g": "no" })?.wants80g).toBe(
+      false
+    );
+  });
+
+  it("leaves the 80G choice open for a payment staged without it", () => {
+    expect(giftMarkers(raw)).toEqual({
+      noticeVersion: "2026-12-19",
+      orderRef: "gas_1",
+      programmeId: null,
+      wants80g: null,
+    });
+  });
+
+  it("is null for any other payment", () => {
+    expect(giftMarkers({ email: "a@example.com" })).toBeNull();
+  });
+});
+
 describe("giftSignOff", () => {
   it("uses the first name, the donor's own words, or A friend", () => {
     expect(giftSignOff("first_name", "  Kavya Example ", null)).toBe("Kavya");
@@ -603,6 +634,8 @@ describe("buildGiftDonorMessage", () => {
     const body = message.paragraphs.join(" ");
     expect(body).toContain("₹600.00 is being refunded");
     expect(body).toContain("5 to 7 working days");
+    // Every donor is receipted; only one who asked gets the 80G line.
+    expect(body).toContain("Your receipt will follow in a separate email");
     expect(body).not.toContain("80G");
   });
 

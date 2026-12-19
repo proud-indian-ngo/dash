@@ -90,6 +90,12 @@ test.describe("Gift a Smile needs attention and refunds", () => {
           message: null,
           messages: {},
           noticeVersion: "2026-12",
+          address: {
+            city: "Bengaluru",
+            line1: "12 Sample Street",
+            pincode: "560103",
+            state: "Karnataka",
+          },
           receipt: null,
           signOff: { kind: "first_name" },
           turnstileToken: "e2e",

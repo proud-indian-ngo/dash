@@ -768,11 +768,9 @@ export function buildGiftDonorMessage(input: {
     paragraphs.push(
       "Prices include everything. If a gift costs a little more we cover the difference, and anything left over stays with Gift a Smile."
     );
-    if (input.wants80g) {
-      paragraphs.push(
-        "Your 80G receipt will follow in a separate email once the donation is recorded."
-      );
-    }
+    paragraphs.push(
+      `Your ${input.wants80g ? "80G receipt" : "receipt"} will follow in a separate email once the donation is recorded.`
+    );
   }
   const note =
     input.funded.length > 0 && input.handoverNoteOptOutUrl
@@ -793,6 +791,8 @@ export const GIFT_RAW_KEYS = {
   basket: "gift.basket",
   noticeVersion: "gift.notice_version",
   programmeId: "gift.programme_id",
+  /** "yes" or "no": whether the donor asked for the 80G receipt. */
+  wants80g: "gift.wants_80g",
 } as const;
 
 /** The Gift a Smile facts of a staged payment, or null for any other payment. */
@@ -800,6 +800,8 @@ export function giftMarkers(raw: Readonly<Record<string, string>>): {
   noticeVersion: string;
   orderRef: string;
   programmeId: string | null;
+  /** Null for a payment staged before the Basket recorded the choice. */
+  wants80g: boolean | null;
 } | null {
   const orderRef = raw[GIFT_RAW_KEYS.basket];
   if (!orderRef) {
@@ -809,8 +811,18 @@ export function giftMarkers(raw: Readonly<Record<string, string>>): {
     noticeVersion: raw[GIFT_RAW_KEYS.noticeVersion] ?? "",
     orderRef,
     programmeId: raw[GIFT_RAW_KEYS.programmeId] || null,
+    wants80g:
+      raw[GIFT_RAW_KEYS.wants80g] === "yes"
+        ? true
+        : raw[GIFT_RAW_KEYS.wants80g] === "no"
+          ? false
+          : null,
   };
 }
+
+/** Why a Basket's gift is marked not for 80G, as its eligibility reason. */
+export const GIFT_NO_80G_REASON =
+  "The donor didn't ask for an 80G receipt at the Gift a Smile checkout.";
 
 /** How a Basket's donor is recorded in `private.collection_event`. */
 export const GIFT_COLLECTION_CHANNEL = "gift_a_smile_checkout";

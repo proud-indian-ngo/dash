@@ -81,6 +81,12 @@ test.describe("Gift a Smile fulfilment", () => {
           messages: {},
           // A notice published after the handover note was added to it.
           noticeVersion: "2026-12-11",
+          address: {
+            city: "Bengaluru",
+            line1: "12 Sample Street",
+            pincode: "560103",
+            state: "Karnataka",
+          },
           receipt: null,
           turnstileToken: "e2e",
           wishes: [wish],

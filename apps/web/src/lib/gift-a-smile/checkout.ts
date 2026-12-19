@@ -110,6 +110,25 @@ const wishId = z.string().length(WISH_PUBLIC_ID_LENGTH);
 const messageText = z.string().trim().max(GIFT_MESSAGE_MAX_LENGTH);
 
 export const basketInputSchema = z.object({
+  /**
+   * Every donation's: the receipt carries it, and without a name and address
+   * the gift counts as anonymous for tax (section 115BBC and its successor).
+   */
+  address: z.object({
+    city: text(80).refine(noFormula, FORMULA_MESSAGE),
+    line1: text(200).refine(noFormula, FORMULA_MESSAGE),
+    line2: z
+      .string()
+      .trim()
+      .max(200)
+      .refine(noFormula, FORMULA_MESSAGE)
+      .nullish(),
+    pincode: z
+      .string()
+      .trim()
+      .regex(/^\d{6}$/, "Enter a 6-digit pincode"),
+    state: text(80).refine(noFormula, FORMULA_MESSAGE),
+  }),
   donor: z.object({
     email: z.email().max(254),
     name: text(160).refine(noFormula, FORMULA_MESSAGE),
@@ -135,21 +154,6 @@ export const basketInputSchema = z.object({
     .regex(/^[\w.-]{1,40}$/, "Unknown privacy notice version"),
   receipt: z
     .object({
-      address: z.object({
-        city: text(80).refine(noFormula, FORMULA_MESSAGE),
-        line1: text(200).refine(noFormula, FORMULA_MESSAGE),
-        line2: z
-          .string()
-          .trim()
-          .max(200)
-          .refine(noFormula, FORMULA_MESSAGE)
-          .nullish(),
-        pincode: z
-          .string()
-          .trim()
-          .regex(/^\d{6}$/, "Enter a 6-digit pincode"),
-        state: text(80).refine(noFormula, FORMULA_MESSAGE),
-      }),
       pan: z
         .string()
         .trim()
@@ -393,11 +397,11 @@ export async function createBasket(
   try {
     await db.transaction(async (tx) => {
       await tx.insert(giftBasket).values({
-        addressLine1: input.receipt?.address.line1 ?? null,
-        addressLine2: input.receipt?.address.line2 || null,
+        addressLine1: input.address.line1,
+        addressLine2: input.address.line2 || null,
         amountPaise: 0,
         campaignId: campaign.id,
-        city: input.receipt?.address.city ?? null,
+        city: input.address.city,
         clientKey: input.clientKey ?? null,
         createdAt: now,
         donorEmail: input.donor.email.toLowerCase(),
@@ -417,10 +421,10 @@ export async function createBasket(
         pan: input.receipt
           ? encryptSecret(input.receipt.pan, basketPanContext(basketId))
           : null,
-        pincode: input.receipt?.address.pincode ?? null,
+        pincode: input.address.pincode,
         signOffKind: input.signOff.kind,
         signOffText: input.signOff.text || null,
-        state: input.receipt?.address.state ?? null,
+        state: input.address.state,
         updatedAt: now,
         wants80g: Boolean(input.receipt),
       });
@@ -592,7 +596,7 @@ export async function expireGiftHolds(now: Date = new Date()): Promise<number> {
     }
   }
   // A donor can still pay a little after the Hold lapses, and is owed the
-  // receipt asked for; a day later an unpaid Basket's tax details go.
+  // receipt; a day later an unpaid Basket's address and PAN go.
   await db
     .update(giftBasket)
     .set({
@@ -607,8 +611,7 @@ export async function expireGiftHolds(now: Date = new Date()): Promise<number> {
       and(
         eq(giftBasket.status, "expired"),
         isNull(giftBasket.paymentId),
-        eq(giftBasket.wants80g, true),
-        isNotNull(giftBasket.pan),
+        isNotNull(giftBasket.addressLine1),
         lt(
           giftBasket.holdExpiresAt,
           new Date(now.getTime() - TAX_DETAILS_KEPT_MS)
@@ -695,8 +698,8 @@ export async function basketResult(
       .map((wish) => wish.publicId);
   return {
     funded: ids("funded"),
-    // A Basket refunded in full is no donation, so it has no receipt.
-    receipt: basket.wants80g && basket.status !== "refunded",
+    // Every paid Basket is receipted; one refunded in full is no donation.
+    receipt: basket.status !== "refunded",
     refunded: ids("refunded"),
     status: basket.status as BasketResult["status"],
   };
