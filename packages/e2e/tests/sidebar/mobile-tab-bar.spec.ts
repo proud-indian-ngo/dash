@@ -47,7 +47,7 @@ test.describe("Phone tab bar", () => {
 
     await page.goto("/");
     await expect(page.getByRole("navigation", { name: "Main" })).toBeVisible();
-    await expect(page.getByRole("link", { name: "Home" }).first()).toBeVisible();
+    await expect(page.getByRole("link", { name: "Home" }).first()).toHaveCount(7);
     await page.setViewportSize({ width: 1280, height: 800 });
     await expect(page.getByRole("navigation", { name: "Main" })).toBeHidden();
   });
